@@ -1,13 +1,17 @@
 name: Build and Release APK
 
-# Build an APK and publish it as a GitHub Release whenever commits land on main
-# (for example when a pull request is merged). Can also be run manually.
+# Production-channel build. Runs on a push to main, or by hand
+# (workflow_dispatch), and publishes to this Gitea instance's releases — which
+# is the channel the in-app updater reads. See docs/CI.md.
+#
+# Publishing goes through Gitea's REST API rather than the `gh` CLI, which a
+# runner image need not carry.
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
 
-# Allow the built-in token to create releases and upload the APK.
+# Needed by the job token to create the release and attach the APK.
 permissions:
   contents: write
 
@@ -19,14 +23,13 @@ concurrency:
 jobs:
   build:
     name: Build APK and publish release
-    # workflow_dispatch can be aimed at any branch from the Actions UI. Releases
-    # are what the in-app updater installs, so only main may produce one —
-    # anything else is a no-op rather than shipping unreviewed code to everyone.
+    # workflow_dispatch can be aimed at any branch from the Actions UI. The
+    # production stamp belongs to main alone — anything else is a no-op rather
+    # than shipping unreviewed code to everybody.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
-      # Stamps the APK as a production-channel build, versioned with the run
-      # number that matches the tag published below.
+      # Stamps the APK as a production-channel build.
       PLG_CHANNEL: production
     steps:
       - name: Checkout
@@ -42,52 +45,44 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Build debug APK
+      - name: Build production APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Stage APK for release
+      - name: Stage APK
         id: stage
         run: |
           set -euo pipefail
-          # The series comes from gradle.properties, which is the same file the
-          # build read when it stamped the APK — so the tag and what is inside
-          # it cannot name different versions.
+          # The series and the offset come from gradle.properties, which is
+          # the same file the build read when it stamped the APK — so the tag
+          # and what is inside it cannot name different versions. The number
+          # is run number + offset, exactly the arithmetic build.gradle.kts
+          # did for versionCode.
           series="$(sed -n 's/^plgVersionSeries=//p' gradle.properties)"
+          offset="$(sed -n 's/^plgVersionRunOffset=//p' gradle.properties)"
           test -n "$series"
-          version="v${series}.${{ github.run_number }}"
+          test -n "$offset"
+          stamp="$(( ${{ github.run_number }} + offset ))"
+          version="v${series}.${stamp}"
           src="app/build/outputs/apk/debug/app-debug.apk"
-          dest="ProLibertateGames-${version}.apk"
+          dest="PilgrimsOfKatan-${version}.apk"
           cp "$src" "$dest"
-          # The same build again under a name that never changes. GitHub's
-          # /releases/latest/download/<name> redirect needs a constant file
-          # name, so this second copy is what makes a permanent download link
-          # possible — the versioned copy stays as the traceable one.
-          cp "$src" "ProLibertateGames.apk"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "apk=$dest" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ProLibertateGames-apk
+          name: PilgrimsOfKatan-apk
           path: ${{ steps.stage.outputs.apk }}
           if-no-files-found: error
 
-      - name: Create GitHub release
+      - name: Publish production release
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh release create "${{ steps.stage.outputs.version }}" \
-            "${{ steps.stage.outputs.apk }}" \
-            "ProLibertateGames.apk" \
-            --repo "${{ github.repository }}" \
-            --target "${{ github.sha }}" \
-            --title "ProLibertateGames ${{ steps.stage.outputs.version }}" \
-            --notes "Automated release built from \`${{ github.sha }}\` on push to \`main\`.
-
-          Download **${{ steps.stage.outputs.apk }}** below and install it on an Android device (you may need to allow *Install unknown apps*). This is a debug-signed build.
-
-          Both files below are the same build. \`ProLibertateGames.apk\` is a copy under a fixed name, so this link always fetches the newest release and can be bookmarked or shared:
-
-          https://github.com/${{ github.repository }}/releases/latest/download/ProLibertateGames.apk"
+          # The job's built-in token: contents: write is declared above.
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          RELEASE_TAG: ${{ steps.stage.outputs.version }}
+          RELEASE_APK: ${{ steps.stage.outputs.apk }}
+          RELEASE_KIND: release
+          RELEASE_TARGET: ${{ github.sha }}
+        # One script, also runnable by hand — see docs/CI.md.
+        run: ./scripts/publish-release.sh

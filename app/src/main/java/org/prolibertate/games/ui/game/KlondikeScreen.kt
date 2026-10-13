@@ -48,7 +48,7 @@ import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
 import org.prolibertate.games.ui.theme.FeltGreenDark
 import org.prolibertate.games.ui.theme.Parchment
-import org.prolibertate.games.ui.theme.WallaceGold
+import org.prolibertate.games.ui.theme.AccentGold
 
 private const val TITLE = "Klondike"
 
@@ -311,7 +311,7 @@ private fun Slot(
         modifier = modifier
             .width(CARD_WIDTH)
             .border(
-                border = BorderStroke(if (highlighted) 3.dp else 0.dp, WallaceGold),
+                border = BorderStroke(if (highlighted) 3.dp else 0.dp, AccentGold),
                 shape = RoundedCornerShape(4.dp),
             )
             .clickable { onClick() },

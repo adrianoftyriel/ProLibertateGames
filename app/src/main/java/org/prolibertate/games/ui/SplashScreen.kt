@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
@@ -30,8 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.prolibertate.games.R
-import org.prolibertate.games.ui.theme.TartanBackground
-import org.prolibertate.games.ui.theme.threadWidthFor
+import org.prolibertate.games.ui.theme.BrandAccent
+import org.prolibertate.games.ui.theme.BrandDeep
+import org.prolibertate.games.ui.theme.BrandField
 
 /** How long the splash holds at full opacity before fading. */
 private const val SPLASH_HOLD_MILLIS = 2_000L
@@ -45,7 +46,11 @@ private const val SPLASH_FADE_MILLIS = 600
 val CelticFontFamily = FontFamily(Font(R.font.uncial_antiqua))
 
 /**
- * The launch screen: Wallace tartan under the name of the house.
+ * The launch screen: the brand field under the name of the game.
+ *
+ * The gradient runs from the same hue as the window's `splash_background`
+ * held behind it, so the first frame and the splash are one brand in two
+ * shades rather than a colour change.
  *
  * Drawn as an overlay rather than a separate destination, so the menu is
  * already composed and ready behind it and the fade reveals a live screen
@@ -70,30 +75,17 @@ fun SplashScreen(
         onFinished()
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().alpha(alpha)) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .alpha(alpha)
+            .background(Brush.verticalGradient(listOf(BrandField, BrandDeep))),
+    ) {
         // Read the constraints here and hold them in locals: inside Column the
         // implicit receiver becomes ColumnScope, and maxWidth/maxHeight are no
         // longer in scope.
         val shortestSide = minOf(maxWidth, maxHeight).value
-
-        // Weave scale is derived from the sett, not a fixed fraction, so a
-        // couple of full repeats are always on screen whatever the threadcount
-        // says and whatever the display is.
-        val threadWidth = threadWidthFor(across = shortestSide.dp, repeats = 2f)
         val titleSize = (shortestSide * 0.13f).sp
-        TartanBackground(
-            modifier = Modifier.fillMaxSize(),
-            threadWidth = threadWidth,
-            // On the bias, matching the icon.
-            rotationDegrees = 45f,
-        )
-
-        // A scrim keeps the lettering legible over the busiest part of the sett.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f))
-        )
 
         Column(
             modifier = Modifier
@@ -103,7 +95,7 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Pro Libertate",
+                text = "Pilgrims",
                 style = TextStyle(
                     fontFamily = CelticFontFamily,
                     fontSize = titleSize,
@@ -117,11 +109,11 @@ fun SplashScreen(
                 ),
             )
             Text(
-                text = "Games",
+                text = "of Katan",
                 style = TextStyle(
                     fontFamily = CelticFontFamily,
                     fontSize = titleSize,
-                    color = Color(0xFFF2C200),
+                    color = BrandAccent,
                     textAlign = TextAlign.Center,
                     shadow = Shadow(
                         color = Color.Black,
