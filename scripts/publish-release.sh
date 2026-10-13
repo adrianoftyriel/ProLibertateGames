@@ -35,10 +35,15 @@ esac
 [ -n "${GITEA_TOKEN:-}" ] || { echo "publish-release: GITEA_TOKEN is not set" >&2; exit 2; }
 
 api="${GITEA_API:-${GITHUB_API_URL:-https://git.wallacenet.ca/api/v1}}/repos/${GITEA_REPO:-${GITHUB_REPOSITORY:-devadmin/PilgrimsOfKatan}}"
-apk_name="$(basename "$apk")"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
+
+# Named for its tag, not for whatever the build happened to call it: the
+# updater picks the versioned APK out of a release's assets by finding the one
+# whose name contains the tag, so an asset called app-debug.apk would only be
+# found by the fallback rule.
+apk_name="PilgrimsOfKatan-${tag}.apk"
 
 # The tag and the file name are both derived from gradle.properties and a run
 # number, so neither can carry a quote or a backslash into this JSON.
@@ -83,7 +88,7 @@ id="$(grep -o '"id":[0-9]*' "$tmp/create.json" | head -n1 | tr -dc '0-9' || true
 
 code="$(curl -sS -o "$tmp/asset.json" -w '%{http_code}' -X POST \
     -H "Authorization: token ${GITEA_TOKEN}" \
-    -F "attachment=@${apk}" \
+    -F "attachment=@${apk};filename=${apk_name}" \
     "$api/releases/${id}/assets")"
 
 if [ "$code" != "201" ] && [ "$code" != "200" ]; then

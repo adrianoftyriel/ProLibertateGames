@@ -1,5 +1,7 @@
 package org.prolibertate.games.update
 
+import java.net.URI
+
 /**
  * Which line of builds an APK belongs to.
  *
@@ -64,6 +66,28 @@ fun channelOfTag(tag: String, prerelease: Boolean): UpdateChannel =
  */
 fun versionCodeOfTag(tag: String): Int? =
     tag.substringAfterLast('.').removeSuffix(DEV_SUFFIX).toIntOrNull()
+
+/**
+ * Rewrites a download URL onto [host], keeping its scheme, path and query.
+ *
+ * A release server can answer for more than one host name, and it hands out
+ * asset URLs on whichever one it treats as canonical — which need not be the
+ * one the app was told to talk to. Fetching the release list from one host and
+ * the APK from another is a single DNS change away from a channel that half
+ * works, so the app stays on the host it decided to trust and takes only the
+ * path from what the server reported.
+ *
+ * Anything that cannot be parsed is returned unchanged: a broken URL fails
+ * loudly at download time, while a swallowed one would fail as a silent
+ * "something went wrong".
+ */
+fun onReportedHost(url: String, host: String): String = try {
+    val reported = URI(url)
+    val scheme = reported.scheme ?: "https"
+    URI(scheme, null, host, -1, reported.path, reported.query, null).toString()
+} catch (e: Exception) {
+    url
+}
 
 /**
  * The build a check on launch should interrupt somebody for, or null to say

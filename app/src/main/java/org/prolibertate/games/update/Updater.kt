@@ -105,8 +105,8 @@ class Updater(private val activity: Activity) {
             .map { assets.getJSONObject(it) }
             .filter { it.optString("name").endsWith(".apk") }
 
-        // A production release carries the same build twice: once named for its
-        // version, and once under a fixed name so a permanent download link
+        // A production release may carry the same build twice: once named for
+        // its version, and once under a fixed name so a permanent download link
         // exists. Pick the versioned one explicitly rather than whichever was
         // uploaded first, so what gets installed is traceable to its tag.
         val chosen = apks.firstOrNull { it.optString("name").contains(tag) }
@@ -116,7 +116,7 @@ class Updater(private val activity: Activity) {
         return Release(
             tag = tag,
             versionCode = versionCode,
-            apkUrl = chosen.getString("browser_download_url"),
+            apkUrl = onReportedHost(chosen.getString("browser_download_url"), SERVER_HOST),
             apkName = chosen.optString("name"),
             channel = channel,
         )
@@ -204,6 +204,7 @@ class Updater(private val activity: Activity) {
     private companion object {
         /** The Gitea instance that publishes this app's releases. */
         const val SERVER = "https://git.wallacenet.ca"
+        const val SERVER_HOST = "git.wallacenet.ca"
         const val OWNER = "devadmin"
         const val REPO = "PilgrimsOfKatan"
 
