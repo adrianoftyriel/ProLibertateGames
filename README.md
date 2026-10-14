@@ -190,10 +190,10 @@ smaller than a fingertip.
 Requires JDK 17 and the Android SDK (compileSdk 34).
 
 A local build is a dev build: it installs as
-`ca.wallacenet.pilgrimsofkatan.dev` under the name *Pro Libertate Games DEV* on
+`ca.wallacenet.prolibertategames.dev` under the name *Pro Libertate Games DEV* on
 the hunting-green sett, so it goes on beside a production copy rather than over
 it. Set `PLG_CHANNEL=production` to build the production package
-(`ca.wallacenet.pilgrimsofkatan`, clan red).
+(`ca.wallacenet.prolibertategames`, clan red).
 
 ## CI
 
@@ -265,7 +265,7 @@ unit-tested on the JVM like the rules engines are.
 ### Both channels on one device
 
 A dev build installs under its own `applicationId`,
-`ca.wallacenet.pilgrimsofkatan.dev`, so it is a separate app as far as Android
+`ca.wallacenet.prolibertategames.dev`, so it is a separate app as far as Android
 is concerned and can sit beside the production copy rather than replacing it. Each channel still updates itself
 normally, because an update within a channel keeps the same package.
 
@@ -273,7 +273,7 @@ Three things move together, all off `isDevBuild` in `app/build.gradle.kts`:
 
 | | Production | Dev |
 | --- | --- | --- |
-| `applicationId` | `ca.wallacenet.pilgrimsofkatan` | `ca.wallacenet.pilgrimsofkatan.dev` |
+| `applicationId` | `ca.wallacenet.prolibertategames` | `ca.wallacenet.prolibertategames.dev` |
 | Launcher name | Pro Libertate Games | Pro Libertate Games DEV |
 | Tartan sett | clan red | hunting green |
 

@@ -80,8 +80,8 @@ release — the honest answer for a build nobody stamped.
 export JAVA_HOME=...        # a JDK 17 install
 export ANDROID_HOME=...     # SDK root (or set sdk.dir in local.properties)
 
-./gradlew assembleDebug          # dev-channel app (default: ca.wallacenet.pilgrimsofkatan.dev)
-PLG_CHANNEL=production ./gradlew assembleDebug   # production app (ca.wallacenet.pilgrimsofkatan)
+./gradlew assembleDebug          # dev-channel app (default: ca.wallacenet.prolibertategames.dev)
+PLG_CHANNEL=production ./gradlew assembleDebug   # production app (ca.wallacenet.prolibertategames)
 ./gradlew testDebugUnitTest      # JVM unit tests
 ./gradlew lintDebug              # Android lint (CI runs this too)
 ```

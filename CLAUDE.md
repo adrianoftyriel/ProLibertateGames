@@ -15,7 +15,7 @@ board games, playable against AI or over Wi-Fi (LAN). Upstream:
   branding is the upstream's, restored (see README → Branding): tartan launcher
   icon and splash, Wallace clan red on production and hunting green on dev,
   launcher names *Pro Libertate Games* / *Pro Libertate Games DEV*. The
-  installed identity is `ca.wallacenet.pilgrimsofkatan` (+ `.dev`).
+  installed identity is `ca.wallacenet.prolibertategames` (+ `.dev`).
 - **The existing catalogue is the regression safety net.** Keep every game
   green; new games (Katan) arrive as separate tasks, not edits to old ones.
   The 22 reference games are `available = true`; Katan is listed with

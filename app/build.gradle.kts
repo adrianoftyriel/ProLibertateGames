@@ -58,7 +58,7 @@ android {
         // A dev build installs under its own package, so a dev copy and a
         // production copy can sit side by side on one device instead of one
         // replacing the other.
-        applicationId = if (isDevBuild) "ca.wallacenet.pilgrimsofkatan.dev" else "ca.wallacenet.pilgrimsofkatan"
+        applicationId = if (isDevBuild) "ca.wallacenet.prolibertategames.dev" else "ca.wallacenet.prolibertategames"
         minSdk = 24
         targetSdk = 34
         // The -dev suffix in versionName is what the installed app reads to
