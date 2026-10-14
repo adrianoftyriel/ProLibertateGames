@@ -65,6 +65,21 @@ interface GameRules<S : Any, M : Any> {
     fun legalMoves(state: S, seat: Int): List<M>
 
     /**
+     * Whether [move] is currently legal for [seat].
+     *
+     * Defaults to membership in [legalMoves], which is everything a game
+     * with a small, enumerable move set needs. A game whose move space is
+     * combinatorial — Catan's trade offers name any two multisets of cards —
+     * overrides this and validates structurally instead, because enumerating
+     * every intent would explode the list the UI and the network driver work
+     * from. Gates that check a specific move should call this method rather
+     * than testing list membership directly, so both kinds of game behave the
+     * same way.
+     */
+    fun isLegalMove(state: S, seat: Int, move: M): Boolean =
+        move in legalMoves(state, seat)
+
+    /**
      * Applies [move] on behalf of [seat].
      *
      * @throws IllegalArgumentException if the move is not currently legal —
