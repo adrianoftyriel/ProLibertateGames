@@ -94,6 +94,13 @@ object GameCatalog {
     const val MORRIS = "morris"
     const val PIRATES = "pirates"
 
+    /**
+     * The island game the collection is named for. Listed under Board Games
+     * and marked *Coming soon*; the engine and its screen land with the game
+     * task, and `available` flips on once two-device play is verified.
+     */
+    const val CATAN = "catan"
+
     val all: List<GameDescriptor> = listOf(
         GameDescriptor(
             id = EUCHRE,
@@ -332,6 +339,19 @@ object GameCatalog {
             blurb = "Lay river tiles out from the centre. Reach both your edges, " +
                 "because your score multiplies them.",
             available = true,
+        ),
+        GameDescriptor(
+            id = CATAN,
+            title = "Katan",
+            menus = setOf(GameMenu.BOARD),
+            minPlayers = 3,
+            maxPlayers = 4,
+            teamBased = false,
+            blurb = "Trade, build, and settle the island.",
+            // Listed, not playable: the engine and screen land with the Katan
+            // game task. Dev builds show the entry as *Coming soon*; a
+            // production build lists only what can actually be played.
+            available = false,
         ),
     )
 
