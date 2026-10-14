@@ -87,8 +87,8 @@ PLG_CHANNEL=production ./gradlew assembleDebug   # production app (ca.wallacenet
 ```
 
 The two variants install side by side: different applicationId, different
-launcher name (`Pilgrims of Katan DEV` vs `Pilgrims of Katan`), different brand
-colour.
+launcher name (`Pro Libertate Games DEV` vs `Pro Libertate Games`), different
+tartan sett.
 
 ## Manual release (works today, no runner needed)
 

@@ -40,9 +40,9 @@ val versionSeries = (project.findProperty("plgVersionSeries") as String?) ?: "1.
 //
 // This one flag drives everything that makes a dev build a separate app rather
 // than a replacement for the production one — its own applicationId, its own
-// launcher name, and its own brand colour. They have to move together: a dev
-// package wearing the production name and colours is exactly the confusion
-// having both installed is meant to avoid.
+// launcher name, and the hunting sett in place of the clan sett. They have to
+// move together: a dev package wearing the production name and colours is
+// exactly the confusion having both installed is meant to avoid.
 val isDevBuild = buildChannel != "production"
 
 android {
@@ -83,19 +83,21 @@ android {
         resValue(
             "string",
             "app_name",
-            if (isDevBuild) "Pilgrims of Katan DEV" else "Pilgrims of Katan",
+            if (isDevBuild) "Pro Libertate Games DEV" else "Pro Libertate Games",
         )
 
-        // The one colour that separates the two installs: slate blue on
-        // production, deep green on dev. The launcher icon and the splash are
-        // both built from it, so the drawer shows at a glance which of the two
-        // copies is which — the two have to stay in step or the icon and the
-        // splash it opens on would be different brands.
-        resValue("color", "brand_field", if (isDevBuild) "#2A6B54" else "#2B4A78")
-        // A darker shade of the same hue, held behind the window for the
-        // instant before the splash draws, so a launch never flashes the wrong
-        // colour.
-        resValue("color", "splash_background", if (isDevBuild) "#153B2F" else "#182A44")
+        // The one colour that separates the two setts: Wallace red for
+        // production, Wallace Hunting green for dev. The icon vectors reference
+        // this rather than a literal, and Tartan.kt picks the matching Compose
+        // colour off DEV_BUILD below — the two have to stay in step or the
+        // launcher icon and the splash it opens on would be different cloth.
+        resValue("color", "tartan_field", if (isDevBuild) "#1E7A3C" else "#E01B24")
+        // Shades of the same field, so a launch does not flash the wrong colour
+        // before the tartan is drawn: splash_background is held behind the
+        // window for that instant, ic_launcher_background is the icon's flat
+        // fallback.
+        resValue("color", "splash_background", if (isDevBuild) "#0D2E17" else "#4A0B10")
+        resValue("color", "ic_launcher_background", if (isDevBuild) "#145C2D" else "#B3121B")
 
         buildConfigField("boolean", "DEV_BUILD", isDevBuild.toString())
 
@@ -131,7 +133,7 @@ android {
 
     buildFeatures {
         compose = true
-        // For DEV_BUILD, which is how the Compose splash picks its brand colour.
+        // For DEV_BUILD, which is how the Compose tartan picks its sett.
         buildConfig = true
     }
 

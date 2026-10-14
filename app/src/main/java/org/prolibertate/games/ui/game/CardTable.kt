@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import org.prolibertate.games.ui.common.CARD_ASPECT
 import org.prolibertate.games.ui.theme.FeltGreenDark
 import org.prolibertate.games.ui.theme.Parchment
-import org.prolibertate.games.ui.theme.AccentGold
+import org.prolibertate.games.ui.theme.WallaceGold
 
 /**
  * The furniture every patience table needs.
@@ -48,7 +48,7 @@ fun TableSlot(
         modifier = modifier
             .width(width)
             .border(
-                border = BorderStroke(if (highlighted) 3.dp else 0.dp, AccentGold),
+                border = BorderStroke(if (highlighted) 3.dp else 0.dp, WallaceGold),
                 shape = RoundedCornerShape(4.dp),
             )
             .clickable { onClick() },

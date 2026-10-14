@@ -1,9 +1,9 @@
 # Working on this repo (agent notes)
 
-Pilgrims of Katan — an Android collection of card and board games, playable
-against AI or over Wi-Fi (LAN). Bootstrapped from
+ProLibertateGames — Wallacenet's build of an Android collection of card and
+board games, playable against AI or over Wi-Fi (LAN). Upstream:
 [adrianoftyriel/ProLibertateGames](https://github.com/adrianoftyriel/ProLibertateGames)
-(GPL-3.0, kept as the `upstream` remote) for Wallacenet. Canonical repo:
+(GPL-3.0, kept as the `upstream` remote). Canonical repo:
 <https://git.wallacenet.ca/devadmin/PilgrimsOfKatan>.
 
 ## Ground rules
@@ -11,13 +11,15 @@ against AI or over Wi-Fi (LAN). Bootstrapped from
 - **Licences travel.** `LICENSE` is GPL-3.0 and must stay. The Uncial Antiqua
   font ships with its OFL licence at `docs/licenses/UncialAntiqua-OFL.txt`;
   never delete or edit either. Attribution to the upstream lives in the README.
-- **No Catan trademarks or brand assets**, and none of the upstream's Wallace
-  clan branding (it was removed in the rebrand; see README → Branding). The
-  brand is: *Pilgrims of Katan*, `ca.wallacenet.pilgrimsofkatan` (+ `.dev`),
-  slate blue / dev green, hexagon emblem.
+- **No Catan trademarks or brand assets** — the one hard line. The app's own
+  branding is the upstream's, restored (see README → Branding): tartan launcher
+  icon and splash, Wallace clan red on production and hunting green on dev,
+  launcher names *Pro Libertate Games* / *Pro Libertate Games DEV*. The
+  installed identity is `ca.wallacenet.pilgrimsofkatan` (+ `.dev`).
 - **The existing catalogue is the regression safety net.** Keep every game
-  green; new games (Catan) arrive as separate tasks, not edits to old ones.
-  All 22 games are `available = true`.
+  green; new games (Katan) arrive as separate tasks, not edits to old ones.
+  The 22 reference games are `available = true`; Katan is listed with
+  `available = false` (*Coming soon*) until its game task lands.
 - **Docs conventions**: every game gets `docs/RULES-<id>.md` (index and gaps in
   `docs/README.md`); build/CI/release decisions go in `docs/CI.md`. Update the
   docs when behaviour changes — they are the check against the rules code.

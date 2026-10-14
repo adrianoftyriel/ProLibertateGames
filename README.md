@@ -1,13 +1,15 @@
-# Pilgrims of Katan
+# ProLibertateGames
 
 A collection of card and board games for Android, playable against the computer
 or against other people over Wi-Fi (LAN).
 
-Derived from [ProLibertateGames](https://github.com/adrianoftyriel/ProLibertateGames)
-by adrianoftyriel, used under the GNU GPL v3 — see [LICENSE](LICENSE). Game
-rules documentation lives under [docs/](docs/README.md); build, CI and release
-decisions live in [docs/CI.md](docs/CI.md). Catan itself arrives in later work;
-this app ships the reference catalogue unchanged as the regression safety net.
+Wallacenet's build of [ProLibertateGames](https://github.com/adrianoftyriel/ProLibertateGames)
+by adrianoftyriel (GNU GPL v3 — see [LICENSE](LICENSE)), hosted at
+<https://git.wallacenet.ca/devadmin/PilgrimsOfKatan>. Game rules documentation
+lives under [docs/](docs/README.md); build, CI and release decisions live in
+[docs/CI.md](docs/CI.md). Katan itself arrives in later work — it is listed under
+Board Games as *Coming soon* — and this app ships the reference catalogue
+unchanged as the regression safety net.
 
 ## What works today
 
@@ -16,15 +18,15 @@ The app shell is complete and every game in the catalogue is playable end to end
 | | |
 | --- | --- |
 | **Cards** | Euchre, Kaiser, President, Golf, Wizard, Crazy 8s, Cribbage, Hearts, Klondike, FreeCell, Spider, Pyramid |
-| **Table** | Sequence, Chess, Checkers, Backgammon, Mastermind, Nine Men's Morris, Peg Solitaire, Yahtzee, Pirates and Bulgars, Ta Yü |
+| **Table** | Sequence, Chess, Checkers, Backgammon, Mastermind, Nine Men's Morris, Peg Solitaire, Yahtzee, Pirates and Bulgars, Ta Yü, Katan *(coming soon)* |
 
-Nothing is marked *Coming soon* at the moment, because nothing is waiting. The
-machinery for it is still there and still tested: a game listed in `GameCatalog`
-with `available = false` appears in the menu marked *Coming soon* **on dev builds
-only**, so a production release lists just what can actually be played and nobody
-installs it and taps into a dead end. The menu decides this from the installed
-APK's own version name — the same source the updater uses to know which channel
-it is on.
+One entry is marked *Coming soon*: Katan, the island game, whose engine and
+screen land with their own task. The machinery is still there and still tested:
+a game listed in `GameCatalog` with `available = false` appears in the menu
+marked *Coming soon* **on dev builds only**, so a production release lists just
+what can actually be played and nobody installs it and taps into a dead end. The
+menu decides this from the installed APK's own version name — the same source
+the updater uses to know which channel it is on.
 
 Adding a game means writing a `GameRules` implementation, a `GameAi` and a
 screen, then flipping `available` — the menu, lobby, networking, settings and OTA
@@ -135,21 +137,21 @@ it: every rule above is a pure function and unit-tested on the JVM.
 
 ## Branding
 
-Neutral, original, and deliberately *not* Catan's: no third-party marks or
-trade dress ship in this app (rebrand scope: WALA-118). The launcher icon is a
-hexagonal ring around a solid core — a game tile, not any game's logo — drawn
-as vector drawables so it stays sharp at every density and needs no PNGs. The
-app opens on the brand field fading to its deep shade, the name set in a Celtic
-uncial hand for two seconds before it fades into the menu.
+The app wears the upstream's own branding, restored (WALA-118 review): the
+Wallace tartan is the launcher icon and the splash, drawn as vector drawables and
+Compose code so it stays sharp at every density and needs no PNGs. The app opens
+on the tartan held under the name, set in a Celtic uncial hand for two seconds
+before it fades into the menu.
 
-A dev build wears the **dev green** field where production wears **slate
-blue**, and installs as *Pilgrims of Katan DEV*. That is what tells the two
+A dev build wears the **hunting green** sett where production wears the **clan
+red**, and installs as *Pro Libertate Games DEV*. That is what tells the two
 copies apart when both are on the phone; see
-[Both channels on one device](#both-channels-on-one-device). The palette lives
-in `ui/theme/Theme.kt` (`BrandField`, `BrandDeep`, `BrandAccent`) and the two
-channel colours are generated per build by `resValue` in `app/build.gradle.kts`
-— the icon vectors reference `@color/brand_field` rather than a literal, which
-is how one set of vectors serves both colourways.
+[Both channels on one device](#both-channels-on-one-device). The tartan is drawn
+by `ui/theme/Tartan.kt` (`TartanBackground`, `threadWidthFor`) off
+`BuildConfig.DEV_BUILD`; the matching vector colours are generated per build by
+`resValue` in `app/build.gradle.kts` — the icon vectors reference
+`@color/tartan_field` rather than a literal, which is how one set of vectors
+serves both colourways.
 
 Two honest caveats:
 
@@ -158,9 +160,10 @@ Two honest caveats:
   the SIL Open Font License 1.1. The full licence is at
   [docs/licenses/UncialAntiqua-OFL.txt](docs/licenses/UncialAntiqua-OFL.txt) and
   must stay with the font — the OFL requires it to be distributed alongside.
-- **The upstream's clan tartan is gone; its code is not.** The Wallace tartan
-  was the upstream's brand and left with the rebrand. The GPL-licensed history
-  that produced this app remains in git, and the source stays at
+- **Katan is the one place this app deliberately diverges.** No Catan
+  trademarks or brand assets ship anywhere in it; the island game is listed
+  under its own name with original art only. The GPL-licensed history that
+  produced this app remains in git, and the source stays at
   [adrianoftyriel/ProLibertateGames](https://github.com/adrianoftyriel/ProLibertateGames)
   as the `upstream` remote.
 
@@ -187,10 +190,10 @@ smaller than a fingertip.
 Requires JDK 17 and the Android SDK (compileSdk 34).
 
 A local build is a dev build: it installs as
-`ca.wallacenet.pilgrimsofkatan.dev` under the name *Pilgrims of Katan DEV* on
-the dev green field, so it goes on beside a production copy rather than over it.
-Set `PLG_CHANNEL=production` to build the production package
-(`ca.wallacenet.pilgrimsofkatan`, slate blue).
+`ca.wallacenet.pilgrimsofkatan.dev` under the name *Pro Libertate Games DEV* on
+the hunting-green sett, so it goes on beside a production copy rather than over
+it. Set `PLG_CHANNEL=production` to build the production package
+(`ca.wallacenet.pilgrimsofkatan`, clan red).
 
 ## CI
 
@@ -271,8 +274,8 @@ Three things move together, all off `isDevBuild` in `app/build.gradle.kts`:
 | | Production | Dev |
 | --- | --- | --- |
 | `applicationId` | `ca.wallacenet.pilgrimsofkatan` | `ca.wallacenet.pilgrimsofkatan.dev` |
-| Launcher name | Pilgrims of Katan | Pilgrims of Katan DEV |
-| Brand field | slate blue | deep green |
+| Launcher name | Pro Libertate Games | Pro Libertate Games DEV |
+| Tartan sett | clan red | hunting green |
 
 Anything that is not an explicit `PLG_CHANNEL=production` build is a dev build,
 so a local `assembleDebug` is a dev build too and installs alongside a release
