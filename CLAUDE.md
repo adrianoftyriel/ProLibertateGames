@@ -4,7 +4,7 @@ ProLibertateGames — Wallacenet's build of an Android collection of card and
 board games, playable against AI or over Wi-Fi (LAN). Upstream:
 [adrianoftyriel/ProLibertateGames](https://github.com/adrianoftyriel/ProLibertateGames)
 (GPL-3.0, kept as the `upstream` remote). Canonical repo:
-<https://git.wallacenet.ca/devadmin/PilgrimsOfKatan>.
+<https://git.wallacenet.ca/devadmin/ProLibertateGames>.
 
 ## Ground rules
 
@@ -46,7 +46,7 @@ One flag — `isDevBuild` in `app/build.gradle.kts` — drives applicationId,
 launcher name and brand colour together. Never set them individually.
 
 In-app OTA points at this repo's own Gitea releases
-(`/api/v1/repos/devadmin/PilgrimsOfKatan/releases…`) and is **on**:
+(`/api/v1/repos/devadmin/ProLibertateGames/releases…`) and is **on**:
 `BuildConfig.OTA_ENABLED` is `true`. The channel is a decision already made and
 recorded — `docs/CI.md` documents the endpoints, the build-number scheme, and
 what publishing requires. Setting the flag to `false` is the kill switch.

@@ -126,7 +126,7 @@ class Updater(private val activity: Activity) {
         (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "PilgrimsOfKatan-Updater")
+            setRequestProperty("User-Agent", "ProLibertateGames-Updater")
             connectTimeout = 15_000
             readTimeout = 15_000
         }
@@ -206,7 +206,7 @@ class Updater(private val activity: Activity) {
         const val SERVER = "https://git.wallacenet.ca"
         const val SERVER_HOST = "git.wallacenet.ca"
         const val OWNER = "devadmin"
-        const val REPO = "PilgrimsOfKatan"
+        const val REPO = "ProLibertateGames"
 
         /** Release routes, Gitea's `/api/v1` spelling of GitHub's API. */
         const val API = "$SERVER/api/v1/repos/$OWNER/$REPO"

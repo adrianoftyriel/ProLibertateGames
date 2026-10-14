@@ -22,7 +22,7 @@ class UpdatePolicyTest {
         tag = tag,
         versionCode = versionCode,
         apkUrl = "https://example.invalid/$tag.apk",
-        apkName = "PilgrimsOfKatan-$tag.apk",
+        apkName = "ProLibertateGames-$tag.apk",
         channel = channel,
     )
 
@@ -60,16 +60,16 @@ class UpdatePolicyTest {
         // The instance reports its canonical host; the app was told to trust
         // another. Same bytes, one host, whatever the server names itself.
         assertEquals(
-            "https://git.wallacenet.ca/devadmin/PilgrimsOfKatan/releases/download/" +
-                "v1.4.1001-dev/PilgrimsOfKatan-v1.4.1001-dev.apk",
+            "https://git.wallacenet.ca/devadmin/ProLibertateGames/releases/download/" +
+                "v1.4.1001-dev/ProLibertateGames-v1.4.1001-dev.apk",
             onReportedHost(
-                "https://git.saskvalleytech.com/devadmin/PilgrimsOfKatan/releases/download/" +
-                    "v1.4.1001-dev/PilgrimsOfKatan-v1.4.1001-dev.apk",
+                "https://git.saskvalleytech.com/devadmin/ProLibertateGames/releases/download/" +
+                    "v1.4.1001-dev/ProLibertateGames-v1.4.1001-dev.apk",
                 "git.wallacenet.ca",
             ),
         )
         // A URL that already says the right host is left exactly as it is.
-        val already = "https://git.wallacenet.ca/devadmin/PilgrimsOfKatan/releases/download/v1.4.1/a.apk"
+        val already = "https://git.wallacenet.ca/devadmin/ProLibertateGames/releases/download/v1.4.1/a.apk"
         assertEquals(already, onReportedHost(already, "git.wallacenet.ca"))
         // Anything unparseable survives untouched rather than being dropped.
         assertEquals("not a url", onReportedHost("not a url", "git.wallacenet.ca"))

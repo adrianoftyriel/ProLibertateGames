@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PilgrimsOfKatan"
+rootProject.name = "ProLibertateGames"
 include(":app")

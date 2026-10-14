@@ -5,7 +5,7 @@ or against other people over Wi-Fi (LAN).
 
 Wallacenet's build of [ProLibertateGames](https://github.com/adrianoftyriel/ProLibertateGames)
 by adrianoftyriel (GNU GPL v3 — see [LICENSE](LICENSE)), hosted at
-<https://git.wallacenet.ca/devadmin/PilgrimsOfKatan>. Game rules documentation
+<https://git.wallacenet.ca/devadmin/ProLibertateGames>. Game rules documentation
 lives under [docs/](docs/README.md); build, CI and release decisions live in
 [docs/CI.md](docs/CI.md). Katan itself arrives in later work — it is listed under
 Board Games as *Coming soon* — and this app ships the reference catalogue
