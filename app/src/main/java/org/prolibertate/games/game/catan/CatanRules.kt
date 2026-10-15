@@ -101,7 +101,8 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         CatanPhase.SETUP_FIRST -> state.setupIndex
         CatanPhase.SETUP_SECOND -> 2 * state.playerCount - 1 - state.setupIndex
         CatanPhase.DISCARDING -> state.discardSeat
-        CatanPhase.TRADE_PENDING -> state.pendingTrade?.to
+        CatanPhase.TRADE_PENDING -> state.pendingTrade?.asking?.takeIf { it >= 0 }
+        CatanPhase.TRADE_COUNTERS -> state.turn
         CatanPhase.AWAIT_ROLL, CatanPhase.ROBBER,
         CatanPhase.PLAYING, CatanPhase.FREE_ROADS,
         -> state.turn
@@ -130,6 +131,8 @@ object CatanRules : GameRules<CatanState, CatanMove> {
 
             is OfferTrade -> offerLegal(state, seat, move)
 
+            is CounterTrade -> counterLegal(state, seat, move)
+
             else -> move in legalMoves(state, seat)
         }
     }
@@ -151,6 +154,8 @@ object CatanRules : GameRules<CatanState, CatanMove> {
                 roadMoves(state, seat) + listOf<CatanMove>(EndFreeRoads)
 
             CatanPhase.TRADE_PENDING -> tradeResponses(state, seat)
+
+            CatanPhase.TRADE_COUNTERS -> counterChoices(state)
 
             CatanPhase.GAME_OVER -> emptyList()
         }
@@ -324,6 +329,29 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         return responses
     }
 
+    /** What the offerer may do with the counters: take one that is still affordable, or none. */
+    private fun counterChoices(state: CatanState): List<CatanMove> {
+        val offer = state.pendingTrade ?: return emptyList()
+        val moves = mutableListOf<CatanMove>()
+        for (counter in offer.counters) {
+            if (state.holdsAll(counter.by, counter.give) && state.holdsAll(offer.by, counter.get)) {
+                moves += AcceptCounter(counter.by)
+            }
+        }
+        moves += DismissCounters
+        return moves
+    }
+
+    private fun counterLegal(state: CatanState, seat: Int, move: CounterTrade): Boolean {
+        val offer = state.pendingTrade ?: return false
+        if (state.phase != CatanPhase.TRADE_PENDING || offer.asking != seat) return false
+        if (move.give.isEmpty() || move.get.isEmpty()) return false
+        if (countOf(move.give) == countOf(move.get)) return false
+        // Taking the offer as made is Accept, not a counter.
+        if (countOf(move.give) == countOf(offer.get) && countOf(move.get) == countOf(offer.give)) return false
+        return state.holdsAll(seat, move.give) && state.holdsAll(offer.by, move.get)
+    }
+
     /** An empty vertex with no building on it or one edge away. */
     private fun vertexOpenForSettlement(state: CatanState, v: Int): Boolean =
         state.buildings[v] == null &&
@@ -352,7 +380,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
 
     private fun offerLegal(state: CatanState, seat: Int, move: OfferTrade): Boolean {
         if (state.phase != CatanPhase.PLAYING || state.turn != seat) return false
-        if (move.to !in 0 until state.playerCount || move.to == seat) return false
+        if (move.to != null && (move.to !in 0 until state.playerCount || move.to == seat)) return false
         if (move.give.isEmpty() || move.get.isEmpty()) return false
         // Like-for-like is not a trade; the published game rejects it too.
         if (countOf(move.give) == countOf(move.get)) return false
@@ -384,6 +412,9 @@ object CatanRules : GameRules<CatanState, CatanMove> {
             is OfferTrade -> applyOfferTrade(state, seat, move)
             AcceptTrade -> applyAcceptTrade(state, seat)
             DeclineTrade -> applyDeclineTrade(state, seat)
+            is CounterTrade -> applyCounterTrade(state, seat, move)
+            is AcceptCounter -> applyAcceptCounter(state, move)
+            DismissCounters -> applyDismissCounters(state)
             is MaritimeTrade -> applyMaritimeTrade(state, seat, move)
             EndTurn -> applyEndTurn(state, seat)
             EndFreeRoads -> applyEndFreeRoads(state, seat)
@@ -633,33 +664,111 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         )
     }
 
-    private fun applyOfferTrade(state: CatanState, seat: Int, move: OfferTrade): CatanState =
-        state.copy(
-            phase = CatanPhase.TRADE_PENDING,
-            pendingTrade = TradeOffer(by = seat, to = move.to, give = move.give, get = move.get),
+    private fun applyOfferTrade(state: CatanState, seat: Int, move: OfferTrade): CatanState {
+        val audience = if (move.to == null) "the table" else "seat ${move.to}"
+        val offered = state.copy(
             log = state.log + "Seat $seat offers ${describe(countOf(move.give))} for " +
-                "${describe(countOf(move.get))} to seat ${move.to}.",
+                "${describe(countOf(move.get))} to $audience.",
         )
+        val offer = TradeOffer(by = seat, to = move.to, give = move.give, get = move.get)
+        val first = nextAsker(offered, offer, seat)
+            ?: return offered.copy(log = offered.log + "Nobody has any cards to trade.")
+        return offered.copy(
+            phase = CatanPhase.TRADE_PENDING,
+            pendingTrade = offer.copy(asking = first),
+        )
+    }
 
-    private fun applyAcceptTrade(state: CatanState, seat: Int): CatanState {
-        val offer = state.pendingTrade!!
-        var resources = withCards(state.resources, offer.to, offer.get, -1)
-        resources = withCards(resources, offer.by, offer.give, -1)
-        resources = withCards(resources, offer.by, offer.get, 1)
-        resources = withCards(resources, offer.to, offer.give, 1)
+    /**
+     * The next seat to ask after [after], or null when the round is over. An
+     * addressed offer asks only its addressee; an open one walks the table in
+     * seat order, skipping seats with no cards (they could neither pay nor counter).
+     */
+    private fun nextAsker(state: CatanState, offer: TradeOffer, after: Int): Int? {
+        if (offer.to != null) return if (after == offer.by) offer.to else null
+        var s = (after + 1) % state.playerCount
+        while (s != offer.by) {
+            if (state.resourceCount(s) > 0) return s
+            s = (s + 1) % state.playerCount
+        }
+        return null
+    }
+
+    /** Moves the offer on to the next seat, or closes the round when everyone has answered. */
+    private fun advanceTrade(state: CatanState, offer: TradeOffer, after: Int, said: String): CatanState {
+        val next = nextAsker(state, offer, after)
+        val log = state.log + said
+        if (next != null) {
+            return state.copy(pendingTrade = offer.copy(asking = next), log = log)
+        }
+        if (offer.counters.isNotEmpty()) {
+            return state.copy(
+                phase = CatanPhase.TRADE_COUNTERS,
+                pendingTrade = offer.copy(asking = -1),
+                log = log,
+            )
+        }
         return state.copy(
             phase = CatanPhase.PLAYING,
             pendingTrade = null,
-            resources = resources,
+            log = log + "Nobody takes the offer.",
+        )
+    }
+
+    /** Seat [a] hands [aGives] to seat [b] and gets [bGives] back. */
+    private fun swapCards(
+        resources: List<Map<Resource, Int>>,
+        a: Int,
+        aGives: List<Resource>,
+        b: Int,
+        bGives: List<Resource>,
+    ): List<Map<Resource, Int>> {
+        var r = withCards(resources, a, aGives, -1)
+        r = withCards(r, b, bGives, -1)
+        r = withCards(r, b, aGives, 1)
+        return withCards(r, a, bGives, 1)
+    }
+
+    private fun applyAcceptTrade(state: CatanState, seat: Int): CatanState {
+        val offer = state.pendingTrade!!
+        return state.copy(
+            phase = CatanPhase.PLAYING,
+            pendingTrade = null,
+            resources = swapCards(state.resources, offer.by, offer.give, seat, offer.get),
             log = state.log + "Seat $seat accepts — the cards cross the table.",
         )
     }
 
     private fun applyDeclineTrade(state: CatanState, seat: Int): CatanState =
+        advanceTrade(state, state.pendingTrade!!, seat, "Seat $seat declines the offer.")
+
+    private fun applyCounterTrade(state: CatanState, seat: Int, move: CounterTrade): CatanState {
+        val offer = state.pendingTrade!!
+        val counter = TradeCounter(by = seat, give = move.give, get = move.get)
+        return advanceTrade(
+            state,
+            offer.copy(counters = offer.counters + counter),
+            seat,
+            "Seat $seat counters: ${describe(countOf(move.give))} for ${describe(countOf(move.get))}.",
+        )
+    }
+
+    private fun applyAcceptCounter(state: CatanState, move: AcceptCounter): CatanState {
+        val offer = state.pendingTrade!!
+        val counter = offer.counters.first { it.by == move.seat }
+        return state.copy(
+            phase = CatanPhase.PLAYING,
+            pendingTrade = null,
+            resources = swapCards(state.resources, offer.by, counter.get, counter.by, counter.give),
+            log = state.log + "Seat ${offer.by} takes seat ${counter.by}'s counter — the cards cross the table.",
+        )
+    }
+
+    private fun applyDismissCounters(state: CatanState): CatanState =
         state.copy(
             phase = CatanPhase.PLAYING,
             pendingTrade = null,
-            log = state.log + "Seat $seat declines the offer.",
+            log = state.log + "Seat ${state.turn} turns the counter-offers down.",
         )
 
     private fun applyMaritimeTrade(state: CatanState, seat: Int, move: MaritimeTrade): CatanState {
