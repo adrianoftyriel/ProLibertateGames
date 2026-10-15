@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.prolibertate.games.game.catan.AcceptTrade
 import org.prolibertate.games.game.catan.BuyDevCard
@@ -130,7 +132,6 @@ fun CatanScreen(
     val playing = current.phase == CatanPhase.PLAYING && legal.isNotEmpty()
     val actions = CatanActions(
         canRoll = CatanInteraction.canRoll(legal),
-        showTurnActions = playing,
         canBuild = CatanInteraction.canBuild(legal),
         building = building,
         canBuyCard = CatanInteraction.canBuyDevCard(legal),
@@ -275,6 +276,7 @@ private fun PlayerCards(
                         points = pointsOf(seat),
                         modifier = Modifier.weight(1f),
                         style = style,
+                        compact = !twoPerRow,
                     )
                 }
                 // Keep an odd last row's card the same width as the others.
@@ -284,6 +286,14 @@ private fun PlayerCards(
     }
 }
 
+/**
+ * The one line telling the player what is going on, and the dice.
+ *
+ * **Fixed height.** The text always occupies exactly two lines (padded when it is
+ * shorter, clipped when it is longer) and a refused move replaces the prompt
+ * rather than adding to it, so this row is the same height whatever is said and
+ * the board below it never moves.
+ */
 @Composable
 private fun PromptRow(prompt: String, notice: String?, state: CatanState) {
     Row(
@@ -291,16 +301,15 @@ private fun PromptRow(prompt: String, notice: String?, state: CatanState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(prompt, style = MaterialTheme.typography.bodyMedium)
-            if (notice != null) {
-                Text(
-                    notice,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
+        Text(
+            text = notice ?: prompt,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (notice != null) MaterialTheme.colorScheme.error else Color.Unspecified,
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         CatanDice(state.lastDice)
     }
 }
