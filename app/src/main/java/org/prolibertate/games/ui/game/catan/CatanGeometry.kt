@@ -102,7 +102,7 @@ object CatanGeometry {
     private const val LATTICE_Y_UNITS = 16
 
     /** Empty space round the island, in hex radii, for the sea and the harbours. */
-    const val MARGIN = 1.15f
+    const val MARGIN = 1.75f
 
     private val boardWidthInRadii = LATTICE_X_UNITS * SQRT3 / 2f + 2 * MARGIN
     private val boardHeightInRadii = LATTICE_Y_UNITS / 2f + 2 * MARGIN
@@ -119,5 +119,5 @@ object CatanGeometry {
 
 private const val SQRT3 = 1.7320508f
 
-/** How far past the coast a harbour marker sits, in hex radii. */
-private const val PORT_OFFSET = 0.62f
+/** How far past the coast a harbour marker sits, in hex radii. Far enough that its piers are clearly visible. */
+internal const val PORT_OFFSET = 1.0f

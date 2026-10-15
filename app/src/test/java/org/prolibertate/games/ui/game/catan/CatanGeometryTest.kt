@@ -111,7 +111,7 @@ class CatanGeometryTest {
             val anchor = layout.portAnchor(e)
             val mid = layout.edgeMidpoint(e)
             assertTrue("harbour on edge $e should be past the coast", dist(anchor, centre) > dist(mid, centre))
-            assertTrue("and not floating far from it", abs(dist(anchor, mid) - layout.radius * 0.62f) < 1f)
+            assertTrue("and not floating far from it", abs(dist(anchor, mid) - layout.radius * PORT_OFFSET) < 1f)
         }
     }
 }

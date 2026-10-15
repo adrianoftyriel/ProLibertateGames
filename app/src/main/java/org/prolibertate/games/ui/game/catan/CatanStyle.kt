@@ -36,6 +36,8 @@ data class CatanStyle(
     val tokenHotInk: Color,
     /** The robber's pawn. */
     val robber: Color,
+    /** Outline and wash on hexes that produced for the latest dice roll. */
+    val rolled: Color,
     /** Harbour marker disc and its ink. */
     val portMarker: Color,
     val portInk: Color,
@@ -64,12 +66,12 @@ data class CatanStyle(
     val citySize: Float = 0.42f,
     val tokenRadius: Float = 0.36f,
     val robberSize: Float = 0.34f,
-    val portRadius: Float = 0.34f,
+    val portRadius: Float = 0.46f,
     val targetRadius: Float = 0.20f,
     /** How close a tap must land to a vertex / edge / hex centre to count. */
     val tapReach: Float = 0.55f,
     val tokenText: Float = 0.34f,
-    val portText: Float = 0.26f,
+    val portText: Float = 0.27f,
 )
 
 /** The light palette, which is also the reference for the dark one. */
@@ -88,6 +90,7 @@ private val LightStyle = CatanStyle(
     tokenInk = Color(0xFF2B2B2B),
     tokenHotInk = Color(0xFFC62828),
     robber = Color(0xFF263238),
+    rolled = Color(0xFFFFFFFF),
     portMarker = Color(0xFFFFF8E1),
     portInk = Color(0xFF2B2B2B),
     resource = mapOf(

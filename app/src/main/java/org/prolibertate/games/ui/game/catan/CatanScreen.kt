@@ -141,6 +141,7 @@ fun CatanScreen(
         canEndFreeRoads = CatanInteraction.canEndFreeRoads(legal),
         canRepickSetup = setupVertex != null,
     )
+    val rolledHexes = CatanInteraction.rolledHexes(current)
     val prompt = CatanText.prompt(current, seats, setupVertexChosen = setupVertex != null, building = building)
 
     val handle: (TapOutcome) -> Unit = { outcome ->
@@ -161,6 +162,8 @@ fun CatanScreen(
         ScreenScaffold(title = CatanText.TITLE, onBack = onExit, actions = endGameAction) { modifier ->
             BoxWithConstraints(modifier = modifier) {
                 val wide = maxWidth > maxHeight * 1.1f
+                // Phones (either way up) get the one-button build menu.
+                val compactBuild = !wide || maxWidth < 600.dp
 
                 val board: @Composable (Modifier) -> Unit = { boardModifier ->
                     CatanBoardView(
@@ -172,6 +175,7 @@ fun CatanScreen(
                         onHexTap = { handle(CatanInteraction.onHexTap(it, legal)) },
                         modifier = boardModifier,
                         style = style,
+                        rolledHexes = rolledHexes,
                     )
                 }
                 val players: @Composable (Boolean) -> Unit = { grid ->
@@ -195,6 +199,7 @@ fun CatanScreen(
                                 legal.firstOrNull { m -> m is EndFreeRoads }?.let(submit)
                             },
                             onRepickSetup = { setupVertex = null },
+                            compact = compactBuild,
                         )
                     }
                 }
