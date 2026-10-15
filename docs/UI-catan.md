@@ -71,6 +71,14 @@ screen's UI state. The legal-move list stays the gate.
    size of the deck; it is not known to a client. Card *counts* (`resourceCount`,
    `devHandCounts`) are public.
 5. **The state is immutable.** Never mutate it; submit a move.
+6. **The layout must not move.** Everything outside the board has a *fixed
+   height*, and the board takes whatever is left, so the island's scale is the
+   same all game. Concretely: a control is *enabled or disabled*, never
+   *present or absent* (the action bar always shows every button); text that can
+   vary in length is pinned to a fixed number of lines (`minLines = maxLines`);
+   a line that is sometimes empty is still drawn (a non-breaking space), as the
+   award line on a player card is. A change that makes any non-board element
+   taller or shorter at runtime will rescale the board under the player's thumb.
 
 ## Interaction model (what the player actually does)
 

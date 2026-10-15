@@ -112,14 +112,13 @@ private fun PanelsPreview() {
     Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (0 until state.playerCount).forEach { seat ->
-                CatanPlayerCard(state, seat, seats, points[seat], Modifier.weight(1f))
+                CatanPlayerCard(state, seat, seats, points[seat], Modifier.weight(1f), compact = true)
             }
         }
         CatanHand(state, seat = 0)
         CatanDice(state.lastDice)
         CatanActionBar(
             actions = CatanActions(
-                showTurnActions = true,
                 canBuild = setOf(BuildKind.ROAD, BuildKind.CITY),
                 building = BuildKind.ROAD,
                 canBuyCard = true,

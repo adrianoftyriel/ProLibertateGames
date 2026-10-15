@@ -103,6 +103,12 @@ object CatanText {
     const val CONFIRM = "Confirm"
     const val STOP_ROADS = "Done with roads"
     const val BUILD = "Build"
+
+    /**
+     * The empty second line of a button that has no cost, so every button in the
+     * action bar is the same height. A non-breaking space: blank, but a line.
+     */
+    const val NO_COST = "\u00A0"
     const val YOUR_HAND = "Your hand"
     const val CARDS = "cards"
     const val ACCEPT = "Accept"
