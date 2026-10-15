@@ -34,6 +34,7 @@ import org.prolibertate.games.game.catan.CatanPhase
 import org.prolibertate.games.game.catan.CatanRules
 import org.prolibertate.games.game.catan.CatanState
 import org.prolibertate.games.game.catan.DeclineTrade
+import org.prolibertate.games.game.catan.DismissCounters
 import org.prolibertate.games.game.catan.EndFreeRoads
 import org.prolibertate.games.game.catan.EndTurn
 import org.prolibertate.games.game.catan.MoveRobber
@@ -363,13 +364,24 @@ private fun CatanDialogHost(
                 onSubmit = onSubmit,
             )
 
-        state.phase == CatanPhase.TRADE_PENDING && offer != null && offer.to == localSeat ->
+        state.phase == CatanPhase.TRADE_PENDING && offer != null && offer.asking == localSeat ->
             CatanTradeResponseDialog(
+                state = state,
+                seat = localSeat,
                 offer = offer,
                 seats = seats,
                 canAccept = CatanInteraction.tradeResponses(legal).first,
                 onAccept = { onSubmit(AcceptTrade) },
                 onDecline = { onSubmit(DeclineTrade) },
+                onCounter = onSubmit,
+            )
+
+        state.phase == CatanPhase.TRADE_COUNTERS && state.turn == localSeat && legal.isNotEmpty() ->
+            CatanCounterChoiceDialog(
+                counters = CatanInteraction.counterChoices(state, legal),
+                seats = seats,
+                onTake = onSubmit,
+                onNoDeal = { onSubmit(DismissCounters) },
             )
 
         victimChoice != null ->
