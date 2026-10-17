@@ -31,6 +31,8 @@ internal class CatanCkAi(private val ai: CatanAi) {
 
         CatanPhase.TRADE_PENDING -> chooseResponse(state, seat, legal)
 
+        CatanPhase.TRADE_COUNTERS -> chooseCounter(state, legal)
+
         CatanPhase.PLAYING -> choosePlaying(state, seat, legal)
 
         CatanPhase.DISCARDING, CatanPhase.GAME_OVER -> legal.firstOrNull()
@@ -308,6 +310,10 @@ internal class CatanCkAi(private val ai: CatanAi) {
         val outgoing = plain.get.sumOf { ai.want(it) }
         return if (incoming > outgoing) accept else decline
     }
+
+    /** Counters to a human's... the AI never makes an offer, so this only guards the phase: take none. */
+    private fun chooseCounter(state: CatanState, legal: List<CatanMove>): CatanMove =
+        legal.firstOrNull { it is DismissCounters } ?: legal.first()
 
     // -----------------------------------------------------------------------
     // Valuations

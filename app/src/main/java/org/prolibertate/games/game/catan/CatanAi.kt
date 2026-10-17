@@ -42,6 +42,8 @@ class CatanAi : GameAi<CatanState, CatanMove> {
 
             CatanPhase.TRADE_PENDING -> chooseResponse(state, seat, legal)
 
+            CatanPhase.TRADE_COUNTERS -> chooseCounter(state, legal)
+
             CatanPhase.PLAYING -> choosePlaying(state, seat, legal)
 
             CatanPhase.CHORE, CatanPhase.GAME_OVER -> legal.firstOrNull()
@@ -264,15 +266,30 @@ class CatanAi : GameAi<CatanState, CatanMove> {
     }
 
     private fun chooseResponse(state: CatanState, seat: Int, legal: List<CatanMove>): CatanMove {
-        val accept = legal.filterIsInstance<AcceptTrade>().firstOrNull() ?: run {
-            return legal.first { it is DeclineTrade }
-        }
-        val offer = state.pendingTrade ?: return legal.first()
-        // Accept when what arrives is worth more than what leaves: a mild
-        // table, not a shark.
-        val incoming = offer.get.sumOf { want(it) }
-        val outgoing = offer.give.sumOf { want(it) }
+        val accept = legal.filterIsInstance<AcceptTrade>().firstOrNull()
+        val offer = state.pendingTrade
+        if (accept == null || offer == null) return legal.first { it is DeclineTrade }
+        // Accept when what arrives (the offerer's give) is worth more than what
+        // leaves (the offerer's get): a mild table, not a shark.
+        val incoming = offer.give.sumOf { want(it) }
+        val outgoing = offer.get.sumOf { want(it) }
         return if (incoming > outgoing) accept else legal.first { it is DeclineTrade }
+    }
+
+    /**
+     * Picks the counter-offer that gains the most by the same valuation, or
+     * turns them all down. The AI never counters itself: it only answers.
+     */
+    private fun chooseCounter(state: CatanState, legal: List<CatanMove>): CatanMove {
+        val offer = state.pendingTrade ?: return legal.first()
+        val best = legal.filterIsInstance<AcceptCounter>()
+            .map { choice -> choice to offer.counters.first { it.by == choice.seat } }
+            .maxByOrNull { (_, c) -> c.give.sumOf { want(it) } - c.get.sumOf { want(it) } }
+        if (best != null) {
+            val (choice, c) = best
+            if (c.give.sumOf { want(it) } > c.get.sumOf { want(it) }) return choice
+        }
+        return legal.first { it is DismissCounters }
     }
 
     // -----------------------------------------------------------------------

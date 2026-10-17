@@ -40,6 +40,7 @@ import org.prolibertate.games.game.catan.DiscardChore
 import org.prolibertate.games.game.catan.DiscardGoods
 import org.prolibertate.games.game.catan.DropProgress
 import org.prolibertate.games.game.catan.DropProgressChore
+import org.prolibertate.games.game.catan.DismissCounters
 import org.prolibertate.games.game.catan.EndFreeRoads
 import org.prolibertate.games.game.catan.EndSmith
 import org.prolibertate.games.game.catan.EndTurn
@@ -452,22 +453,44 @@ private fun CatanDialogHost(
         state.phase == CatanPhase.CHORE && CatanRules.currentSeat(state) == localSeat ->
             ChoreDialog(state, localSeat, legal, onSubmit)
 
-        state.phase == CatanPhase.TRADE_PENDING && goodsOffer != null && goodsOffer.to == localSeat ->
+        state.phase == CatanPhase.TRADE_PENDING && goodsOffer != null && goodsOffer.asking == localSeat ->
             CatanGoodsTradeResponseDialog(
+                state = state,
+                seat = localSeat,
                 offer = goodsOffer,
                 seats = seats,
                 canAccept = CatanInteraction.tradeResponses(legal).first,
                 onAccept = { onSubmit(AcceptTrade) },
                 onDecline = { onSubmit(DeclineTrade) },
+                onCounter = onSubmit,
             )
 
-        state.phase == CatanPhase.TRADE_PENDING && offer != null && offer.to == localSeat ->
+        state.phase == CatanPhase.TRADE_COUNTERS && goodsOffer != null && state.turn == localSeat && legal.isNotEmpty() ->
+            CatanGoodsCounterChoiceDialog(
+                counters = CatanInteraction.goodsCounterChoices(state, legal),
+                seats = seats,
+                onTake = onSubmit,
+                onNoDeal = { onSubmit(DismissCounters) },
+            )
+
+        state.phase == CatanPhase.TRADE_PENDING && offer != null && offer.asking == localSeat ->
             CatanTradeResponseDialog(
+                state = state,
+                seat = localSeat,
                 offer = offer,
                 seats = seats,
                 canAccept = CatanInteraction.tradeResponses(legal).first,
                 onAccept = { onSubmit(AcceptTrade) },
                 onDecline = { onSubmit(DeclineTrade) },
+                onCounter = onSubmit,
+            )
+
+        state.phase == CatanPhase.TRADE_COUNTERS && state.turn == localSeat && legal.isNotEmpty() ->
+            CatanCounterChoiceDialog(
+                counters = CatanInteraction.counterChoices(state, legal),
+                seats = seats,
+                onTake = onSubmit,
+                onNoDeal = { onSubmit(DismissCounters) },
             )
 
         victimChoice != null ->

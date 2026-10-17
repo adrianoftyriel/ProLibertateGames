@@ -120,6 +120,10 @@ object CatanText {
     const val CONFIRM = "Confirm"
     const val STOP_ROADS = "Done with roads"
     const val BUILD = "Build"
+    const val COUNTER = "Counter…"
+    const val SEND_COUNTER = "Send counter"
+    const val EVERYONE = "Everyone"
+    const val NO_DEAL = "No deal"
 
     /**
      * The empty second line of a button that has no cost, so every button in the
@@ -218,11 +222,23 @@ object CatanText {
                 val offer = state.pendingTrade
                 when {
                     offer == null -> "Waiting for a reply…"
-                    offer.to == me -> "${seats.label(offer.by)} offers you a trade."
-                    offer.by == me -> "Waiting for ${seats.label(offer.to)} to answer your offer…"
-                    else -> "${seats.label(offer.by)} has offered ${seats.label(offer.to)} a trade."
+                    offer.asking == me -> if (offer.to == null) {
+                        "${seats.label(offer.by)} offers the table a trade. Accept, decline or counter."
+                    } else {
+                        "${seats.label(offer.by)} offers you a trade. Accept, decline or counter."
+                    }
+
+                    offer.by == me -> "Waiting for ${seats.label(offer.asking)} to answer your offer…"
+                    else -> "${seats.label(offer.by)}'s offer is with ${seats.label(offer.asking)}."
                 }
             }
+
+            CatanPhase.TRADE_COUNTERS ->
+                if (mine) {
+                    "Nobody accepted, but there are counter-offers. Take one or turn them down."
+                } else {
+                    "$turn is weighing counter-offers…"
+                }
         }
     }
 
@@ -235,6 +251,10 @@ object CatanText {
 
     fun tradeSummary(by: String, to: String, give: List<Resource>, get: List<Resource>): String =
         "$by offers ${cards(give)} to $to for ${cards(get)}"
+
+    /** One counter-offer as the offerer sees it: what that seat gives and wants. */
+    fun counterSummary(by: String, give: List<Resource>, get: List<Resource>): String =
+        "$by gives ${cards(give)} for your ${cards(get)}"
 
     fun winnerHeadline(state: CatanState, seats: CatanSeats): String {
         val winner = state.winner ?: return "Game over"
@@ -393,13 +413,21 @@ object CatanText {
 
             CatanPhase.TRADE_PENDING -> {
                 val offer = ck.goodsOffer
+                val asking = offer?.asking?.takeIf { it >= 0 }
                 when {
-                    offer == null -> "Waiting for a reply…"
-                    offer.to == me -> "${seats.label(offer.by)} offers you a trade."
-                    offer.by == me -> "Waiting for ${seats.label(offer.to)} to answer your offer…"
-                    else -> "${seats.label(offer.by)} has offered ${seats.label(offer.to)} a trade."
+                    offer == null || asking == null -> "Waiting for a reply…"
+                    asking == me -> "${seats.label(offer.by)} offers you a trade."
+                    offer.by == me -> "Waiting for ${seats.label(asking)} to answer your offer…"
+                    else -> "${seats.label(offer.by)} has offered ${seats.label(asking)} a trade."
                 }
             }
+
+            CatanPhase.TRADE_COUNTERS ->
+                if (mine) {
+                    "Nobody accepted, but there are counter-offers. Take one or turn them down."
+                } else {
+                    "$turn is weighing counter-offers…"
+                }
 
             CatanPhase.DISCARDING -> "Discarding…"
 

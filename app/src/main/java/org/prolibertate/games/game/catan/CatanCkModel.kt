@@ -183,9 +183,25 @@ data class MetropolisAt(val seat: Int, val vertex: Int)
 @Serializable
 data class MerchantAt(val seat: Int, val hex: Int)
 
-/** A domestic trade offer in goods, which may include commodities. */
+/** A counter-proposal to a [GoodsOffer]: seat [by] would [give] these if the offerer handed over [get]. */
 @Serializable
-data class GoodsOffer(val by: Int, val to: Int, val give: List<Good>, val get: List<Good>)
+data class GoodsCounter(val by: Int, val give: List<Good>, val get: List<Good>)
+
+/**
+ * A domestic trade offer in goods, which may include commodities. It is the
+ * base game's [TradeOffer] in cards of any kind, and works the same way: [to] is
+ * the one seat it is addressed to or null for the whole table, [asking] is the
+ * seat that may answer now, and [counters] collect for the offerer to choose from.
+ */
+@Serializable
+data class GoodsOffer(
+    val by: Int,
+    val to: Int?,
+    val give: List<Good>,
+    val get: List<Good>,
+    val asking: Int = to ?: -1,
+    val counters: List<GoodsCounter> = emptyList(),
+)
 
 /** Where play goes when the queue of [Chore]s runs out. */
 @Serializable
@@ -389,12 +405,22 @@ data class PlayProgress(
 data class GoodsBankTrade(val give: Good, val get: Good) : CatanMove
 
 /**
- * Offer a trade in goods to seat [to]. Free-form like [OfferTrade], so it is
- * checked structurally and is not in the enumerated move list.
+ * Offer a trade in goods to seat [to], or to the whole table when [to] is null.
+ * Free-form like [OfferTrade], so it is checked structurally and is not in the
+ * enumerated move list.
  */
 @Serializable
 @SerialName("offerGoods")
-data class OfferGoods(val to: Int, val give: List<Good>, val get: List<Good>) : CatanMove
+data class OfferGoods(val to: Int?, val give: List<Good>, val get: List<Good>) : CatanMove
+
+/**
+ * Answer the goods offer on the table with different terms. Structural, like
+ * [OfferGoods]; the answers to the counters are the shared [AcceptCounter] and
+ * [DismissCounters].
+ */
+@Serializable
+@SerialName("counterGoods")
+data class CounterGoods(val give: List<Good>, val get: List<Good>) : CatanMove
 
 /**
  * Give up exactly the cards named, to a [DiscardChore]. Structural, not

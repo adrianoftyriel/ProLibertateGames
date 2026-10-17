@@ -913,6 +913,68 @@ class CatanCkRulesTest {
     }
 
     @Test
+    fun `an open goods offer is asked of each seat in turn and the first to accept takes it`() {
+        var s = table().hand(0, Good.CLOTH to 2).hand(1, Good.ORE to 1).hand(2, Good.ORE to 1)
+        s = apply(s, 0, OfferGoods(null, listOf(Good.CLOTH, Good.CLOTH), listOf(Good.ORE)))
+        assertEquals(CatanPhase.TRADE_PENDING, s.phase)
+        assertEquals("the seat after the offerer is asked first", 1, CatanRules.currentSeat(s))
+        s = apply(s, 1, DeclineTrade)
+        assertEquals(2, CatanRules.currentSeat(s))
+        s = apply(s, 2, AcceptTrade)
+        assertEquals(CatanPhase.PLAYING, s.phase)
+        assertEquals(2, s.ck!!.commodities[2][Commodity.CLOTH])
+        assertEquals(1, s.resources[0][Resource.ORE])
+        assertEquals("seat 1 was never asked a second time and keeps its ore", 1, s.resources[1][Resource.ORE])
+        assertNull(s.ck!!.goodsOffer)
+    }
+
+    @Test
+    fun `an open goods offer nobody takes ends with a word and no change`() {
+        var s = table().hand(0, Good.CLOTH to 2).hand(1, Good.ORE to 1).hand(2, Good.ORE to 1)
+        s = apply(s, 0, OfferGoods(null, listOf(Good.CLOTH, Good.CLOTH), listOf(Good.ORE)))
+        s = apply(s, 1, DeclineTrade)
+        s = apply(s, 2, DeclineTrade)
+        assertEquals(CatanPhase.PLAYING, s.phase)
+        assertTrue(s.log.last().contains("Nobody takes the offer"))
+        assertEquals(2, s.ck!!.commodities[0][Commodity.CLOTH])
+    }
+
+    @Test
+    fun `a seat may counter a goods offer and the offerer takes the counter or none`() {
+        var s = table().hand(0, Good.CLOTH to 2).hand(1, Good.ORE to 1).hand(2, Good.ORE to 1)
+        s = apply(s, 0, OfferGoods(null, listOf(Good.CLOTH, Good.CLOTH), listOf(Good.ORE)))
+        // Seat 1 would swap one for one; taking the offer as made is Accept, not a counter.
+        assertFalse(
+            CatanRules.isLegalMove(s, 1, CounterGoods(listOf(Good.ORE), listOf(Good.CLOTH, Good.CLOTH))),
+        )
+        s = apply(s, 1, CounterGoods(listOf(Good.ORE), listOf(Good.CLOTH)))
+        s = apply(s, 2, DeclineTrade)
+        assertEquals(CatanPhase.TRADE_COUNTERS, s.phase)
+        assertEquals(0, CatanRules.currentSeat(s))
+        assertEquals(
+            setOf<CatanMove>(AcceptCounter(1), DismissCounters),
+            CatanRules.legalMoves(s, 0).toSet(),
+        )
+        val taken = apply(s, 0, AcceptCounter(1))
+        assertEquals(CatanPhase.PLAYING, taken.phase)
+        assertEquals(1, taken.ck!!.commodities[0][Commodity.CLOTH])
+        assertEquals(1, taken.resources[0][Resource.ORE])
+        assertEquals(1, taken.ck!!.commodities[1][Commodity.CLOTH])
+        assertEquals(0, taken.resources[1][Resource.ORE])
+
+        val refused = apply(s, 0, DismissCounters)
+        assertEquals(CatanPhase.PLAYING, refused.phase)
+        assertEquals(2, refused.ck!!.commodities[0][Commodity.CLOTH])
+    }
+
+    @Test
+    fun `an open offer skips seats with no cards at all`() {
+        var s = table().hand(0, Good.CLOTH to 2).hand(1).hand(2, Good.ORE to 1)
+        s = apply(s, 0, OfferGoods(null, listOf(Good.CLOTH, Good.CLOTH), listOf(Good.ORE)))
+        assertEquals(2, CatanRules.currentSeat(s))
+    }
+
+    @Test
     fun `thirteen points win, with the longest road worth two and no largest army`() {
         val road = table().build(a, BuildingType.CITY, 0).path(0, *ring.toIntArray())
         assertEquals("a city is two", 2, CatanRules.publicVictoryPoints(road)[0])

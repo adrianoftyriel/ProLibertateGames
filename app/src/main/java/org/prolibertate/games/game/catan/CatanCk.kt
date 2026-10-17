@@ -287,6 +287,22 @@ object CatanCk {
             }
         }
 
+        CatanPhase.TRADE_COUNTERS -> {
+            val offer = state.ck!!.goodsOffer
+            if (offer == null) {
+                CatanRules.counterChoices(state)
+            } else {
+                val moves = mutableListOf<CatanMove>()
+                for (counter in offer.counters) {
+                    if (holds(state, counter.by, counter.give) && holds(state, offer.by, counter.get)) {
+                        moves += AcceptCounter(counter.by)
+                    }
+                }
+                moves += DismissCounters
+                moves
+            }
+        }
+
         CatanPhase.CHORE -> choreMoves(state, seat)
 
         CatanPhase.DISCARDING -> emptyList() // replaced by chores in this rule set
@@ -707,10 +723,20 @@ object CatanCk {
     fun structurallyLegal(state: CatanState, seat: Int, move: CatanMove): Boolean? = when (move) {
         is OfferGoods -> {
             state.phase == CatanPhase.PLAYING && state.turn == seat &&
-                move.to in 0 until state.playerCount && move.to != seat &&
+                (move.to == null || (move.to in 0 until state.playerCount && move.to != seat)) &&
                 move.give.isNotEmpty() && move.get.isNotEmpty() &&
                 countGoods(move.give) != countGoods(move.get) &&
                 holds(state, seat, move.give)
+        }
+
+        is CounterGoods -> {
+            val offer = state.ck?.goodsOffer
+            offer != null && state.phase == CatanPhase.TRADE_PENDING && offer.asking == seat &&
+                move.give.isNotEmpty() && move.get.isNotEmpty() &&
+                countGoods(move.give) != countGoods(move.get) &&
+                // Taking the offer as made is Accept, not a counter.
+                !(countGoods(move.give) == countGoods(offer.get) && countGoods(move.get) == countGoods(offer.give)) &&
+                holds(state, seat, move.give) && holds(state, offer.by, move.get)
         }
 
         is DiscardGoods -> {
@@ -743,6 +769,7 @@ object CatanCk {
         is PlayProgress -> applyProgress(state, seat, move)
         is GoodsBankTrade -> applyBankTrade(state, seat, move)
         is OfferGoods -> applyOfferGoods(state, seat, move)
+        is CounterGoods -> applyCounterGoods(state, seat, move)
         is DiscardGoods -> applyDiscard(state, seat, move)
         is GiveGoods -> applyGive(state, seat, move)
         is PillageCity -> applyPillageChoice(state, seat, move)
@@ -936,22 +963,99 @@ object CatanCk {
         )
     }
 
-    private fun applyOfferGoods(state: CatanState, seat: Int, move: OfferGoods): CatanState =
-        state.copy(
-            phase = CatanPhase.TRADE_PENDING,
-            ck = state.ck!!.copy(goodsOffer = GoodsOffer(seat, move.to, move.give, move.get)),
-            log = state.log + "Seat $seat offers ${describe(move.give)} for ${describe(move.get)} to seat ${move.to}.",
+    private fun applyOfferGoods(state: CatanState, seat: Int, move: OfferGoods): CatanState {
+        val audience = if (move.to == null) "the table" else "seat ${move.to}"
+        val offered = state.copy(
+            log = state.log + "Seat $seat offers ${describe(move.give)} for ${describe(move.get)} to $audience.",
         )
+        val offer = GoodsOffer(by = seat, to = move.to, give = move.give, get = move.get)
+        val first = nextAsker(offered, offer, seat)
+            ?: return offered.copy(log = offered.log + "Nobody has any cards to trade.")
+        return offered.copy(
+            phase = CatanPhase.TRADE_PENDING,
+            ck = offered.ck!!.copy(goodsOffer = offer.copy(asking = first)),
+        )
+    }
 
-    /** Accepting or declining a [GoodsOffer], called by [CatanRules] when one is pending. */
+    /**
+     * The next seat to ask after [after], or null when the round is over. An
+     * addressed offer asks only its addressee; an open one walks the table in seat
+     * order, skipping seats with no cards (they could neither pay nor counter).
+     */
+    private fun nextAsker(state: CatanState, offer: GoodsOffer, after: Int): Int? {
+        if (offer.to != null) return if (after == offer.by) offer.to else null
+        var s = (after + 1) % state.playerCount
+        while (s != offer.by) {
+            if (goodsCount(state, s) > 0) return s
+            s = (s + 1) % state.playerCount
+        }
+        return null
+    }
+
+    /** Moves the offer on to the next seat, or closes the round when everyone has answered. */
+    private fun advanceOffer(state: CatanState, offer: GoodsOffer, after: Int, said: String): CatanState {
+        val next = nextAsker(state, offer, after)
+        val log = state.log + said
+        val ck = state.ck!!
+        if (next != null) {
+            return state.copy(ck = ck.copy(goodsOffer = offer.copy(asking = next)), log = log)
+        }
+        if (offer.counters.isNotEmpty()) {
+            return state.copy(
+                phase = CatanPhase.TRADE_COUNTERS,
+                ck = ck.copy(goodsOffer = offer.copy(asking = -1)),
+                log = log,
+            )
+        }
+        return state.copy(
+            phase = CatanPhase.PLAYING,
+            ck = ck.copy(goodsOffer = null),
+            log = log + "Nobody takes the offer.",
+        )
+    }
+
+    /** Accepting or declining the [GoodsOffer] on the table, called by [CatanRules] when one is pending. */
     fun answerOffer(state: CatanState, seat: Int, accept: Boolean): CatanState {
         val offer = state.ck!!.goodsOffer!!
-        var s = state.copy(ck = state.ck.copy(goodsOffer = null), phase = CatanPhase.PLAYING)
-        if (!accept) return s.copy(log = s.log + "Seat $seat declines the offer.")
-        s = give(s, offer.to, offer.by, offer.get)
-        s = give(s, offer.by, offer.to, offer.give)
-        return s.copy(log = s.log + "Seat $seat accepts — the cards cross the table.")
+        if (!accept) return advanceOffer(state, offer, seat, "Seat $seat declines the offer.")
+        var s = give(state, offer.by, seat, offer.give)
+        s = give(s, seat, offer.by, offer.get)
+        return s.copy(
+            phase = CatanPhase.PLAYING,
+            ck = s.ck!!.copy(goodsOffer = null),
+            log = s.log + "Seat $seat accepts — the cards cross the table.",
+        )
     }
+
+    private fun applyCounterGoods(state: CatanState, seat: Int, move: CounterGoods): CatanState {
+        val offer = state.ck!!.goodsOffer!!
+        val counter = GoodsCounter(by = seat, give = move.give, get = move.get)
+        return advanceOffer(
+            state,
+            offer.copy(counters = offer.counters + counter),
+            seat,
+            "Seat $seat counters: ${describe(move.give)} for ${describe(move.get)}.",
+        )
+    }
+
+    /** The offerer takes the counter made by [move]'s seat. */
+    fun acceptCounter(state: CatanState, move: AcceptCounter): CatanState {
+        val offer = state.ck!!.goodsOffer!!
+        val counter = offer.counters.first { it.by == move.seat }
+        var s = give(state, offer.by, counter.by, counter.get)
+        s = give(s, counter.by, offer.by, counter.give)
+        return s.copy(
+            phase = CatanPhase.PLAYING,
+            ck = s.ck!!.copy(goodsOffer = null),
+            log = s.log + "Seat ${offer.by} takes seat ${counter.by}'s counter — the cards cross the table.",
+        )
+    }
+
+    fun dismissCounters(state: CatanState): CatanState = state.copy(
+        phase = CatanPhase.PLAYING,
+        ck = state.ck!!.copy(goodsOffer = null),
+        log = state.log + "Seat ${state.turn} turns the counter-offers down.",
+    )
 
     // --- chores answered ---
 

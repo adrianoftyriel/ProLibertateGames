@@ -197,8 +197,10 @@ checked after every move and when a turn arrives.
 - **A knight that cannot find a refuge is lost**, as the almanac says of an intrigue.
 - **A claim on a metropolis with no city to carry it waits** and is made when a city is
   built.
-- **Domestic trade** may include commodities; the one-offer-at-a-time rules of the base
-  game apply.
+- **Domestic trade** works as in the base game — an offer to one seat or to the whole
+  table, asked in seat order, each seat accepting, declining or countering — and may
+  include commodities (`OfferGoods`, `CounterGoods`; accepting and dismissing counters
+  reuse the base game's `AcceptCounter` and `DismissCounters`).
 - **No Seafarers, no 5–6 player extension**, no scenario or variant of any kind.
 
 ## The computer opponent
