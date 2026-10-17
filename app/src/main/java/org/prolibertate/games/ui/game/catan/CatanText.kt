@@ -190,6 +190,8 @@ object CatanText {
                     "$turn is placing free roads…"
                 }
 
+            CatanPhase.CHORE -> "Waiting for ${seats.label(onClock ?: state.turn)}…"
+
             CatanPhase.TRADE_PENDING -> {
                 val offer = state.pendingTrade
                 when {

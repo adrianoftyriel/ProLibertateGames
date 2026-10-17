@@ -113,12 +113,30 @@ enum class CatanPhase {
     TRADE_PENDING,
 
     GAME_OVER,
+
+    /**
+     * Cities & Knights only: the first seat in [CkState.chores] has something
+     * to decide (a discard, a city to give up, a card to draw…) and the game
+     * waits on it. Play resumes where [CkState.back] says.
+     */
+    CHORE,
+}
+
+/** Which rules a table plays. The expansion is a whole rule set, not a toggle. */
+@Serializable
+enum class CatanRuleSet {
+    /** The base game: development cards, Largest Army, a robber from the start. */
+    BASE,
+
+    /** Cities & Knights: commodities, knights, barbarians, city improvements. */
+    CITIES_AND_KNIGHTS,
 }
 
 @Serializable
 data class CatanOptions(
     val playerCount: Int = 3,
     val pointsToWin: Int = 10,
+    val ruleSet: CatanRuleSet = CatanRuleSet.BASE,
 ) {
     init {
         require(playerCount in 3..4) { "The island seats three or four players" }
@@ -190,8 +208,13 @@ data class CatanState(
     val rngStep: Int,
     val winner: Int?,
     val log: List<String>,
+    /** Everything Cities & Knights adds; null in the base game. */
+    val ck: CkState? = null,
 ) {
     val playerCount: Int get() = options.playerCount
+
+    /** Whether this table plays Cities & Knights. */
+    val isCk: Boolean get() = ck != null
 
     /** Total resource cards held by [seat]. */
     fun resourceCount(seat: Int): Int = resources[seat].values.sum()
@@ -227,7 +250,11 @@ data class SetupPlace(val vertex: Int, val edge: Int) : CatanMove
  */
 @Serializable
 @SerialName("roll")
-data class RollDice(val forced: List<Int>? = null) : CatanMove
+data class RollDice(
+    val forced: List<Int>? = null,
+    /** Test-only, like [forced]: the event die of a Cities & Knights roll. */
+    val event: EventFace? = null,
+) : CatanMove
 
 /** Discard exactly these cards. */
 @Serializable

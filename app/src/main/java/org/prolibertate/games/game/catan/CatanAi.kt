@@ -20,10 +20,14 @@ import org.prolibertate.games.game.engine.GameAi
  */
 class CatanAi : GameAi<CatanState, CatanMove> {
 
+    /** Plays the Cities & Knights tables; this class keeps the base game. */
+    private val ck = CatanCkAi(this)
+
     override fun chooseMove(state: CatanState, seat: Int, legal: List<CatanMove>): CatanMove {
         require(legal.isNotEmpty() || state.phase == CatanPhase.PLAYING) {
             "No legal move for seat $seat"
         }
+        if (state.isCk) return ck.choose(state, seat, legal)
         return when (state.phase) {
             CatanPhase.SETUP_FIRST, CatanPhase.SETUP_SECOND ->
                 chooseSetup(state, seat, legal.filterIsInstance<SetupPlace>())
@@ -40,8 +44,8 @@ class CatanAi : GameAi<CatanState, CatanMove> {
 
             CatanPhase.PLAYING -> choosePlaying(state, seat, legal)
 
-            CatanPhase.GAME_OVER -> legal.firstOrNull()
-                ?: error("The game is over; nobody chooses a move")
+            CatanPhase.CHORE, CatanPhase.GAME_OVER -> legal.firstOrNull()
+                ?: error("Nothing to choose in phase ${state.phase}")
         }
     }
 
@@ -49,7 +53,7 @@ class CatanAi : GameAi<CatanState, CatanMove> {
     // Setup
     // -----------------------------------------------------------------------
 
-    private fun chooseSetup(state: CatanState, seat: Int, places: List<SetupPlace>): SetupPlace {
+    internal fun chooseSetup(state: CatanState, seat: Int, places: List<SetupPlace>): SetupPlace {
         require(places.isNotEmpty()) { "No legal settlement placement" }
         return places.maxByOrNull { place ->
             spotValue(state, place.vertex) +
@@ -276,7 +280,7 @@ class CatanAi : GameAi<CatanState, CatanMove> {
     // -----------------------------------------------------------------------
 
     /** What a seat would think of building on [vertex]: production and ports. */
-    private fun spotValue(state: CatanState, vertex: Int): Double {
+    internal fun spotValue(state: CatanState, vertex: Int): Double {
         if (state.buildings[vertex] != null) return -1.0
         var value = 0.0
         val kinds = mutableSetOf<Resource>()
@@ -297,7 +301,7 @@ class CatanAi : GameAi<CatanState, CatanMove> {
      * What a road on this edge leads to: the best settlement spot it brings
      * within reach, discounted for being one step further out.
      */
-    private fun roadValue(state: CatanState, move: BuildRoad): Double {
+    internal fun roadValue(state: CatanState, move: BuildRoad): Double {
         var best = 0.0
         val (from, to) = CatanBoard.EDGE_VERTICES[move.edge]
         for (endpoint in listOf(from, to)) {
@@ -309,7 +313,7 @@ class CatanAi : GameAi<CatanState, CatanMove> {
     }
 
     /** How much the AI wants to hold one card of [resource]. */
-    private fun want(resource: Resource): Double = when (resource) {
+    internal fun want(resource: Resource): Double = when (resource) {
         Resource.ORE -> 1.20 // the city
         Resource.GRAIN -> 1.15 // the city and the dev cards
         Resource.LUMBER -> 1.0 // every road and settlement
