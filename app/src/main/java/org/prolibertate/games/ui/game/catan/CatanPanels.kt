@@ -239,7 +239,7 @@ fun CatanPlayerCard(
             } else {
                 CardLine("$cards cards · ${ck.progressCounts[seat]} progress", MaterialTheme.typography.bodySmall)
                 CardLine(
-                    "Knights ${CatanCk.knightsOf(state, seat).size} (strength $strength) · " +
+                    "⚔ ${CatanCk.knightsOf(state, seat).size} · str $strength · " +
                         "Road ${CatanRules.longestRoadFor(state, seat)}",
                     MaterialTheme.typography.bodySmall,
                 )

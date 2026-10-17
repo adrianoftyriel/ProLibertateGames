@@ -71,11 +71,14 @@ data class BoardTargets(
     val edges: Set<Int> = emptySet(),
     val hexes: Set<Int> = emptySet(),
     val knights: Set<Int> = emptySet(),
+    /** The player's other knights: tappable for their menu, but with nothing to do, so not ringed. */
+    val idleKnights: Set<Int> = emptySet(),
 ) {
-    val isEmpty: Boolean get() = vertices.isEmpty() && edges.isEmpty() && hexes.isEmpty() && knights.isEmpty()
+    val isEmpty: Boolean
+        get() = vertices.isEmpty() && edges.isEmpty() && hexes.isEmpty() && knights.isEmpty() && idleKnights.isEmpty()
 
     /** Every crossing a tap can land on. */
-    val tappableVertices: Set<Int> get() = vertices + knights
+    val tappableVertices: Set<Int> get() = vertices + knights + idleKnights
 }
 
 /**
@@ -143,6 +146,8 @@ object CatanInteraction {
         setupVertex: Int?,
         movingKnight: Int? = null,
         armed: ArmedCard? = null,
+        /** The local seat, so its sleeping knights can be tapped for their menu too. */
+        localSeat: Int? = null,
     ): BoardTargets {
         val setup = legal.filterIsInstance<SetupPlace>()
         if (setup.isNotEmpty()) {
@@ -187,7 +192,15 @@ object CatanInteraction {
             BuildKind.KNIGHT ->
                 BoardTargets(vertices = legal.filterIsInstance<HireKnight>().map { it.vertex }.toSet())
 
-            null -> BoardTargets(knights = knightsWithActions(legal))
+            null -> {
+                val ready = knightsWithActions(legal)
+                val mine = if (localSeat != null && legal.isNotEmpty()) {
+                    state.ck?.knights?.filter { it.owner == localSeat }?.map { it.vertex }?.toSet().orEmpty()
+                } else {
+                    emptySet()
+                }
+                BoardTargets(knights = ready, idleKnights = mine - ready)
+            }
         }
     }
 
@@ -323,6 +336,8 @@ object CatanInteraction {
         setupVertex: Int?,
         movingKnight: Int? = null,
         armed: ArmedCard? = null,
+        /** The local player's knights, which can be tapped for their menu even with nothing to do. */
+        ownKnights: Set<Int> = emptySet(),
     ): TapOutcome {
         val setup = legal.filterIsInstance<SetupPlace>()
         if (setup.isNotEmpty()) {
@@ -350,7 +365,7 @@ object CatanInteraction {
             BuildKind.CITY -> BuildCity(vertex)
             BuildKind.WALL -> BuildWall(vertex)
             BuildKind.KNIGHT -> HireKnight(vertex)
-            else -> return if (building == null && vertex in knightsWithActions(legal)) {
+            else -> return if (building == null && (vertex in knightsWithActions(legal) || vertex in ownKnights)) {
                 TapOutcome.PickKnight(vertex)
             } else {
                 TapOutcome.Ignored

@@ -58,8 +58,8 @@ data class CatanStyle(
     /** Wall round a city, and the barbarian strip. */
     val wall: Color = Color(0xFF5D4037),
     val barbarian: Color = Color(0xFFB71C1C),
-    /** A knight that is awake and ready to act. */
-    val knightReady: Color = Color(0xFFFFEB3B),
+    /** The halo round a knight that is awake. White, so it is not mistaken for the yellow tap ring. */
+    val knightReady: Color = Color(0xFFFFFFFF),
 
     // --- Players ------------------------------------------------------------
     /** One colour per seat, in seat order. Roads, settlements, cities, player strip. */
