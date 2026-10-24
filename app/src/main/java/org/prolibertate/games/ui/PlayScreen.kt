@@ -7,6 +7,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -87,6 +88,10 @@ import org.prolibertate.games.game.mastermind.MastermindAi
 import org.prolibertate.games.game.mastermind.MastermindMove
 import org.prolibertate.games.game.mastermind.MastermindRules
 import org.prolibertate.games.game.mastermind.MastermindState
+import org.prolibertate.games.game.meowdoku.MeowdokuAi
+import org.prolibertate.games.game.meowdoku.MeowdokuMove
+import org.prolibertate.games.game.meowdoku.MeowdokuRules
+import org.prolibertate.games.game.meowdoku.MeowdokuState
 import org.prolibertate.games.game.morris.MorrisAi
 import org.prolibertate.games.game.morris.MorrisMove
 import org.prolibertate.games.game.morris.MorrisRules
@@ -131,6 +136,7 @@ import org.prolibertate.games.ui.game.EuchreScreen
 import org.prolibertate.games.ui.game.GolfScreen
 import org.prolibertate.games.ui.game.KaiserScreen
 import org.prolibertate.games.ui.game.MastermindScreen
+import org.prolibertate.games.ui.game.MeowdokuScreen
 import org.prolibertate.games.ui.game.MorrisScreen
 import org.prolibertate.games.ui.game.PegSolitaireScreen
 import org.prolibertate.games.ui.game.SpiderScreen
@@ -540,6 +546,34 @@ fun PlayScreen(
                 PegSolitaireScreen(
                     controller = controller,
                     onRestart = { generation++ },
+                    onExit = onExit,
+                )
+            }
+
+            GameCatalog.MEOWDOKU -> {
+                // Like peg solitaire the controller is rebuilt rather than
+                // reset — a finished board has nothing left to do — but unlike
+                // it a new board is dealt every time: the same cats in the same
+                // colours twice would only repeat the last puzzle's answer.
+                // Moving the seed moves the deal, and each deal is still
+                // reproducible from its own seed.
+                var attempt by remember(route) { mutableLongStateOf(0L) }
+                val controller = remember(route, attempt) {
+                    MatchController<MeowdokuState, MeowdokuMove>(
+                        rules = MeowdokuRules,
+                        // Never consulted while a person holds the only seat.
+                        ai = MeowdokuAi,
+                        config = route.config.copy(seed = route.config.seed + attempt),
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                    )
+                }
+                StartMatch(env, controller, route)
+                MeowdokuScreen(
+                    controller = controller,
+                    onNewPuzzle = { attempt++ },
                     onExit = onExit,
                 )
             }
