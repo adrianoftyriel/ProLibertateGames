@@ -107,24 +107,36 @@ class CatalogTest {
 
     @Test
     fun `every reference game in the catalogue can be played`() {
-        // Every game the app ships is playable. The one exception is Katan,
-        // listed so the slot exists and marked *Coming soon* until its engine
-        // and screen land — `available = false` is what keeps an unfinished
-        // game out of a production build while leaving it visible on a dev one.
+        // Every game the app ships is playable. The exceptions are the games
+        // whose engine and screen exist but have not been verified on a real
+        // device yet: they are marked as previews so a production build keeps
+        // them out while a dev one can open them. `available = false` is what
+        // keeps an unverified game out of a production build while leaving it
+        // visible on a dev one.
         assertEquals(
-            listOf(GameCatalog.CATAN),
+            listOf(GameCatalog.CATAN, GameCatalog.MEOWDOKU),
             GameCatalog.all.filterNot { it.available }.map { it.id },
         )
         // It is also the only difference the two channels see in a menu.
-        val hiddenFromProduction = GameCatalog.inMenu(GameMenu.BOARD, includeComingSoon = true) -
+        // Katan sits under Board and Meowdoku under Solitaire, so the two
+        // channels part ways in different sections.
+        val hiddenFromBoard = GameCatalog.inMenu(GameMenu.BOARD, includeComingSoon = true) -
             GameCatalog.inMenu(GameMenu.BOARD, includeComingSoon = false)
-        assertEquals(listOf(GameCatalog.byId(GameCatalog.CATAN)!!), hiddenFromProduction)
+        assertEquals(listOf(GameCatalog.byId(GameCatalog.CATAN)!!), hiddenFromBoard)
+        val hiddenFromSolitaire = GameCatalog.inMenu(GameMenu.SOLITAIRE, includeComingSoon = true) -
+            GameCatalog.inMenu(GameMenu.SOLITAIRE, includeComingSoon = false)
+        assertEquals(listOf(GameCatalog.byId(GameCatalog.MEOWDOKU)!!), hiddenFromSolitaire)
     }
 
     @Test
     fun `a preview game opens on a dev build and nowhere else`() {
+        // Katan until its two-device play is verified; Meowdoku until its board
+        // and hearts have been looked at on a real screen.
         val preview = GameCatalog.all.filter { it.devPreview }
-        assertTrue("Katan is the preview game", preview.map { it.id } == listOf(GameCatalog.CATAN))
+        assertEquals(
+            setOf(GameCatalog.CATAN, GameCatalog.MEOWDOKU),
+            preview.map { it.id }.toSet(),
+        )
         preview.forEach { game ->
             assertFalse("${game.id}: preview is for games that are not yet available", game.available)
             assertTrue("${game.id} should open on a dev build", game.playableIn(devBuild = true))

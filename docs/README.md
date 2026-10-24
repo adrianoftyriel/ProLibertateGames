@@ -27,6 +27,7 @@ Naming: the catalogue id, lowercase, e.g. `crazy8s` → `RULES-crazy8s.md`.
 | Katan (catalogue id `catan`) | [RULES-catan.md](RULES-catan.md) — and its expansion rule set, [RULES-catan-ck.md](RULES-catan-ck.md) |
 | Klondike | — (TODO) |
 | Mastermind | [RULES-mastermind.md](RULES-mastermind.md) |
+| Meowdoku | [RULES-meowdoku.md](RULES-meowdoku.md) |
 | Morris | [RULES-morris.md](RULES-morris.md) |
 | Peg solitaire | — (TODO) |
 | Pirates | [RULES-pirates.md](RULES-pirates.md) |
