@@ -2,10 +2,13 @@ package org.prolibertate.games.ui
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,6 +88,10 @@ import org.prolibertate.games.game.mastermind.MastermindAi
 import org.prolibertate.games.game.mastermind.MastermindMove
 import org.prolibertate.games.game.mastermind.MastermindRules
 import org.prolibertate.games.game.mastermind.MastermindState
+import org.prolibertate.games.game.meowdoku.MeowdokuAi
+import org.prolibertate.games.game.meowdoku.MeowdokuMove
+import org.prolibertate.games.game.meowdoku.MeowdokuRules
+import org.prolibertate.games.game.meowdoku.MeowdokuState
 import org.prolibertate.games.game.morris.MorrisAi
 import org.prolibertate.games.game.morris.MorrisMove
 import org.prolibertate.games.game.morris.MorrisRules
@@ -112,6 +119,8 @@ import org.prolibertate.games.game.wizard.WizardPhase
 import org.prolibertate.games.game.wizard.WizardRules
 import org.prolibertate.games.game.wizard.WizardState
 import org.prolibertate.games.net.MatchController
+import org.prolibertate.games.net.MatchSaver
+import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.settings.Settings
 import org.prolibertate.games.ui.game.BackgammonScreen
 import org.prolibertate.games.ui.game.catan.CatanScreen
@@ -127,6 +136,7 @@ import org.prolibertate.games.ui.game.EuchreScreen
 import org.prolibertate.games.ui.game.GolfScreen
 import org.prolibertate.games.ui.game.KaiserScreen
 import org.prolibertate.games.ui.game.MastermindScreen
+import org.prolibertate.games.ui.game.MeowdokuScreen
 import org.prolibertate.games.ui.game.MorrisScreen
 import org.prolibertate.games.ui.game.PegSolitaireScreen
 import org.prolibertate.games.ui.game.SpiderScreen
@@ -155,549 +165,582 @@ fun PlayScreen(
     val scope = rememberCoroutineScope()
     val role = if (route.hosting) MatchController.Role.HOST else MatchController.Role.CLIENT
 
-    when (route.gameId) {
-        GameCatalog.EUCHRE -> {
-            val controller = remember(route) {
-                MatchController<EuchreState, EuchreMove>(
-                    rules = EuchreRules,
-                    ai = EuchreAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    // A scored hand pauses on screen, then the next one is dealt.
-                    advanceIdle = { state ->
-                        if (state.phase == EuchrePhase.HAND_OVER) {
-                            EuchreRules.nextHand(state)
-                        } else {
-                            null
-                        }
-                    },
-                    aiThinkingMillis = { settings.scaled(700L) },
-                    // Keep the finished trick on the table before the next
-                    // card lands on top of it.
-                    holdBeforeNextMove = { state ->
-                        if (state.completedTrick.isNotEmpty()) {
-                            settings.scaled(TRICK_HOLD_MILLIS)
-                        } else {
-                            0L
-                        }
-                    },
+    // The same handle for every table this screen builds, so an End-game dialog
+    // anywhere below can reach the table that is showing.
+    val endHandle = remember(route) { EndGameHandle() }
+    CompositionLocalProvider(LocalEndGameHandle provides endHandle) {
+        when (route.gameId) {
+            GameCatalog.EUCHRE -> {
+                val controller = remember(route) {
+                    MatchController<EuchreState, EuchreMove>(
+                        rules = EuchreRules,
+                        ai = EuchreAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        // A scored hand pauses on screen, then the next one is dealt.
+                        advanceIdle = { state ->
+                            if (state.phase == EuchrePhase.HAND_OVER) {
+                                EuchreRules.nextHand(state)
+                            } else {
+                                null
+                            }
+                        },
+                        aiThinkingMillis = { settings.scaled(700L) },
+                        // Keep the finished trick on the table before the next
+                        // card lands on top of it.
+                        holdBeforeNextMove = { state ->
+                            if (state.completedTrick.isNotEmpty()) {
+                                settings.scaled(TRICK_HOLD_MILLIS)
+                            } else {
+                                0L
+                            }
+                        },
+                    )
+                }
+                StartMatch(env, controller, route)
+                EuchreScreen(
+                    controller = controller,
+                    localSeat = route.localSeat,
+                    trickHoldMillis = settings.scaled(TRICK_HOLD_MILLIS),
+                    onExit = onExit,
                 )
             }
-            StartMatch(env, controller, route)
-            EuchreScreen(
-                controller = controller,
-                localSeat = route.localSeat,
-                trickHoldMillis = settings.scaled(TRICK_HOLD_MILLIS),
-                onExit = onExit,
-            )
-        }
 
-        GameCatalog.SEQUENCE -> {
-            val controller = remember(route) {
-                MatchController<SequenceState, SequenceMove>(
-                    rules = SequenceRules,
-                    ai = SequenceAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    aiThinkingMillis = { settings.scaled(700L) },
+            GameCatalog.SEQUENCE -> {
+                val controller = remember(route) {
+                    MatchController<SequenceState, SequenceMove>(
+                        rules = SequenceRules,
+                        ai = SequenceAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        aiThinkingMillis = { settings.scaled(700L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                SequenceScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.PRESIDENT -> {
+                val controller = remember(route) {
+                    MatchController<PresidentState, PresidentMove>(
+                        rules = PresidentRules,
+                        ai = PresidentAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        advanceIdle = { state ->
+                            if (state.phase == PresidentPhase.ROUND_OVER) {
+                                PresidentRules.nextRound(state)
+                            } else {
+                                null
+                            }
+                        },
+                        aiThinkingMillis = { settings.scaled(700L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                PresidentScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.GOLF -> {
+                val controller = remember(route) {
+                    MatchController<GolfState, GolfMove>(
+                        rules = GolfRules,
+                        ai = GolfAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        advanceIdle = { state ->
+                            if (state.phase == GolfPhase.HOLE_OVER) GolfRules.nextHole(state) else null
+                        },
+                        // The score card is read before the next hole is dealt.
+                        awaitsConfirmation = { state -> state.phase == GolfPhase.HOLE_OVER },
+                        aiThinkingMillis = { settings.scaled(700L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                GolfScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.KAISER -> {
+                val controller = remember(route) {
+                    MatchController<KaiserState, KaiserMove>(
+                        rules = KaiserRules,
+                        ai = KaiserAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        advanceIdle = { state ->
+                            if (state.phase == KaiserPhase.HAND_OVER) {
+                                KaiserRules.nextHand(state)
+                            } else {
+                                null
+                            }
+                        },
+                        aiThinkingMillis = { settings.scaled(700L) },
+                        holdBeforeNextMove = { state ->
+                            if (state.completedTrick.isNotEmpty()) {
+                                settings.scaled(TRICK_HOLD_MILLIS)
+                            } else {
+                                0L
+                            }
+                        },
+                    )
+                }
+                StartMatch(env, controller, route)
+                KaiserScreen(
+                    controller = controller,
+                    localSeat = route.localSeat,
+                    trickHoldMillis = settings.scaled(TRICK_HOLD_MILLIS),
+                    onExit = onExit,
                 )
             }
-            StartMatch(env, controller, route)
-            SequenceScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
 
-        GameCatalog.PRESIDENT -> {
-            val controller = remember(route) {
-                MatchController<PresidentState, PresidentMove>(
-                    rules = PresidentRules,
-                    ai = PresidentAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    advanceIdle = { state ->
-                        if (state.phase == PresidentPhase.ROUND_OVER) {
-                            PresidentRules.nextRound(state)
-                        } else {
-                            null
-                        }
-                    },
-                    aiThinkingMillis = { settings.scaled(700L) },
+            GameCatalog.WIZARD -> {
+                val controller = remember(route) {
+                    MatchController<WizardState, WizardMove>(
+                        rules = WizardRules,
+                        ai = WizardAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        advanceIdle = { state ->
+                            if (state.phase == WizardPhase.ROUND_OVER) {
+                                WizardRules.nextRound(state)
+                            } else {
+                                null
+                            }
+                        },
+                        // Bids against tricks taken are read before the next deal.
+                        awaitsConfirmation = { state -> state.phase == WizardPhase.ROUND_OVER },
+                        aiThinkingMillis = { settings.scaled(700L) },
+                        holdBeforeNextMove = { state ->
+                            if (state.completedTrick.isNotEmpty()) {
+                                settings.scaled(TRICK_HOLD_MILLIS)
+                            } else {
+                                0L
+                            }
+                        },
+                    )
+                }
+                StartMatch(env, controller, route)
+                WizardScreen(
+                    controller = controller,
+                    localSeat = route.localSeat,
+                    trickHoldMillis = settings.scaled(TRICK_HOLD_MILLIS),
+                    onExit = onExit,
                 )
             }
-            StartMatch(env, controller, route)
-            PresidentScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
 
-        GameCatalog.GOLF -> {
-            val controller = remember(route) {
-                MatchController<GolfState, GolfMove>(
-                    rules = GolfRules,
-                    ai = GolfAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    advanceIdle = { state ->
-                        if (state.phase == GolfPhase.HOLE_OVER) GolfRules.nextHole(state) else null
-                    },
-                    // The score card is read before the next hole is dealt.
-                    awaitsConfirmation = { state -> state.phase == GolfPhase.HOLE_OVER },
-                    aiThinkingMillis = { settings.scaled(700L) },
+            GameCatalog.CRAZY_EIGHTS -> {
+                val controller = remember(route) {
+                    MatchController<CrazyEightsState, CrazyEightsMove>(
+                        rules = CrazyEightsRules,
+                        ai = CrazyEightsAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        advanceIdle = { state ->
+                            if (state.phase == CrazyEightsPhase.ROUND_OVER) {
+                                CrazyEightsRules.nextRound(state)
+                            } else {
+                                null
+                            }
+                        },
+                        awaitsConfirmation = { state ->
+                            state.phase == CrazyEightsPhase.ROUND_OVER
+                        },
+                        aiThinkingMillis = { settings.scaled(700L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                CrazyEightsScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.CRIBBAGE -> {
+                val controller = remember(route) {
+                    MatchController<CribbageState, CribbageMove>(
+                        rules = CribbageRules,
+                        ai = CribbageAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        advanceIdle = { state ->
+                            if (state.phase == CribbagePhase.SHOW) {
+                                CribbageRules.nextHand(state)
+                            } else {
+                                null
+                            }
+                        },
+                        // The show is the half of cribbage that is read rather than
+                        // played, so the table stops on it until somebody says go on.
+                        awaitsConfirmation = { state -> state.phase == CribbagePhase.SHOW },
+                        aiThinkingMillis = { settings.scaled(700L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                CribbageScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.TAYU -> {
+                val controller = remember(route) {
+                    MatchController<TayuState, TayuMove>(
+                        rules = TayuRules,
+                        // As with chess, the strength is part of the table's own
+                        // options, so this does not have to decode anything.
+                        ai = TayuAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        aiThinkingMillis = { settings.scaled(700L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                TayuScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.CHECKERS -> {
+                val controller = remember(route) {
+                    MatchController<CheckersState, CheckersMove>(
+                        rules = CheckersRules,
+                        ai = CheckersAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        aiThinkingMillis = { settings.scaled(250L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                CheckersScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.BACKGAMMON -> {
+                val controller = remember(route) {
+                    MatchController<BackgammonState, BackgammonMove>(
+                        rules = BackgammonRules,
+                        ai = BackgammonAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        // A checker at a time, so the pause is per checker rather
+                        // than per turn — half of it, or a double would take an age.
+                        aiThinkingMillis = { settings.scaled(350L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                BackgammonScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.MASTERMIND -> {
+                val controller = remember(route) {
+                    MatchController<MastermindState, MastermindMove>(
+                        rules = MastermindRules,
+                        ai = MastermindAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        aiThinkingMillis = { settings.scaled(900L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                MastermindScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.PIRATES -> {
+                val controller = remember(route) {
+                    MatchController<PiratesState, PiratesMove>(
+                        rules = PiratesRules,
+                        ai = PiratesAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        aiThinkingMillis = { settings.scaled(250L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                PiratesScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.HEARTS -> {
+                val controller = remember(route) {
+                    MatchController<HeartsState, HeartsMove>(
+                        rules = HeartsRules,
+                        ai = HeartsAi,
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        advanceIdle = { state ->
+                            if (state.phase == HeartsPhase.ROUND_OVER) {
+                                HeartsRules.startNextRound(state)
+                            } else {
+                                null
+                            }
+                        },
+                        // What a round cost is read before the next deal.
+                        awaitsConfirmation = { state -> state.phase == HeartsPhase.ROUND_OVER },
+                        aiThinkingMillis = { settings.scaled(700L) },
+                        holdBeforeNextMove = { state ->
+                            if (state.completedTrick.isNotEmpty()) {
+                                settings.scaled(TRICK_HOLD_MILLIS)
+                            } else {
+                                0L
+                            }
+                        },
+                    )
+                }
+                StartMatch(env, controller, route)
+                HeartsScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.PEG_SOLITAIRE -> {
+                // Playing again means a fresh board rather than a fresh round, and
+                // it cannot go through advanceIdle: driveIdleSeats returns as soon
+                // as rules.isFinished is true, and a peg board with no jumps left
+                // genuinely is finished. Rebuilding the controller is the honest
+                // way to deal again, and the board is deterministic, so the retry
+                // is the same puzzle.
+                var generation by remember(route) { mutableIntStateOf(0) }
+                val controller = remember(route, generation) {
+                    MatchController<PegSolitaireState, PegSolitaireMove>(
+                        rules = PegSolitaireRules,
+                        // Never consulted while a person holds the only seat.
+                        ai = PegSolitaireAi,
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                    )
+                }
+                StartMatch(env, controller, route)
+                PegSolitaireScreen(
+                    controller = controller,
+                    onRestart = { generation++ },
+                    onExit = onExit,
                 )
             }
-            StartMatch(env, controller, route)
-            GolfScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
 
-        GameCatalog.KAISER -> {
-            val controller = remember(route) {
-                MatchController<KaiserState, KaiserMove>(
-                    rules = KaiserRules,
-                    ai = KaiserAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    advanceIdle = { state ->
-                        if (state.phase == KaiserPhase.HAND_OVER) {
-                            KaiserRules.nextHand(state)
-                        } else {
-                            null
-                        }
-                    },
-                    aiThinkingMillis = { settings.scaled(700L) },
-                    holdBeforeNextMove = { state ->
-                        if (state.completedTrick.isNotEmpty()) {
-                            settings.scaled(TRICK_HOLD_MILLIS)
-                        } else {
-                            0L
-                        }
-                    },
+            GameCatalog.MEOWDOKU -> {
+                // Like peg solitaire the controller is rebuilt rather than
+                // reset — a finished board has nothing left to do — but unlike
+                // it a new board is dealt every time: the same cats in the same
+                // colours twice would only repeat the last puzzle's answer.
+                // Moving the seed moves the deal, and each deal is still
+                // reproducible from its own seed.
+                var attempt by remember(route) { mutableLongStateOf(0L) }
+                val controller = remember(route, attempt) {
+                    MatchController<MeowdokuState, MeowdokuMove>(
+                        rules = MeowdokuRules,
+                        // Never consulted while a person holds the only seat.
+                        ai = MeowdokuAi,
+                        config = route.config.copy(seed = route.config.seed + attempt),
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                    )
+                }
+                StartMatch(env, controller, route)
+                MeowdokuScreen(
+                    controller = controller,
+                    onNewPuzzle = { attempt++ },
+                    onExit = onExit,
                 )
             }
-            StartMatch(env, controller, route)
-            KaiserScreen(
-                controller = controller,
-                localSeat = route.localSeat,
-                trickHoldMillis = settings.scaled(TRICK_HOLD_MILLIS),
-                onExit = onExit,
-            )
-        }
 
-        GameCatalog.WIZARD -> {
-            val controller = remember(route) {
-                MatchController<WizardState, WizardMove>(
-                    rules = WizardRules,
-                    ai = WizardAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    advanceIdle = { state ->
-                        if (state.phase == WizardPhase.ROUND_OVER) {
-                            WizardRules.nextRound(state)
-                        } else {
-                            null
-                        }
-                    },
-                    // Bids against tricks taken are read before the next deal.
-                    awaitsConfirmation = { state -> state.phase == WizardPhase.ROUND_OVER },
-                    aiThinkingMillis = { settings.scaled(700L) },
-                    holdBeforeNextMove = { state ->
-                        if (state.completedTrick.isNotEmpty()) {
-                            settings.scaled(TRICK_HOLD_MILLIS)
-                        } else {
-                            0L
-                        }
-                    },
+            GameCatalog.YAHTZEE -> {
+                val controller = remember(route) {
+                    MatchController<YahtzeeState, YahtzeeMove>(
+                        rules = YahtzeeRules,
+                        ai = YahtzeeAi,
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        // Long enough to watch the dice land, short enough that a
+                        // six-handed game is not an evening of waiting.
+                        aiThinkingMillis = { settings.scaled(500L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                YahtzeeScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.KLONDIKE -> {
+                // Dealing again rebuilds the controller, for the same reason peg
+                // solitaire does: a blocked deal is genuinely finished, so
+                // driveIdleSeats has already stopped and advanceIdle never runs.
+                var generation by remember(route) { mutableIntStateOf(0) }
+                val controller = remember(route, generation) {
+                    MatchController<KlondikeState, KlondikeMove>(
+                        rules = KlondikeRules,
+                        // Only ever asked for a hint; the seat is the player's.
+                        ai = KlondikeAi,
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                    )
+                }
+                StartMatch(env, controller, route)
+                KlondikeScreen(
+                    controller = controller,
+                    onRestart = { generation++ },
+                    onExit = onExit,
                 )
             }
-            StartMatch(env, controller, route)
-            WizardScreen(
-                controller = controller,
-                localSeat = route.localSeat,
-                trickHoldMillis = settings.scaled(TRICK_HOLD_MILLIS),
-                onExit = onExit,
-            )
-        }
 
-        GameCatalog.CRAZY_EIGHTS -> {
-            val controller = remember(route) {
-                MatchController<CrazyEightsState, CrazyEightsMove>(
-                    rules = CrazyEightsRules,
-                    ai = CrazyEightsAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    advanceIdle = { state ->
-                        if (state.phase == CrazyEightsPhase.ROUND_OVER) {
-                            CrazyEightsRules.nextRound(state)
-                        } else {
-                            null
-                        }
-                    },
-                    awaitsConfirmation = { state ->
-                        state.phase == CrazyEightsPhase.ROUND_OVER
-                    },
-                    aiThinkingMillis = { settings.scaled(700L) },
+            GameCatalog.FREECELL -> {
+                var generation by remember(route) { mutableIntStateOf(0) }
+                val controller = remember(route, generation) {
+                    MatchController<FreeCellState, FreeCellMove>(
+                        rules = FreeCellRules,
+                        ai = FirstLegalAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                    )
+                }
+                StartMatch(env, controller, route)
+                FreeCellScreen(controller = controller, onRestart = { generation++ }, onExit = onExit)
+            }
+
+            GameCatalog.SPIDER -> {
+                var generation by remember(route) { mutableIntStateOf(0) }
+                val controller = remember(route, generation) {
+                    MatchController<SpiderState, SpiderMove>(
+                        rules = SpiderRules,
+                        ai = FirstLegalAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                    )
+                }
+                StartMatch(env, controller, route)
+                SpiderScreen(controller = controller, onRestart = { generation++ }, onExit = onExit)
+            }
+
+            GameCatalog.PYRAMID -> {
+                var generation by remember(route) { mutableIntStateOf(0) }
+                val controller = remember(route, generation) {
+                    MatchController<PyramidState, PyramidMove>(
+                        rules = PyramidRules,
+                        ai = FirstLegalAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                    )
+                }
+                StartMatch(env, controller, route)
+                PyramidScreen(controller = controller, onRestart = { generation++ }, onExit = onExit)
+            }
+
+            GameCatalog.MORRIS -> {
+                val controller = remember(route) {
+                    MatchController<MorrisState, MorrisMove>(
+                        rules = MorrisRules,
+                        // As with chess, the strength is part of the table's own
+                        // options, so this does not have to decode anything.
+                        ai = MorrisAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        // The search is the thinking time; anything added on top of
+                        // it would only make the computer look slower than it is.
+                        aiThinkingMillis = { settings.scaled(250L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                MorrisScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.CHESS -> {
+                val controller = remember(route) {
+                    MatchController<ChessState, ChessMove>(
+                        rules = ChessRules,
+                        // Strength comes from the table's own options, so the setup
+                        // screen sets it without this having to decode anything.
+                        ai = ChessAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        // The search is the thinking time; adding more on top of it
+                        // would only make the computer look slower than it is.
+                        aiThinkingMillis = { settings.scaled(250L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                ChessScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.CATAN -> {
+                val controller = remember(route) {
+                    MatchController<CatanState, CatanMove>(
+                        rules = CatanRules,
+                        ai = CatanAi(),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        // A computer's turn is several small moves (roll, build,
+                        // trade, end), so the pause is per move, not per turn.
+                        aiThinkingMillis = { settings.scaled(450L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                CatanScreen(
+                    controller = controller,
+                    localSeat = route.localSeat,
+                    seatNames = route.config.seats.sortedBy { it.seat }.map { it.name },
+                    onExit = onExit,
                 )
             }
-            StartMatch(env, controller, route)
-            CrazyEightsScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
 
-        GameCatalog.CRIBBAGE -> {
-            val controller = remember(route) {
-                MatchController<CribbageState, CribbageMove>(
-                    rules = CribbageRules,
-                    ai = CribbageAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    advanceIdle = { state ->
-                        if (state.phase == CribbagePhase.SHOW) {
-                            CribbageRules.nextHand(state)
-                        } else {
-                            null
-                        }
-                    },
-                    // The show is the half of cribbage that is read rather than
-                    // played, so the table stops on it until somebody says go on.
-                    awaitsConfirmation = { state -> state.phase == CribbagePhase.SHOW },
-                    aiThinkingMillis = { settings.scaled(700L) },
-                )
-            }
-            StartMatch(env, controller, route)
-            CribbageScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            else -> Text("That game isn't playable yet.")
         }
-
-        GameCatalog.TAYU -> {
-            val controller = remember(route) {
-                MatchController<TayuState, TayuMove>(
-                    rules = TayuRules,
-                    // As with chess, the strength is part of the table's own
-                    // options, so this does not have to decode anything.
-                    ai = TayuAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    aiThinkingMillis = { settings.scaled(700L) },
-                )
-            }
-            StartMatch(env, controller, route)
-            TayuScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
-
-        GameCatalog.CHECKERS -> {
-            val controller = remember(route) {
-                MatchController<CheckersState, CheckersMove>(
-                    rules = CheckersRules,
-                    ai = CheckersAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    aiThinkingMillis = { settings.scaled(250L) },
-                )
-            }
-            StartMatch(env, controller, route)
-            CheckersScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
-
-        GameCatalog.BACKGAMMON -> {
-            val controller = remember(route) {
-                MatchController<BackgammonState, BackgammonMove>(
-                    rules = BackgammonRules,
-                    ai = BackgammonAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    // A checker at a time, so the pause is per checker rather
-                    // than per turn — half of it, or a double would take an age.
-                    aiThinkingMillis = { settings.scaled(350L) },
-                )
-            }
-            StartMatch(env, controller, route)
-            BackgammonScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
-
-        GameCatalog.MASTERMIND -> {
-            val controller = remember(route) {
-                MatchController<MastermindState, MastermindMove>(
-                    rules = MastermindRules,
-                    ai = MastermindAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    aiThinkingMillis = { settings.scaled(900L) },
-                )
-            }
-            StartMatch(env, controller, route)
-            MastermindScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
-
-        GameCatalog.PIRATES -> {
-            val controller = remember(route) {
-                MatchController<PiratesState, PiratesMove>(
-                    rules = PiratesRules,
-                    ai = PiratesAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    aiThinkingMillis = { settings.scaled(250L) },
-                )
-            }
-            StartMatch(env, controller, route)
-            PiratesScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
-
-        GameCatalog.HEARTS -> {
-            val controller = remember(route) {
-                MatchController<HeartsState, HeartsMove>(
-                    rules = HeartsRules,
-                    ai = HeartsAi,
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    advanceIdle = { state ->
-                        if (state.phase == HeartsPhase.ROUND_OVER) {
-                            HeartsRules.startNextRound(state)
-                        } else {
-                            null
-                        }
-                    },
-                    // What a round cost is read before the next deal.
-                    awaitsConfirmation = { state -> state.phase == HeartsPhase.ROUND_OVER },
-                    aiThinkingMillis = { settings.scaled(700L) },
-                    holdBeforeNextMove = { state ->
-                        if (state.completedTrick.isNotEmpty()) {
-                            settings.scaled(TRICK_HOLD_MILLIS)
-                        } else {
-                            0L
-                        }
-                    },
-                )
-            }
-            StartMatch(env, controller, route)
-            HeartsScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
-
-        GameCatalog.PEG_SOLITAIRE -> {
-            // Playing again means a fresh board rather than a fresh round, and
-            // it cannot go through advanceIdle: driveIdleSeats returns as soon
-            // as rules.isFinished is true, and a peg board with no jumps left
-            // genuinely is finished. Rebuilding the controller is the honest
-            // way to deal again, and the board is deterministic, so the retry
-            // is the same puzzle.
-            var generation by remember(route) { mutableIntStateOf(0) }
-            val controller = remember(route, generation) {
-                MatchController<PegSolitaireState, PegSolitaireMove>(
-                    rules = PegSolitaireRules,
-                    // Never consulted while a person holds the only seat.
-                    ai = PegSolitaireAi,
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                )
-            }
-            StartMatch(env, controller, route)
-            PegSolitaireScreen(
-                controller = controller,
-                onRestart = { generation++ },
-                onExit = onExit,
-            )
-        }
-
-        GameCatalog.YAHTZEE -> {
-            val controller = remember(route) {
-                MatchController<YahtzeeState, YahtzeeMove>(
-                    rules = YahtzeeRules,
-                    ai = YahtzeeAi,
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    // Long enough to watch the dice land, short enough that a
-                    // six-handed game is not an evening of waiting.
-                    aiThinkingMillis = { settings.scaled(500L) },
-                )
-            }
-            StartMatch(env, controller, route)
-            YahtzeeScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
-
-        GameCatalog.KLONDIKE -> {
-            // Dealing again rebuilds the controller, for the same reason peg
-            // solitaire does: a blocked deal is genuinely finished, so
-            // driveIdleSeats has already stopped and advanceIdle never runs.
-            var generation by remember(route) { mutableIntStateOf(0) }
-            val controller = remember(route, generation) {
-                MatchController<KlondikeState, KlondikeMove>(
-                    rules = KlondikeRules,
-                    // Only ever asked for a hint; the seat is the player's.
-                    ai = KlondikeAi,
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                )
-            }
-            StartMatch(env, controller, route)
-            KlondikeScreen(
-                controller = controller,
-                onRestart = { generation++ },
-                onExit = onExit,
-            )
-        }
-
-        GameCatalog.FREECELL -> {
-            var generation by remember(route) { mutableIntStateOf(0) }
-            val controller = remember(route, generation) {
-                MatchController<FreeCellState, FreeCellMove>(
-                    rules = FreeCellRules,
-                    ai = FirstLegalAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                )
-            }
-            StartMatch(env, controller, route)
-            FreeCellScreen(controller = controller, onRestart = { generation++ }, onExit = onExit)
-        }
-
-        GameCatalog.SPIDER -> {
-            var generation by remember(route) { mutableIntStateOf(0) }
-            val controller = remember(route, generation) {
-                MatchController<SpiderState, SpiderMove>(
-                    rules = SpiderRules,
-                    ai = FirstLegalAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                )
-            }
-            StartMatch(env, controller, route)
-            SpiderScreen(controller = controller, onRestart = { generation++ }, onExit = onExit)
-        }
-
-        GameCatalog.PYRAMID -> {
-            var generation by remember(route) { mutableIntStateOf(0) }
-            val controller = remember(route, generation) {
-                MatchController<PyramidState, PyramidMove>(
-                    rules = PyramidRules,
-                    ai = FirstLegalAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                )
-            }
-            StartMatch(env, controller, route)
-            PyramidScreen(controller = controller, onRestart = { generation++ }, onExit = onExit)
-        }
-
-        GameCatalog.MORRIS -> {
-            val controller = remember(route) {
-                MatchController<MorrisState, MorrisMove>(
-                    rules = MorrisRules,
-                    // As with chess, the strength is part of the table's own
-                    // options, so this does not have to decode anything.
-                    ai = MorrisAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    // The search is the thinking time; anything added on top of
-                    // it would only make the computer look slower than it is.
-                    aiThinkingMillis = { settings.scaled(250L) },
-                )
-            }
-            StartMatch(env, controller, route)
-            MorrisScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
-
-        GameCatalog.CHESS -> {
-            val controller = remember(route) {
-                MatchController<ChessState, ChessMove>(
-                    rules = ChessRules,
-                    // Strength comes from the table's own options, so the setup
-                    // screen sets it without this having to decode anything.
-                    ai = ChessAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    // The search is the thinking time; adding more on top of it
-                    // would only make the computer look slower than it is.
-                    aiThinkingMillis = { settings.scaled(250L) },
-                )
-            }
-            StartMatch(env, controller, route)
-            ChessScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
-        }
-
-        GameCatalog.CATAN -> {
-            val controller = remember(route) {
-                MatchController<CatanState, CatanMove>(
-                    rules = CatanRules,
-                    ai = CatanAi(),
-                    config = route.config,
-                    scope = scope,
-                    role = role,
-                    localSeats = setOf(route.localSeat),
-                    primarySeat = route.localSeat,
-                    // A computer's turn is several small moves (roll, build,
-                    // trade, end), so the pause is per move, not per turn.
-                    aiThinkingMillis = { settings.scaled(450L) },
-                )
-            }
-            StartMatch(env, controller, route)
-            CatanScreen(
-                controller = controller,
-                localSeat = route.localSeat,
-                seatNames = route.config.seats.sortedBy { it.seat }.map { it.name },
-                onExit = onExit,
-            )
-        }
-
-        else -> Text("That game isn't playable yet.")
     }
 }
 
@@ -707,8 +750,38 @@ private fun <S : Any, M : Any> StartMatch(
     controller: MatchController<S, M>,
     route: Route.Play,
 ) {
+    val scope = rememberCoroutineScope()
+    val endHandle = LocalEndGameHandle.current
+
+    // A game against the computer (or on one device) is kept as it is played, so
+    // it can be picked up after the app has been closed. A table with another
+    // device at it is not: the other player's seat cannot be held for them.
+    val saveable = route.hosting && route.config.seats.none { it.kind == PlayerKind.HUMAN_REMOTE }
+    val saver = remember(controller) {
+        if (saveable) {
+            MatchSaver(env.saves, route.gameId, route.config, route.localSeat, scope)
+        } else {
+            null
+        }
+    }
+    // The position to carry on from belongs to the first table only. Dealing
+    // again (solitaire's "new deal") builds a fresh controller under the same
+    // route, and that one must not be put back to where the last one stood.
+    val resume = remember(route) { mutableStateOf(route.resumeState) }
+
     LaunchedEffect(controller) {
         if (route.hosting) {
+            resume.value?.let { saved ->
+                resume.value = null
+                // A save this version cannot read — one from an older build — is
+                // not worth keeping; the table is dealt afresh instead.
+                if (!controller.restore(saved)) env.saves.clear(route.gameId)
+            }
+            if (saver != null) {
+                saver.start()
+                controller.onHostState = saver::offer
+                endHandle.onEnd = saver::discard
+            }
             controller.startAsHost(env.lobby.hostConnections)
         } else {
             env.lobby.clientConnection?.let { controller.startAsClient(it) }
@@ -721,6 +794,10 @@ private fun <S : Any, M : Any> StartMatch(
         env.lobby.rebinder = controller
         onDispose {
             env.lobby.rebinder = null
+            // Whatever the writer has not caught up with is written before the
+            // table goes, so leaving mid-move does not lose the last move.
+            saver?.flush()
+            saver?.stop()
             controller.close()
         }
     }
@@ -734,11 +811,14 @@ private fun <S : Any, M : Any> StartMatch(
     // sent. So the table is asked for again on the way back in, over a fresh
     // link if the old one did not survive.
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, route.hosting) {
+    DisposableEffect(lifecycleOwner, route.hosting, saver) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START && !route.hosting) {
                 env.lobby.restoreLink()
             }
+            // The app going to the background may be the last the process hears:
+            // Android can end it without a word, so the position is written now.
+            if (event == Lifecycle.Event.ON_STOP) saver?.flush()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
