@@ -30,6 +30,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.prolibertate.games.game.GameCatalog
 import org.prolibertate.games.game.GameDescriptor
+import org.prolibertate.games.game.engine.AiDifficulty
 import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.game.engine.PlayerSlot
 import org.prolibertate.games.game.engine.SavedMatch
@@ -88,7 +89,7 @@ fun GameSetupScreen(
     playerName: String,
     onBack: () -> Unit,
     onPlayOffline: (TableConfig, Int) -> Unit,
-    onHostOnline: (String) -> Unit,
+    onHostOnline: (String, AiDifficulty) -> Unit,
     /** A game of this kind left half-played, if there is one. */
     saved: SavedMatch? = null,
     onResume: (SavedMatch) -> Unit = {},
@@ -124,6 +125,7 @@ fun GameSetupScreen(
     // Pirates and Bulgars is not symmetrical, so which side you take is the
     // first thing about the game rather than a detail of it.
     var playPirates by remember { mutableStateOf(false) }
+    var aiDifficulty by remember { mutableStateOf(AiDifficulty.MEDIUM) }
 
     val optionsJson = when (descriptor.id) {
         GameCatalog.EUCHRE -> setupJson.encodeToString(euchre)
@@ -243,6 +245,22 @@ fun GameSetupScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
 
+            if (!solo) {
+                ChipRow(
+                    label = "Computer difficulty",
+                    values = AiDifficulty.entries.toList(),
+                    selected = aiDifficulty,
+                    display = { it.label },
+                    onSelect = { aiDifficulty = it },
+                )
+                if (aiDifficulty == AiDifficulty.MIXED) {
+                    Text(
+                        "Each computer player gets its own level.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+
             // Two games let the local player pick a seat rather than always
             // taking the first one: chess by colour, and Pirates and Bulgars by
             // which side of a very lopsided fight they fancy.
@@ -259,13 +277,13 @@ fun GameSetupScreen(
             }
             PrimaryAction(text = if (solo) "Play" else "Play against the computer") {
                 onPlayOffline(
-                    offlineConfig(descriptor.id, optionsJson, seatCount, playerName, localSeat),
+                    offlineConfig(descriptor.id, optionsJson, seatCount, playerName, localSeat, aiDifficulty),
                     localSeat,
                 )
             }
             if (!solo) {
                 PrimaryAction(text = "Host a game for others to join") {
-                    onHostOnline(optionsJson)
+                    onHostOnline(optionsJson, aiDifficulty)
                 }
             }
         }
@@ -279,6 +297,7 @@ private fun offlineConfig(
     seatCount: Int,
     playerName: String,
     localSeat: Int = 0,
+    aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
 ): TableConfig = TableConfig(
     gameId = gameId,
     seats = (0 until seatCount).map { seat ->
@@ -292,6 +311,7 @@ private fun offlineConfig(
     optionsJson = optionsJson,
     // Seeded from the clock so consecutive games are not identical.
     seed = System.currentTimeMillis(),
+    aiDifficulty = aiDifficulty,
 )
 
 /**

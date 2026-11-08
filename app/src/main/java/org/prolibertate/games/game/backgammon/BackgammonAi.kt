@@ -1,6 +1,9 @@
 package org.prolibertate.games.game.backgammon
 
 import kotlin.random.Random
+import org.prolibertate.games.game.engine.AiLevel
+import org.prolibertate.games.game.engine.AiProfile
+import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.GameAi
 
 /**
@@ -22,8 +25,19 @@ import org.prolibertate.games.game.engine.GameAi
  * out and its first step returned; the rest follows on the moves after, because
  * the same calculation reaches the same turn.
  */
-class BackgammonAi(private val level: BackgammonLevel? = null) :
-    GameAi<BackgammonState, BackgammonMove> {
+class BackgammonAi(
+    private val profiles: AiProfiles = AiProfiles.DEFAULT,
+    private val level: BackgammonLevel? = null,
+) : GameAi<BackgammonState, BackgammonMove> {
+
+    /**
+     * The turn an easy seat has settled on, so that a deliberate slip is made
+     * once per roll rather than re-rolled on every checker (which would stitch
+     * halves of different turns together).
+     */
+    private var plan: List<BackgammonMove> = emptyList()
+    private var planned = 0
+    private var planRoll = -1
 
     override fun chooseMove(
         state: BackgammonState,
@@ -31,48 +45,104 @@ class BackgammonAi(private val level: BackgammonLevel? = null) :
         legal: List<BackgammonMove>,
     ): BackgammonMove {
         require(legal.isNotEmpty()) { "No legal move for seat $seat" }
-        val setting = level ?: state.options.level
         if (legal.size == 1) return legal.first()
+        val profile = profiles.of(seat)
+        val base = level ?: state.options.level
+        val setting = when (profile.level) {
+            AiLevel.MEDIUM -> base
+            // Easy never looks at the dice to come.
+            AiLevel.EASY -> if (base == BackgammonLevel.STRONG) BackgammonLevel.CLUB else base
+            AiLevel.HARD -> BackgammonLevel.STRONG
+        }
+        val tuning = tuningFor(profile)
 
         val random = Random(state.rollsMade * 31L + state.moveLog.size)
 
         if (setting == BackgammonLevel.CASUAL) {
             // Not thoughtless: it still prefers to hit, to come in off the bar
             // and to bear off, which is most of what a beginner knows.
-            val scored = legal.map { move -> move to rough(state, seat, move) }
+            val scored = legal.map { move -> move to rough(state, seat, move, profile) }
             val best = scored.maxOf { it.second }
             val equal = scored.filter { it.second == best }
             return equal[random.nextInt(equal.size)].first
         }
 
+        val easy = profile.level == AiLevel.EASY
+        if (easy && planRoll == state.rollsMade) {
+            val next = plan.getOrNull(planned)
+            if (next != null && next in legal) {
+                planned++
+                return next
+            }
+        }
+
         val sequences = BackgammonRules.deepestSequences(state, seat)
         if (sequences.isEmpty()) return legal.first()
 
-        var best = sequences.first()
-        var bestScore = -Double.MAX_VALUE
+        val scored = ArrayList<Pair<List<BackgammonMove>, Double>>(sequences.size)
         for (sequence in sequences) {
             val after = BackgammonRules.playSequence(state, seat, sequence)
-            val score = if (setting == BackgammonLevel.STRONG) {
-                // What the position is worth once the dice have had their say.
-                evaluate(after, seat) - averageReply(after, other(seat))
-            } else {
-                evaluate(after, seat)
-            }
-            if (score > bestScore) {
-                bestScore = score
-                best = sequence
-            }
+            scored += sequence to evaluate(after, seat, tuning)
         }
-        return best.first()
+
+        if (setting == BackgammonLevel.STRONG) {
+            // What the position is worth once the dice have had their say. A hard
+            // seat only spends the twenty-one-roll average on the turns that
+            // already look best, which keeps a phone's thinking time bounded.
+            val finalists = if (profile.level == AiLevel.HARD && scored.size > FINALISTS) {
+                scored.sortedByDescending { it.second }.take(FINALISTS)
+            } else {
+                scored
+            }
+            val rescored = finalists.map { (sequence, _) ->
+                val after = BackgammonRules.playSequence(state, seat, sequence)
+                sequence to (evaluate(after, seat, tuning) - averageReply(after, other(seat)))
+            }
+            return chooseFrom(rescored, profile, state, legal)
+        }
+        return chooseFrom(scored, profile, state, legal)
     }
 
+    /** Best sequence first move; an easy seat sometimes takes a worse (but better-half) turn. */
+    private fun chooseFrom(
+        scored: List<Pair<List<BackgammonMove>, Double>>,
+        profile: AiProfile,
+        state: BackgammonState,
+        legal: List<BackgammonMove>,
+    ): BackgammonMove {
+        var best = scored.first()
+        for (entry in scored) if (entry.second > best.second) best = entry
+        var chosen = best.first
+        if (profile.level == AiLevel.EASY) {
+            val ranked = scored.sortedByDescending { it.second }.map { it.first }
+            chosen = profile.pick(ranked)
+            plan = chosen
+            planned = 1
+            planRoll = state.rollsMade
+        }
+        val first = chosen.first()
+        return if (first in legal) first else legal.first()
+    }
+
+    private fun tuningFor(profile: AiProfile): Tuning {
+        val style = profile.style
+        var blot = 1.0 - 0.3 * style.boldness
+        if (profile.level == AiLevel.EASY) blot *= 0.6 // overlooks some of the danger
+        return Tuning(blot, style.boldness, style.spite)
+    }
+
+    /** What a seat's temperament does to the evaluation; [NEUTRAL] is the standard player. */
+    private class Tuning(val blot: Double, val bold: Double, val spite: Double)
+
     /** A quick opinion of one checker, for the level that does not think. */
-    private fun rough(state: BackgammonState, seat: Int, move: BackgammonMove): Int {
+    private fun rough(state: BackgammonState, seat: Int, move: BackgammonMove, profile: AiProfile): Int {
         val landing = BackgammonRules.destinationOf(seat, move.from, move.die)
         var score = 0
         if (move.from == BAR) score += 50
         if (landing == null) score += 40
-        if (landing != null && state.countOn(landing, other(seat)) == 1) score += 60
+        if (landing != null && state.countOn(landing, other(seat)) == 1) {
+            score += 60 + ((profile.style.boldness + profile.style.spite) * 20).toInt()
+        }
         if (landing != null && state.countOn(landing, seat) >= 1) score += 15
         return score
     }
@@ -98,8 +168,8 @@ class BackgammonAi(private val level: BackgammonLevel? = null) :
                 val rolled = state.copy(turn = opponent, dice = dice, roll = listOf(high, low))
                 val replies = BackgammonRules.deepestSequences(rolled, opponent)
                 val bestReply = replies.maxOfOrNull { sequence ->
-                    evaluate(BackgammonRules.playSequence(rolled, opponent, sequence), opponent)
-                } ?: evaluate(rolled, opponent)
+                    evaluate(BackgammonRules.playSequence(rolled, opponent, sequence), opponent, NEUTRAL)
+                } ?: evaluate(rolled, opponent, NEUTRAL)
                 total += chance * bestReply
                 weight += chance
             }
@@ -117,7 +187,7 @@ class BackgammonAi(private val level: BackgammonLevel? = null) :
      * checkers are, and a made point in your own home board is worth having
      * because it is one more number your opponent cannot come in on.
      */
-    private fun evaluate(state: BackgammonState, seat: Int): Double {
+    private fun evaluate(state: BackgammonState, seat: Int, tuning: Tuning): Double {
         val enemy = other(seat)
 
         if (state.phase == BackgammonPhase.GAME_OVER) {
@@ -135,6 +205,8 @@ class BackgammonAi(private val level: BackgammonLevel? = null) :
         score -= state.off[enemy] * BORNE_OFF
         score -= state.bar[seat] * ON_BAR
         score += state.bar[enemy] * ON_BAR
+        // A gambler and a spoiler both like having an opponent on the bar.
+        score += state.bar[enemy] * (tuning.bold * 4.0 + tuning.spite * 8.0)
 
         for (point in 0 until POINTS) {
             val mine = state.countOn(point, seat)
@@ -142,6 +214,8 @@ class BackgammonAi(private val level: BackgammonLevel? = null) :
 
             if (mine >= 2) {
                 score += POINT_MADE
+                // A cautious seat likes covered points a little more, a gambler less.
+                score -= tuning.bold * 1.5
                 // A point in your own home board is a door shut in the face of
                 // anyone you send to the bar.
                 if (point in homeOf(seat)) score += HOME_POINT
@@ -151,7 +225,7 @@ class BackgammonAi(private val level: BackgammonLevel? = null) :
                 // A blot, weighted by how easily it can be reached: something
                 // six away is in real danger, something twenty away is not.
                 val distance = shortestEnemyDistance(state, seat, point)
-                score -= when {
+                score -= tuning.blot * when {
                     distance <= 0 -> 0.0
                     distance <= 6 -> BLOT_NEAR
                     distance <= 12 -> BLOT_FAR
@@ -160,7 +234,7 @@ class BackgammonAi(private val level: BackgammonLevel? = null) :
             }
         }
 
-        score += primeLength(state, seat) * PRIME
+        score += primeLength(state, seat) * (PRIME + tuning.spite * 3.0)
         return score
     }
 
@@ -199,6 +273,8 @@ class BackgammonAi(private val level: BackgammonLevel? = null) :
 
     private companion object {
         const val WIN = 10_000.0
+        const val FINALISTS = 8
+        val NEUTRAL = Tuning(1.0, 0.0, 0.0)
 
         const val PIP = 1.0
         const val BORNE_OFF = 12.0

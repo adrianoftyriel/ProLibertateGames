@@ -1,6 +1,7 @@
 package org.prolibertate.games.game.mastermind
 
 import kotlin.random.Random
+import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.GameAi
 
 /**
@@ -16,9 +17,20 @@ import org.prolibertate.games.game.engine.GameAi
  * - **Strong** is Knuth's idea one ply deep: among the codes still standing, it
  *   plays the one whose *worst* possible answer leaves the smallest number of
  *   candidates behind, so it cannot be given a reply that tells it little.
+ *
+ * The table already carries its own three-step level ([MastermindOptions.level]),
+ * chosen at setup and shown to the player, and it means exactly what an
+ * [org.prolibertate.games.game.engine.AiLevel] would here. Layering a second
+ * knob on top would make the two disagree, so the shared [profiles] are
+ * accepted for a uniform constructor but this game keeps playing at the level
+ * the table names. [level] overrides that, which is what the tests use.
  */
-class MastermindAi(private val level: MastermindLevel? = null) :
-    GameAi<MastermindState, MastermindMove> {
+class MastermindAi(
+    @Suppress("unused") private val profiles: AiProfiles = AiProfiles.DEFAULT,
+    private val level: MastermindLevel? = null,
+) : GameAi<MastermindState, MastermindMove> {
+
+    constructor(level: MastermindLevel?) : this(AiProfiles.DEFAULT, level)
 
     override fun chooseMove(
         state: MastermindState,

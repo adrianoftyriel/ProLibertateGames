@@ -57,6 +57,7 @@ import org.prolibertate.games.update.UpdateChannel
 import org.prolibertate.games.update.Updater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.prolibertate.games.game.engine.AiDifficulty
 import org.prolibertate.games.game.engine.SavedGameStore
 import org.prolibertate.games.game.engine.SavedMatch
 
@@ -92,7 +93,12 @@ sealed interface Route {
     /** Every saved game, to carry on from or delete. */
     data object Resume : Route
     data class Setup(val gameId: String) : Route
-    data class Lobby(val gameId: String, val optionsJson: String, val hosting: Boolean) : Route
+    data class Lobby(
+        val gameId: String,
+        val optionsJson: String,
+        val hosting: Boolean,
+        val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
+    ) : Route
     data class Play(
         val gameId: String,
         val config: TableConfig,
@@ -250,8 +256,8 @@ private fun AppContent(
                 playerName = settings.displayName,
                 onBack = { pop() },
                 onPlayOffline = { config, seat -> push(Route.Play(route.gameId, config, true, seat)) },
-                onHostOnline = { optionsJson ->
-                    push(Route.Lobby(route.gameId, optionsJson, hosting = true))
+                onHostOnline = { optionsJson, aiDifficulty ->
+                    push(Route.Lobby(route.gameId, optionsJson, hosting = true, aiDifficulty = aiDifficulty))
                 },
                 saved = saved,
                 onResume = { match ->

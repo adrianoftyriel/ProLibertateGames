@@ -120,6 +120,7 @@ import org.prolibertate.games.game.wizard.WizardRules
 import org.prolibertate.games.game.wizard.WizardState
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.net.MatchSaver
+import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.settings.Settings
 import org.prolibertate.games.ui.game.BackgammonScreen
@@ -174,7 +175,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<EuchreState, EuchreMove>(
                         rules = EuchreRules,
-                        ai = EuchreAi(),
+                        ai = EuchreAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -213,7 +214,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<SequenceState, SequenceMove>(
                         rules = SequenceRules,
-                        ai = SequenceAi(),
+                        ai = SequenceAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -230,7 +231,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<PresidentState, PresidentMove>(
                         rules = PresidentRules,
-                        ai = PresidentAi(),
+                        ai = PresidentAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -254,7 +255,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<GolfState, GolfMove>(
                         rules = GolfRules,
-                        ai = GolfAi(),
+                        ai = GolfAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -276,7 +277,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<KaiserState, KaiserMove>(
                         rules = KaiserRules,
-                        ai = KaiserAi(),
+                        ai = KaiserAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -312,7 +313,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<WizardState, WizardMove>(
                         rules = WizardRules,
-                        ai = WizardAi(),
+                        ai = WizardAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -350,7 +351,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<CrazyEightsState, CrazyEightsMove>(
                         rules = CrazyEightsRules,
-                        ai = CrazyEightsAi(),
+                        ai = CrazyEightsAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -377,7 +378,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<CribbageState, CribbageMove>(
                         rules = CribbageRules,
-                        ai = CribbageAi(),
+                        ai = CribbageAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -406,7 +407,7 @@ fun PlayScreen(
                         rules = TayuRules,
                         // As with chess, the strength is part of the table's own
                         // options, so this does not have to decode anything.
-                        ai = TayuAi(),
+                        ai = TayuAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -423,7 +424,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<CheckersState, CheckersMove>(
                         rules = CheckersRules,
-                        ai = CheckersAi(),
+                        ai = CheckersAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -440,7 +441,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<BackgammonState, BackgammonMove>(
                         rules = BackgammonRules,
-                        ai = BackgammonAi(),
+                        ai = BackgammonAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -459,7 +460,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<MastermindState, MastermindMove>(
                         rules = MastermindRules,
-                        ai = MastermindAi(),
+                        ai = MastermindAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -476,7 +477,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<PiratesState, PiratesMove>(
                         rules = PiratesRules,
-                        ai = PiratesAi(),
+                        ai = PiratesAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -493,7 +494,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<HeartsState, HeartsMove>(
                         rules = HeartsRules,
-                        ai = HeartsAi,
+                        ai = HeartsAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -582,7 +583,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<YahtzeeState, YahtzeeMove>(
                         rules = YahtzeeRules,
-                        ai = YahtzeeAi,
+                        ai = YahtzeeAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -684,7 +685,7 @@ fun PlayScreen(
                         rules = MorrisRules,
                         // As with chess, the strength is part of the table's own
                         // options, so this does not have to decode anything.
-                        ai = MorrisAi(),
+                        ai = MorrisAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -705,7 +706,7 @@ fun PlayScreen(
                         rules = ChessRules,
                         // Strength comes from the table's own options, so the setup
                         // screen sets it without this having to decode anything.
-                        ai = ChessAi(),
+                        ai = ChessAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,
@@ -724,7 +725,7 @@ fun PlayScreen(
                 val controller = remember(route) {
                     MatchController<CatanState, CatanMove>(
                         rules = CatanRules,
-                        ai = CatanAi(),
+                        ai = CatanAi(AiProfiles(route.config)),
                         config = route.config,
                         scope = scope,
                         role = role,

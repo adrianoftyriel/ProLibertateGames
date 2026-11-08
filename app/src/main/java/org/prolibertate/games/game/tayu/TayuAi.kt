@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.tayu
 
+import org.prolibertate.games.game.engine.AiLevel
+import org.prolibertate.games.game.engine.AiProfile
+import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.GameAi
 
 /**
@@ -18,17 +21,53 @@ import org.prolibertate.games.game.engine.GameAi
  *
  * [level] overrides the table's own setting, which is what the tests use;
  * ordinarily it is left null and read from [TayuOptions.level].
+ *
+ * Per seat, from [profiles]: the table's setting says which terms count at all
+ * (Gentle ignores the opponent entirely and that is respected at every level).
+ * Within Full strength, Easy blocks and steers less and sometimes takes one of
+ * its better few placements rather than the best; Hard blocks and steers harder.
+ * Boldness weights its own axis against the opponent's, spite weights blocking.
  */
-class TayuAi(private val level: TayuLevel? = null) : GameAi<TayuState, TayuMove> {
+class TayuAi(
+    private val profiles: AiProfiles = AiProfiles.DEFAULT,
+    private val level: TayuLevel? = null,
+) : GameAi<TayuState, TayuMove> {
+
+    constructor(level: TayuLevel) : this(AiProfiles.DEFAULT, level)
+
+    private class Weights(val own: Double, val block: Double, val reach: Double)
+
+    private fun weightsOf(setting: TayuLevel, profile: AiProfile): Weights {
+        var own = setting.ownWeight.toDouble()
+        var block = setting.blockWeight.toDouble()
+        var reach = setting.reachWeight.toDouble()
+        // Gentle is a table rule, not a skill level: it stays as it is.
+        if (setting.blockWeight > 0) {
+            when (profile.level) {
+                AiLevel.EASY -> { block *= 0.4; reach *= 0.5 }
+                AiLevel.MEDIUM -> Unit
+                AiLevel.HARD -> { block *= 1.35; reach *= 1.5 }
+            }
+            own *= 1.0 + 0.15 * profile.style.boldness
+            block *= 1.0 - 0.15 * profile.style.boldness + 0.4 * profile.style.spite
+        }
+        return Weights(own, block, reach)
+    }
 
     override fun chooseMove(state: TayuState, seat: Int, legal: List<TayuMove>): TayuMove {
         require(legal.isNotEmpty()) { "No legal move for seat $seat" }
+        val profile = profiles.of(seat)
         val setting = level ?: state.options.level
         if (legal.size == 1) return legal.first()
-        return legal.maxByOrNull { rate(state, seat, it, setting) } ?: legal.first()
+        val weights = weightsOf(setting, profile)
+        val rated = legal.map { it to rate(state, seat, it, weights) }
+        if (profile.level != AiLevel.EASY) return rated.maxByOrNull { it.second }?.first ?: legal.first()
+        // Easy: one of its better few placements, not always the best.
+        val ranked = rated.sortedByDescending { it.second }.take(EASY_POOL).map { it.first }
+        return profile.pick(ranked)
     }
 
-    private fun rate(state: TayuState, seat: Int, move: TayuMove, setting: TayuLevel): Int {
+    private fun rate(state: TayuState, seat: Int, move: TayuMove, weights: Weights): Double {
         val after = TayuRules.previewPlacement(state, seat, move)
         val mine = state.axisOf(seat)
         val theirs = if (mine == Axis.NORTH_SOUTH) Axis.EAST_WEST else Axis.NORTH_SOUTH
@@ -43,15 +82,15 @@ class TayuAi(private val level: TayuLevel? = null) : GameAi<TayuState, TayuMove>
         // Skipped rather than multiplied by zero: the gentle setting is the whole
         // reason to avoid walking the open mouths at all, and this runs for every
         // one of a thousand-odd candidate placements.
-        val reach = if (setting.reachWeight == 0) {
+        val reach = if (weights.reach == 0.0) {
             0
         } else {
             (pull(after, mine) - pull(after, theirs)) / REACH_SCALE
         }
 
-        return setting.ownWeight * ours -
-            setting.blockWeight * opposing +
-            setting.reachWeight * reach
+        return weights.own * ours -
+            weights.block * opposing +
+            weights.reach * reach
     }
 
     /**
@@ -82,5 +121,8 @@ class TayuAi(private val level: TayuLevel? = null) : GameAi<TayuState, TayuMove>
     private companion object {
         /** Brings the open-mouth term onto the same scale as the score term. */
         const val REACH_SCALE = 8
+
+        /** How many top-rated placements Easy chooses among. */
+        const val EASY_POOL = 6
     }
 }
