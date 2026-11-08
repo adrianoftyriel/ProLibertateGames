@@ -1,6 +1,9 @@
 package org.prolibertate.games.game.checkers
 
 import kotlin.random.Random
+import kotlin.math.roundToInt
+import org.prolibertate.games.game.engine.AiLevel
+import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.GameAi
 
 /**
@@ -17,11 +20,21 @@ import org.prolibertate.games.game.engine.GameAi
  * recapture as its only legal move, so the search plays it whether it wanted to
  * or not.
  */
-class CheckersAi(private val level: CheckersLevel? = null) :
-    GameAi<CheckersState, CheckersMove> {
+class CheckersAi(
+    private val profiles: AiProfiles = AiProfiles.DEFAULT,
+    private val level: CheckersLevel? = null,
+) : GameAi<CheckersState, CheckersMove> {
 
     private var nodeBudget = 0
     private var nodesUsed = 0
+
+    // Evaluation weights and viewpoint for the move being chosen. At the default
+    // (balanced) style they equal the plain constants, so Medium is unchanged.
+    private var rootSeat = 0
+    private var wAdvance = ADVANCE
+    private var wEdge = EDGE
+    private var wBackRow = BACK_ROW
+    private var wTheirMobility = MOBILITY
 
     override fun chooseMove(
         state: CheckersState,
@@ -29,10 +42,27 @@ class CheckersAi(private val level: CheckersLevel? = null) :
         legal: List<CheckersMove>,
     ): CheckersMove {
         require(legal.isNotEmpty()) { "No legal move for seat $seat" }
+        val profile = profiles.of(seat)
         val setting = level ?: state.options.level
         if (legal.size == 1) return legal.first()
 
-        nodeBudget = NODE_BUDGET
+        val bold = profile.style.boldness
+        val spite = profile.style.spite
+        rootSeat = seat
+        // Bold seats push men forward and care less about the edge and back row;
+        // cautious ones do the reverse. Spiteful seats weigh the opponent's
+        // freedom of movement more heavily.
+        wAdvance = ADVANCE + (bold * 2).roundToInt()
+        wEdge = EDGE - (bold * 2).roundToInt()
+        wBackRow = BACK_ROW - (bold * 3).roundToInt()
+        wTheirMobility = MOBILITY + (spite * 2).roundToInt()
+
+        val maxDepth = when (profile.level) {
+            AiLevel.EASY -> maxOf(2, setting.depth - 2)
+            AiLevel.MEDIUM -> setting.depth
+            AiLevel.HARD -> setting.depth + 2
+        }
+        nodeBudget = if (profile.level == AiLevel.HARD) HARD_NODE_BUDGET else NODE_BUDGET
         nodesUsed = 0
 
         val random = Random(state.moveLog.size * 31L + state.positionKey().hashCode())
@@ -40,7 +70,7 @@ class CheckersAi(private val level: CheckersLevel? = null) :
         var best = legal.first()
         var scored = legal.map { it to 0 }
 
-        for (depth in 1..setting.depth) {
+        for (depth in 1..maxDepth) {
             val results = mutableListOf<Pair<CheckersMove, Int>>()
             val ordered = order(legal, preferred = best)
             for (move in ordered) {
@@ -61,7 +91,16 @@ class CheckersAi(private val level: CheckersLevel? = null) :
 
         val bestScore = scored.maxOf { it.second }
         val acceptable = scored.filter { it.second >= bestScore - setting.slack() }
-        return acceptable[random.nextInt(acceptable.size)].first
+        val chosen = acceptable[random.nextInt(acceptable.size)].first
+        if (profile.level != AiLevel.EASY) return chosen
+
+        // Easy now and then settles for another sound-looking move: only ones
+        // within a man and a half of the best, never a real blunder.
+        val ranked = listOf(chosen) + scored
+            .filter { it.first != chosen && it.second >= bestScore - EASY_TOLERANCE }
+            .sortedByDescending { it.second }
+            .map { it.first }
+        return profile.pick(ranked)
     }
 
     private fun CheckersLevel.slack(): Int = when (this) {
@@ -126,29 +165,32 @@ class CheckersAi(private val level: CheckersLevel? = null) :
      */
     private fun evaluate(state: CheckersState): Int {
         val us = state.turn
-        val them = other(us)
         var score = 0
+        val me = rootSeat
 
         for (square in 0 until SQUARES) {
             val piece = state.board[square] ?: continue
-            val sign = if (piece.seat == us) 1 else -1
+            val sign = if (piece.seat == me) 1 else -1
             score += sign * if (piece.king) KING else MAN
 
             if (!piece.king) {
                 // How many rows it has come, out of the seven it needs.
                 val advanced = if (piece.seat == BLACK_SEAT) rowOf(square) else 7 - rowOf(square)
-                score += sign * advanced * ADVANCE
+                score += sign * advanced * wAdvance
             }
 
             // Sitting on the edge cannot be jumped, which is worth a little in
             // a game whose entire tactic is being jumped.
-            if (columnOf(square) == 0 || columnOf(square) == 7) score += sign * EDGE
+            if (columnOf(square) == 0 || columnOf(square) == 7) score += sign * wEdge
 
-            if (rowOf(square) == crownRowOf(other(piece.seat))) score += sign * BACK_ROW
+            if (rowOf(square) == crownRowOf(other(piece.seat))) score += sign * wBackRow
         }
 
-        score += MOBILITY * (mobility(state, us) - mobility(state, them))
-        return score
+        val mine = mobility(state, me)
+        val theirs = mobility(state, other(me))
+        score += MOBILITY * mine - wTheirMobility * theirs
+        // Scored from the root seat's side; flip for the side to move.
+        return if (us == me) score else -score
     }
 
     /**
@@ -178,6 +220,8 @@ class CheckersAi(private val level: CheckersLevel? = null) :
         const val INFINITY = 1_000_000
         const val WIN = 100_000
         const val NODE_BUDGET = 200_000
+        const val HARD_NODE_BUDGET = 450_000
+        const val EASY_TOLERANCE = 150
 
         const val MAN = 100
         const val KING = 175

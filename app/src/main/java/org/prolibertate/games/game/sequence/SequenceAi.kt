@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.sequence
 
+import org.prolibertate.games.game.engine.AiLevel
+import org.prolibertate.games.game.engine.AiProfile
+import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.GameAi
 
 /**
@@ -8,18 +11,39 @@ import org.prolibertate.games.game.engine.GameAi
  * It scores every legal placement by how much it advances one of its own runs
  * and how badly it spoils an opponent's, holds its jacks back until they are
  * worth spending, and never looks at anyone's hand.
+ *
+ * Per seat, from [profiles]: Easy mostly ignores your runs, burns its one-eyed
+ * jacks on anything and sometimes settles for a lesser square; Hard blocks hard,
+ * saves jacks for real threats, always takes a completed run and always stops
+ * one that is one square from done. Boldness leans towards building over
+ * blocking and spite the other way round.
  */
-class SequenceAi(private val difficulty: Difficulty = Difficulty.NORMAL) :
+class SequenceAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) :
     GameAi<SequenceState, SequenceMove> {
 
-    enum class Difficulty(val blockWeight: Int, val jackPatience: Int) {
-        /** Builds its own runs and mostly ignores yours. */
-        EASY(blockWeight = 1, jackPatience = 0),
+    /** The numbers one seat plays with, worked out from its level and style. */
+    private class Tuning(
+        val ownWeight: Double,
+        val blockWeight: Double,
+        val jackPatience: Double,
+        val finishing: Boolean,
+    )
 
-        NORMAL(blockWeight = 3, jackPatience = 3),
-
-        /** Blocks aggressively and saves jacks for real threats. */
-        CAUTIOUS(blockWeight = 5, jackPatience = 4),
+    private fun tuningOf(profile: AiProfile): Tuning {
+        val (block, patience) = when (profile.level) {
+            AiLevel.EASY -> 1.0 to 0.0
+            AiLevel.MEDIUM -> 3.0 to 3.0
+            AiLevel.HARD -> 5.0 to 4.0
+        }
+        val style = profile.style
+        val easy = profile.level == AiLevel.EASY
+        return Tuning(
+            ownWeight = 4.0 + style.boldness,
+            blockWeight = block - style.boldness * 0.8 + style.spite * 2.0,
+            // Only a seat that is paying attention changes its mind about jacks.
+            jackPatience = if (easy) patience else patience + style.boldness - style.spite,
+            finishing = profile.level == AiLevel.HARD,
+        )
     }
 
     override fun chooseMove(
@@ -28,15 +52,30 @@ class SequenceAi(private val difficulty: Difficulty = Difficulty.NORMAL) :
         legal: List<SequenceMove>,
     ): SequenceMove {
         require(legal.isNotEmpty()) { "No legal move for seat $seat" }
+        val profile = profiles.of(seat)
+        val tuning = tuningOf(profile)
         val team = state.teamOf(seat)
 
         // Clearing a dead card is free value when nothing better is on offer.
         val exchange = legal.filterIsInstance<ExchangeDeadCard>().firstOrNull()
         if (exchange != null && legal.none { it is PlaceChip }) return exchange
 
-        val best = legal
+        val placements = legal
             .filterIsInstance<PlaceChip>()
-            .maxByOrNull { scorePlacement(state, it, team) }
+            .map { it to scorePlacement(state, it, team, tuning) }
+            .sortedByDescending { it.second }
+            .map { it.first }
+        val best = if (placements.isEmpty()) {
+            null
+        } else if (tuning.finishing) {
+            // A run that completes, or a run of the opponent's that would, is
+            // never something to be talked out of.
+            placements.first()
+        } else {
+            // Easy only: the others never slip. Only the better few are in play,
+            // so a slip is a weaker square rather than a wasted card.
+            profile.pick(placements.take(4))
+        }
 
         val removal = legal
             .filterIsInstance<RemoveChip>()
@@ -45,7 +84,7 @@ class SequenceAi(private val difficulty: Difficulty = Difficulty.NORMAL) :
         // Spend a one-eyed jack only on a genuinely dangerous chip.
         if (removal != null) {
             val threat = threatAt(state, removal.cell, state.chips[removal.cell])
-            if (threat >= difficulty.jackPatience) return removal
+            if (threat >= tuning.jackPatience && !profile.slips()) return removal
         }
 
         return best ?: removal ?: exchange ?: legal.first()
@@ -56,14 +95,25 @@ class SequenceAi(private val difficulty: Difficulty = Difficulty.NORMAL) :
      * opponent's run it interrupts. Wild jacks are discounted so they are not
      * burned on an ordinary square.
      */
-    private fun scorePlacement(state: SequenceState, move: PlaceChip, team: Int): Int {
+    private fun scorePlacement(
+        state: SequenceState,
+        move: PlaceChip,
+        team: Int,
+        tuning: Tuning,
+    ): Double {
         val ours = runPotential(state, move.cell, team)
         val theirs = (0 until state.options.teamCount)
             .filter { it != team }
             .maxOfOrNull { runPotential(state, move.cell, it) }
             ?: 0
 
-        var score = ours * 4 + theirs * difficulty.blockWeight
+        var score = ours * tuning.ownWeight + theirs * tuning.blockWeight
+        if (tuning.finishing) {
+            // A potential of five through this square means placing here
+            // completes the run (for whoever places it).
+            if (ours >= RUN_LENGTH) score += 100.0
+            if (theirs >= RUN_LENGTH) score += 60.0 else if (theirs == RUN_LENGTH - 1) score += 8.0
+        }
         // Central squares sit on more possible lines than edge squares.
         val row = SequenceBoard.rowOf(move.cell)
         val col = SequenceBoard.colOf(move.cell)

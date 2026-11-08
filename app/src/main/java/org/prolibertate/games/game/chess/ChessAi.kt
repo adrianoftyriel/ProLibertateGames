@@ -2,6 +2,9 @@ package org.prolibertate.games.game.chess
 
 import kotlin.math.abs
 import kotlin.random.Random
+import org.prolibertate.games.game.engine.AiLevel
+import org.prolibertate.games.game.engine.AiProfile
+import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.GameAi
 
 /**
@@ -16,7 +19,14 @@ import org.prolibertate.games.game.engine.GameAi
  * so the setup screen sets the strength without the caller having to thread it
  * through.
  */
-class ChessAi(private val level: ChessLevel? = null) : GameAi<ChessState, ChessMove> {
+class ChessAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<ChessState, ChessMove> {
+
+    /** Fixed strength that overrides the table's option (used by tests and tools). */
+    private var level: ChessLevel? = null
+
+    constructor(level: ChessLevel) : this(AiProfiles.DEFAULT) {
+        this.level = level
+    }
 
     /**
      * Ceiling on how much thinking any one move gets. A phone should not stall
@@ -28,10 +38,22 @@ class ChessAi(private val level: ChessLevel? = null) : GameAi<ChessState, ChessM
 
     override fun chooseMove(state: ChessState, seat: Int, legal: List<ChessMove>): ChessMove {
         require(legal.isNotEmpty()) { "No legal move for seat $seat" }
+        val profile = profiles.of(seat)
         val setting = level ?: state.options.level
         if (legal.size == 1) return legal.first()
 
-        nodeBudget = NODE_BUDGET
+        // Easy looks one move less far ahead; Hard looks one further and gets
+        // roughly twice the node budget (still a couple of seconds on a phone).
+        val maxDepth = when (profile.level) {
+            AiLevel.EASY -> maxOf(1, setting.depth - 1)
+            AiLevel.MEDIUM -> setting.depth
+            AiLevel.HARD -> setting.depth + 1
+        }
+        nodeBudget = if (profile.level == AiLevel.HARD) HARD_NODE_BUDGET else NODE_BUDGET
+        aiWhite = state.whiteToMove
+        styleActive = profile.style.boldness != 0.0 || profile.style.spite != 0.0
+        styleBoldness = profile.style.boldness
+        styleSpite = profile.style.spite
         nodesUsed = 0
 
         // Deterministic per position, so a host and a client replaying the same
@@ -42,7 +64,7 @@ class ChessAi(private val level: ChessLevel? = null) : GameAi<ChessState, ChessM
         var best = legal.first()
         var scored = legal.map { it to 0 }
 
-        for (depth in 1..setting.depth) {
+        for (depth in 1..maxDepth) {
             val results = mutableListOf<Pair<ChessMove, Int>>()
             // Search the previous iteration's best first, so the sub-searches
             // below it have a decent bound to prune against.
@@ -74,8 +96,55 @@ class ChessAi(private val level: ChessLevel? = null) : GameAi<ChessState, ChessM
         // makes them beatable without making them play nonsense.
         val bestScore = scored.maxOf { it.second }
         val acceptable = scored.filter { it.second >= bestScore - setting.slack() }
-        return acceptable[random.nextInt(acceptable.size)].first
+        val chosen = acceptable[random.nextInt(acceptable.size)].first
+        if (profile.level != AiLevel.EASY) return chosen
+
+        // Easy sometimes settles for a worse move, but only one within a modest
+        // margin of the best, so it never throws a piece away or walks into mate.
+        val ranked = scored.filter { it.second >= bestScore - setting.slack() - EASY_EXTRA_SLACK }
+            .sortedByDescending { it.second }.map { it.first }
+        val ordered = listOf(chosen) + ranked.filter { it != chosen }
+        return profile.pick(ordered)
     }
+
+    // Per-move style state, set at the start of chooseMove.
+    private var aiWhite = true
+    private var styleActive = false
+    private var styleBoldness = 0.0
+    private var styleSpite = 0.0
+
+    /**
+     * A small temperament term (well under a pawn) from the mover's point of
+     * view. Aggressive seats like pieces near the enemy king, cautious seats
+     * like a sheltered own king, spiteful seats like the enemy being badly
+     * placed. Zero for the default style, so default play is unchanged.
+     */
+    private fun styleTerm(state: ChessState): Int {
+        val enemyKing = state.kingSquare(white = !aiWhite)
+        val myKing = state.kingSquare(white = aiWhite)
+        var attackers = 0
+        var shield = 0
+        var enemyPlacement = 0
+        for (square in 0 until 64) {
+            val piece = state.board[square] ?: continue
+            if (piece.white == aiWhite) {
+                if (piece.kind == PieceKind.KING) continue
+                if (enemyKing != null && piece.kind != PieceKind.PAWN && distance(square, enemyKing) <= 3) attackers++
+                if (myKing != null && distance(square, myKing) <= 1) shield++
+            } else {
+                val table = tableFor(piece.kind)
+                enemyPlacement += table[if (piece.white) square else square xor 56]
+            }
+        }
+        var term = 0.0
+        if (styleBoldness > 0) term += styleBoldness * 4 * attackers
+        if (styleBoldness < 0) term += -styleBoldness * 5 * shield
+        term -= styleSpite * 0.1 * enemyPlacement
+        val own = term.toInt().coerceIn(-40, 40)
+        return if (state.whiteToMove == aiWhite) own else -own
+    }
+
+    private fun distance(a: Int, b: Int): Int = maxOf(abs(fileOf(a) - fileOf(b)), abs(rankOf(a) - rankOf(b)))
 
     private fun ChessLevel.slack(): Int = when (this) {
         ChessLevel.CASUAL -> 70
@@ -116,7 +185,7 @@ class ChessAi(private val level: ChessLevel? = null) : GameAi<ChessState, ChessM
      */
     private fun quiescence(state: ChessState, alpha: Int, beta: Int, ply: Int): Int {
         nodesUsed++
-        val standPat = evaluate(state)
+        val standPat = evaluate(state) + if (styleActive) styleTerm(state) else 0
         if (standPat >= beta) return beta
         var localAlpha = maxOf(alpha, standPat)
         if (ply >= MAX_QUIESCENCE_PLY) return localAlpha
@@ -205,6 +274,8 @@ class ChessAi(private val level: ChessLevel? = null) : GameAi<ChessState, ChessM
         const val INFINITY = 1_000_000
         const val MATE = 100_000
         const val NODE_BUDGET = 120_000
+        const val HARD_NODE_BUDGET = 240_000
+        const val EASY_EXTRA_SLACK = 60
         const val MAX_QUIESCENCE_PLY = 24
 
         /**

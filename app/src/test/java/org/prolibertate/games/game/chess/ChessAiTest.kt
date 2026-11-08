@@ -3,6 +3,11 @@ package org.prolibertate.games.game.chess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.prolibertate.games.game.engine.AiDifficulty
+import org.prolibertate.games.game.engine.AiLevel
+import org.prolibertate.games.game.engine.AiProfile
+import org.prolibertate.games.game.engine.AiProfiles
+import org.prolibertate.games.game.engine.AiStyle
 
 class ChessAiTest {
 
@@ -127,5 +132,53 @@ class ChessAiTest {
             val millis = (System.nanoTime() - started) / 1_000_000
             assertTrue("$level took ${millis}ms", millis < 15_000)
         }
+    }
+
+    @Test
+    fun `every level and style returns a legal move over a few playouts`() {
+        val opening = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
+        for (diff in listOf(AiDifficulty.EASY, AiDifficulty.MEDIUM, AiDifficulty.HARD, AiDifficulty.MIXED)) {
+            for (seed in 1L..4L) {
+                val ai = ChessAi(AiProfiles(diff, seed))
+                var state = ChessRules.fromPosition(ChessOptions(level = ChessLevel.CASUAL), opening)
+                repeat(6) {
+                    if (ChessRules.isFinished(state)) return@repeat
+                    val legal = ChessRules.legalMoves(state)
+                    val move = ai.moveIn(state)
+                    assertTrue("$diff/$seed: $move illegal", legal.contains(move))
+                    state = ChessRules.applyMove(state, state.turnSeat, move)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `easy and every style still take a hanging queen`() {
+        val state = position("3r3k/8/8/3q4/8/8/8/3R2K1 w - - 0 1", ChessLevel.CLUB)
+        for (style in AiStyle.entries) {
+            val ai = ChessAi(AiProfilesFixed(AiLevel.HARD, style))
+            assertEquals("d1d5", ai.moveIn(state).toString())
+        }
+    }
+
+    @Test
+    fun `the default profile matches the no-argument ai`() {
+        val state = position("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
+        assertEquals(ChessAi().moveIn(state), ChessAi(AiProfiles.DEFAULT).moveIn(state))
+    }
+
+    /** Profiles with one fixed level and style for every seat. */
+    private fun AiProfilesFixed(level: AiLevel, style: AiStyle): AiProfiles {
+        val diff = when (level) {
+            AiLevel.EASY -> AiDifficulty.EASY
+            AiLevel.MEDIUM -> AiDifficulty.MEDIUM
+            AiLevel.HARD -> AiDifficulty.HARD
+        }
+        // Search seeds until the derived style matches; the style space is tiny.
+        for (seed in 0L..500L) {
+            val profiles = AiProfiles(diff, seed)
+            if (profiles.of(0).style == style && profiles.of(1).style == style) return profiles
+        }
+        return AiProfiles(diff, 0L)
     }
 }

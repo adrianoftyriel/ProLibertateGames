@@ -60,6 +60,7 @@ fun LobbyScreen(
                 hostName = playerName,
                 seatCount = seatCount,
                 teamOf = { seat -> teamForSeat(route.gameId, seat, seatCount) },
+                aiDifficulty = route.aiDifficulty,
             )
         } else {
             env.lobby.startDiscovery()
