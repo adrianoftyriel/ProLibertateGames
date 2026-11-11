@@ -184,18 +184,113 @@ internal object SeaRules {
             }
         }
         if (owed.isEmpty()) return s
-        val merged = GoldOwed(seat, owed.sumOf { it.count })
-        val sea = s.sea!!
-        return settleGold(s.copy(sea = sea.copy(gold = sea.gold + merged, afterGold = s.phase.takeIf { it != CatanPhase.GOLD } ?: sea.afterGold)))
+        return owe(s, seat, owed.sumOf { it.count })
+    }
+
+    /** Queues [count] cards of [seat]'s choice, to be taken before play resumes where it left off. */
+    private fun owe(state: CatanState, seat: Int, count: Int): CatanState {
+        val sea = state.sea!!
+        val queued = sea.copy(
+            gold = sea.gold + GoldOwed(seat, count),
+            afterGold = state.phase.takeIf { it != CatanPhase.GOLD } ?: sea.afterGold,
+        )
+        return settleGold(state.copy(sea = queued))
     }
 
     // -----------------------------------------------------------------------
     // Islands and scoring
     // -----------------------------------------------------------------------
 
-    /** The bonus points [seat] holds for first landings. */
-    fun bonusPoints(state: CatanState, seat: Int): Int =
-        (state.sea?.islandBonus?.count { it == seat } ?: 0) * ISLAND_BONUS
+    /** The bonus points [seat] holds: first landings, tribe chips, and one for every two cloth. */
+    fun bonusPoints(state: CatanState, seat: Int): Int {
+        val sea = state.sea ?: return 0
+        return sea.islandBonus.count { it == seat } * ISLAND_BONUS +
+            clothOf(state, seat) / CLOTH_PER_POINT +
+            (sea.chipPoints.getOrNull(seat) ?: 0)
+    }
+
+    // -----------------------------------------------------------------------
+    // Cloth for Catan
+    // -----------------------------------------------------------------------
+
+    const val CLOTH_PER_POINT = 2
+
+    fun clothOf(state: CatanState, seat: Int): Int = state.sea?.cloth?.getOrNull(seat) ?: 0
+
+    /**
+     * After the dice pay: every village showing [number] pays one cloth to each settlement or city beside it
+     * (a city is not worth more here), until its stock runs out. A robber on the village stops it.
+     */
+    fun payCloth(state: CatanState, number: Int): CatanState {
+        val sea = state.sea ?: return state
+        if (sea.villageCloth.isEmpty()) return state
+        var s = state
+        val topo = state.topo
+        for (h in 0 until topo.HEX_COUNT) {
+            if (state.terrains[h] != Terrain.VILLAGE || state.numbers[h] != number || h == state.robber) continue
+            val takers = topo.HEX_CORNERS[h].mapNotNull { state.buildings[it]?.owner }
+            if (takers.isEmpty()) continue
+            // Seats in turn order from the roller get the last of the stock.
+            val order = takers.sortedBy { (it - state.turn + state.playerCount) % state.playerCount }
+            val current = s.sea!!
+            var stock = current.villageCloth[h]
+            val cloth = current.cloth.toMutableList()
+            val said = mutableListOf<String>()
+            for (seat in order) {
+                if (stock == 0) break
+                cloth[seat] += 1
+                stock--
+                said += "seat $seat"
+            }
+            if (said.isEmpty()) continue
+            val stocks = current.villageCloth.toMutableList().also { it[h] = stock }
+            s = s.copy(
+                sea = current.copy(cloth = cloth, villageCloth = stocks),
+                log = s.log + "The village at (${topo.HEXES[h].q},${topo.HEXES[h].r}) pays cloth to ${said.joinToString(", ")}.",
+            )
+        }
+        return s
+    }
+
+    // -----------------------------------------------------------------------
+    // The Forgotten Tribe
+    // -----------------------------------------------------------------------
+
+    /** After a settlement on [vertex]: take any tribe chip lying on a hex beside it. */
+    fun takeChips(state: CatanState, seat: Int, vertex: Int): CatanState {
+        var s = state
+        if (s.sea?.chips.isNullOrEmpty()) return s
+        var gold = 0
+        for (hex in state.topo.VERTEX_HEXES[vertex]) {
+            val sea = s.sea!!
+            val chip = sea.chips.getOrNull(hex) ?: continue
+            if (chip == TribeChip.NONE) continue
+            val rest = sea.chips.toMutableList().also { it[hex] = TribeChip.NONE }
+            var next = sea.copy(chips = rest)
+            val said = when (chip) {
+                TribeChip.POINT -> {
+                    val points = next.chipPoints.ifEmpty { List(state.playerCount) { 0 } }.toMutableList()
+                    points[seat] += 1
+                    next = next.copy(chipPoints = points)
+                    "a victory point"
+                }
+                TribeChip.HARBOUR -> {
+                    next = next.copy(harbourSeats = (next.harbourSeats + seat).distinct())
+                    "a harbour that trades 3:1"
+                }
+                else -> {
+                    gold += 2
+                    "two resources of its choice"
+                }
+            }
+            s = s.copy(sea = next, log = s.log + "Seat $seat takes the tribe's chip beside it: $said.")
+        }
+        return if (gold > 0) owe(s, seat, gold) else s
+    }
+
+    /** What happens to a new settlement of [seat]'s on [vertex] beyond the base game. */
+    fun settled(state: CatanState, seat: Int, vertex: Int): CatanState =
+        takeChips(claimIsland(state, seat, vertex), seat, vertex)
 
     /** After a settlement on [vertex]: award the island bonus if it is the first on a new island. */
     fun claimIsland(state: CatanState, seat: Int, vertex: Int): CatanState {

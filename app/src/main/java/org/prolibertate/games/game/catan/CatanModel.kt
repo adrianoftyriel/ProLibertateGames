@@ -60,6 +60,9 @@ enum class Terrain(val produces: Resource?) {
      * (`SeaState.fogDeck`). Until then nothing is built on it, nothing produces, and the robber keeps off.
      */
     FOG(null),
+
+    /** Seafarers, Cloth for Catan: a village. It pays cloth, not cards, to the settlements around it when its number rolls. */
+    VILLAGE(null),
 }
 
 /** Axial coordinate of one hex on the board. See [CatanBoard]. */
@@ -482,7 +485,32 @@ data class SeaState(
     val fogDeck: List<FogTile> = emptyList(),
     /** Where the game goes when the gold queue empties: [CatanPhase.PLAYING] unless a find interrupted something else. */
     val afterGold: CatanPhase? = null,
+    /** Cloth tokens each seat holds (Cloth for Catan); empty when the scenario has none. Two make a victory point. */
+    val cloth: List<Int> = emptyList(),
+    /** Cloth still on each hex's village, by hex (Cloth for Catan); empty when the scenario has none. */
+    val villageCloth: List<Int> = emptyList(),
+    /** The tribe chip waiting on each hex (Forgotten Tribe), by hex; empty when the scenario has none. */
+    val chips: List<TribeChip> = emptyList(),
+    /** Seats that took a harbour chip and so trade 3:1 anywhere. */
+    val harbourSeats: List<Int> = emptyList(),
+    /** Victory points each seat holds from tribe chips; empty until one is taken. */
+    val chipPoints: List<Int> = emptyList(),
 )
+
+/** What the first settler beside a tribe hex takes (Forgotten Tribe). */
+@Serializable
+enum class TribeChip {
+    NONE,
+
+    /** One victory point. */
+    POINT,
+
+    /** A 3:1 harbour, good wherever the seat trades. */
+    HARBOUR,
+
+    /** Two resources of the seat's choice. */
+    GOLD,
+}
 
 /** One tile of the fog: what the hex turns out to be and the number token that comes with it. */
 @Serializable

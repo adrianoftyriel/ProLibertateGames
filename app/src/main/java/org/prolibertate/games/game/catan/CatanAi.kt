@@ -592,6 +592,20 @@ class CatanAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<Ca
     // -----------------------------------------------------------------------
 
     /** What a seat would think of building on [vertex]: production and ports. */
+    /** What a spot beside a cloth village or an unclaimed tribe chip is worth beyond its cards. */
+    private fun scenarioLure(state: CatanState, vertex: Int): Double {
+        val sea = state.sea ?: return 0.0
+        var lure = 0.0
+        for (h in state.topo.VERTEX_HEXES[vertex]) {
+            // A cloth token is a quarter-point, rolled as often as its number comes up.
+            if (state.terrains[h] == Terrain.VILLAGE && sea.villageCloth.getOrElse(h) { 0 } > 0) {
+                lure += CatanBoard.numberOdds(state.numbers[h]) / 36.0 * CLOTH_WORTH
+            }
+            if (sea.chips.getOrNull(h).let { it != null && it != TribeChip.NONE }) lure += CHIP_LURE
+        }
+        return lure
+    }
+
     internal fun spotValue(state: CatanState, vertex: Int): Double {
         if (state.buildings[vertex] != null) return -1.0
         var value = 0.0
@@ -602,6 +616,7 @@ class CatanAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<Ca
             kinds += resource
         }
         value += 0.12 * kinds.size // variety keeps a build plan alive
+        value += scenarioLure(state, vertex)
         for (e in state.topo.VERTEX_EDGES[vertex]) {
             val port = state.ports.firstOrNull { it.edge == e } ?: continue
             value += if (port.resource == null) 0.1 else 0.2
@@ -678,5 +693,7 @@ class CatanAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<Ca
 
         /** What a ship end beside undiscovered land is worth, on the scale of [spotValue]. */
         const val FOG_LURE = 0.6
+        const val CLOTH_WORTH = 2.5
+        const val CHIP_LURE = 0.5
     }
 }

@@ -34,6 +34,7 @@ import org.prolibertate.games.game.catan.CatanState
 import org.prolibertate.games.game.catan.NO_PLAYER
 import org.prolibertate.games.game.catan.Resource
 import org.prolibertate.games.game.catan.Terrain
+import org.prolibertate.games.game.catan.TribeChip
 
 /**
  * The island, drawn and tappable.
@@ -163,6 +164,26 @@ private fun DrawScope.drawHexes(
                 at = centre,
                 fontPx = board.radius * 0.9f,
                 color = style.hexEdge.copy(alpha = 0.7f),
+                weight = FontWeight.Bold,
+            )
+        }
+        val sea = state.sea
+        val note = when {
+            state.terrains[hex] == Terrain.VILLAGE && sea != null -> "${sea.villageCloth.getOrElse(hex) { 0 }} cloth"
+            else -> when (sea?.chips?.getOrNull(hex)) {
+                TribeChip.POINT -> "+1 VP"
+                TribeChip.HARBOUR -> "3:1"
+                TribeChip.GOLD -> "gold"
+                else -> null
+            }
+        }
+        if (note != null) {
+            drawCentered(
+                measurer = measurer,
+                text = note,
+                at = Pt(centre.x, centre.y + board.radius * 0.62f),
+                fontPx = board.radius * 0.26f,
+                color = style.tokenInk,
                 weight = FontWeight.Bold,
             )
         }

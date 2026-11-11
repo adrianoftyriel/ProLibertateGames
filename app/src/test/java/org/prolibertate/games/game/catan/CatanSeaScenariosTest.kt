@@ -43,6 +43,8 @@ class CatanSeaScenariosTest {
         assertEquals(listOf(1, 1, 6, 6, 6, 6), sizes(SeaScenario.FOUR_ISLANDS))
         assertEquals(listOf(1, 1, 1, 2, 25), sizes(SeaScenario.THROUGH_THE_DESERT))
         assertEquals(listOf(2, 13, 14), sizes(SeaScenario.FOG_ISLANDS))
+        assertEquals(listOf(2, 3, 6, 17), sizes(SeaScenario.CLOTH_FOR_CATAN))
+        assertEquals(listOf(2, 3, 5, 17), sizes(SeaScenario.FORGOTTEN_TRIBE))
     }
 
     @Test
@@ -58,7 +60,9 @@ class CatanSeaScenariosTest {
                     val unnumbered = s.terrains[h] == Terrain.DESERT || s.terrains[h] == Terrain.FOG
                     assertEquals("$scenario hex $h", land && !unnumbered, s.numbers[h] != 0)
                 }
-                assertTrue("$scenario has no desert", deserts > 0 || scenario == SeaScenario.FOUR_ISLANDS)
+                val deserted = scenario != SeaScenario.FOUR_ISLANDS && scenario != SeaScenario.CLOTH_FOR_CATAN &&
+                    scenario != SeaScenario.FORGOTTEN_TRIBE
+                assertTrue("$scenario has no desert", deserts > 0 || !deserted)
                 // Under fog every hex is face down with no number; the tiles are in the pile.
                 val fog = s.terrains.indices.filter { s.terrains[it] == Terrain.FOG }
                 assertEquals(fog.size, s.sea!!.fogDeck.size)
@@ -208,6 +212,8 @@ class CatanSeaScenariosTest {
     @Test
     fun `engines finish a game on every map at three and four players`() {
         var fogFound = 0
+        var clothPaid = 0
+        var chipsTaken = 0
         for (scenario in SeaScenario.entries) {
             for ((players, seed) in listOf(3 to 11L, 4 to 12L, 3 to 13L)) {
                 val opts = options(scenario, players)
@@ -225,9 +231,15 @@ class CatanSeaScenariosTest {
                 }
                 assertEquals("$scenario seed $seed", CatanPhase.GAME_OVER, state.phase)
                 if (scenario == SeaScenario.FOG_ISLANDS) fogFound += 14 - state.sea!!.fogDeck.size
+                if (scenario == SeaScenario.CLOTH_FOR_CATAN) clothPaid += state.sea!!.cloth.sum()
+                if (scenario == SeaScenario.FORGOTTEN_TRIBE) {
+                    chipsTaken += 4 - state.sea!!.chips.count { it != TribeChip.NONE }
+                }
                 assertEquals(state, CatanRules.decodeState(CatanRules.encodeState(state)))
             }
         }
         assertTrue("no engine ever uncovered a fog hex", fogFound > 0)
+        assertTrue("no village ever paid cloth", clothPaid > 0)
+        assertTrue("no tribe chip was ever taken", chipsTaken > 0)
     }
 }

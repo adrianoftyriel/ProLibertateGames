@@ -1568,6 +1568,7 @@ object CatanCk {
         }
         val said = if (notes.isEmpty()) "nothing for anyone" else notes.joinToString(", ")
         s = s.copy(log = s.log + "The dice pay: $said.")
+        if (state.isSea) s = SeaRules.payCloth(s, number)
 
         // The aqueduct: a seat that was paid nothing may take a resource of its choice.
         val order = (0 until s.playerCount).map { (s.turn + it) % s.playerCount }
