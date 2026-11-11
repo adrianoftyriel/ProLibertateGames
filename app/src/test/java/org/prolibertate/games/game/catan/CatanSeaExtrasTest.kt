@@ -1,0 +1,168 @@
+package org.prolibertate.games.game.catan
+
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.prolibertate.games.game.GameCatalog
+import org.prolibertate.games.game.engine.PlayerKind
+import org.prolibertate.games.game.engine.PlayerSlot
+import org.prolibertate.games.game.engine.TableConfig
+
+/** The scenarios with rules of their own: cloth villages and tribe chips. */
+class CatanSeaExtrasTest {
+
+    private val json = Json { encodeDefaults = true }
+
+    private fun start(scenario: SeaScenario, seed: Long = 5L, players: Int = 3): CatanState {
+        val options = CatanOptions(
+            playerCount = players,
+            pointsToWin = 14,
+            expansions = setOf(CatanExpansion.SEAFARERS),
+            scenario = scenario,
+        )
+        val config = TableConfig(
+            gameId = GameCatalog.CATAN,
+            seats = (0 until players).map { PlayerSlot(seat = it, name = "P$it", kind = PlayerKind.AI, team = it) },
+            optionsJson = json.encodeToString(options),
+            seed = seed,
+        )
+        return CatanRules.initialState(config).copy(phase = CatanPhase.AWAIT_ROLL, turn = 0, turnNumber = 1, setupIndex = 6)
+    }
+
+    private fun dice(total: Int): List<Int> = if (total <= 7) listOf(1, total - 1) else listOf(total - 6, 6)
+
+    /** A cloth game with seat 0 and seat 1 both settled beside the first village, the robber elsewhere. */
+    private fun clothGame(): Pair<CatanState, Int> {
+        val s = start(SeaScenario.CLOTH_FOR_CATAN)
+        val village = s.terrains.indexOf(Terrain.VILLAGE)
+        val corners = s.topo.HEX_CORNERS[village]
+        val elsewhere = s.terrains.indices.first { s.topo.land[it] && it != village && s.terrains[it] != Terrain.VILLAGE }
+        val staged = s.copy(
+            robber = elsewhere,
+            buildings = s.buildings.toMutableList().also {
+                it[corners[0]] = CatanBuilding(BuildingType.SETTLEMENT, 0)
+                it[corners[3]] = CatanBuilding(BuildingType.CITY, 1)
+            },
+        )
+        return staged to village
+    }
+
+    private fun roll(s: CatanState, number: Int) = CatanRules.applyMove(s, s.turn, RollDice(dice(number)))
+
+    @Test
+    fun `a village pays one cloth to every settlement beside it, a city no more`() {
+        val (s, village) = clothGame()
+        val number = s.numbers[village]
+        assertTrue(number in 2..12 && number != 7)
+        val after = roll(s, number)
+        assertEquals(listOf(1, 1, 0), after.sea!!.cloth)
+        assertEquals(SeaBoards.VILLAGE_CLOTH - 2, after.sea!!.villageCloth[village])
+        assertTrue(after.log.any { "village" in it && "cloth" in it })
+    }
+
+    @Test
+    fun `an empty village pays nothing and the last token goes to the seat nearest the roller`() {
+        val (s, village) = clothGame()
+        val low = s.copy(sea = s.sea!!.copy(villageCloth = s.sea!!.villageCloth.toMutableList().also { it[village] = 1 }))
+        val after = roll(low.copy(turn = 1), low.numbers[village])
+        assertEquals(listOf(0, 1, 0), after.sea!!.cloth)
+        assertEquals(0, after.sea!!.villageCloth[village])
+        val again = roll(after.copy(phase = CatanPhase.AWAIT_ROLL), after.numbers[village])
+        assertEquals(listOf(0, 1, 0), again.sea!!.cloth)
+    }
+
+    @Test
+    fun `the robber on a village stops it`() {
+        val (s, village) = clothGame()
+        val after = roll(s.copy(robber = village), s.numbers[village])
+        assertEquals(listOf(0, 0, 0), after.sea!!.cloth)
+    }
+
+    @Test
+    fun `every two cloth are a victory point, and the whole thing survives the wire format`() {
+        val (s, _) = clothGame()
+        val rich = s.copy(sea = s.sea!!.copy(cloth = listOf(5, 1, 0)))
+        assertEquals(CatanRules.publicVictoryPoints(s)[0] + 2, CatanRules.publicVictoryPoints(rich)[0])
+        assertEquals(CatanRules.publicVictoryPoints(s)[1], CatanRules.publicVictoryPoints(rich)[1])
+        assertEquals(rich, CatanRules.decodeState(CatanRules.encodeState(rich)))
+    }
+
+    @Test
+    fun `villages pay cloth with Cities and Knights too`() {
+        val options = CatanOptions(
+            playerCount = 3,
+            pointsToWin = 14,
+            expansions = setOf(CatanExpansion.SEAFARERS, CatanExpansion.CITIES_AND_KNIGHTS),
+            scenario = SeaScenario.CLOTH_FOR_CATAN,
+        )
+        val config = TableConfig(
+            gameId = GameCatalog.CATAN,
+            seats = (0 until 3).map { PlayerSlot(seat = it, name = "P$it", kind = PlayerKind.AI, team = it) },
+            optionsJson = json.encodeToString(options),
+            seed = 5L,
+        )
+        val s = CatanRules.initialState(config)
+            .copy(phase = CatanPhase.AWAIT_ROLL, turn = 0, turnNumber = 1, setupIndex = 6)
+        val village = s.terrains.indexOf(Terrain.VILLAGE)
+        val elsewhere = s.terrains.indices.first { s.topo.land[it] && it != village && s.terrains[it] != Terrain.VILLAGE }
+        val staged = s.copy(
+            robber = elsewhere,
+            buildings = s.buildings.toMutableList().also {
+                it[s.topo.HEX_CORNERS[village][0]] = CatanBuilding(BuildingType.SETTLEMENT, 2)
+            },
+        )
+        val after = roll(staged, staged.numbers[village])
+        assertEquals(1, after.sea!!.cloth[2])
+    }
+
+    // ---- The Forgotten Tribe ----
+
+    /** A tribe game, seat 0 with a road reaching a settlement site beside [chipHex], and plenty of cards. */
+    private fun tribeGame(chip: TribeChip): Triple<CatanState, Int, Int> {
+        val s = start(SeaScenario.FORGOTTEN_TRIBE)
+        val hex = s.sea!!.chips.indexOfFirst { it != TribeChip.NONE }
+        val chips = s.sea!!.chips.toMutableList().also { it[hex] = chip }
+        val topo = s.topo
+        val vertex = topo.HEX_CORNERS[hex].first { v -> topo.VERTEX_NEIGHBORS[v].all { s.buildings[it] == null } }
+        val edge = topo.VERTEX_EDGES[vertex].first { topo.edgeLand[it] }
+        val staged = s.copy(
+            phase = CatanPhase.PLAYING,
+            roads = s.roads.toMutableList().also { it[edge] = 0 },
+            resources = List(3) { Resource.entries.associateWith { 4 } },
+            sea = s.sea!!.copy(chips = chips),
+        )
+        return Triple(staged, hex, vertex)
+    }
+
+    @Test
+    fun `the first settler beside a point chip takes the point`() {
+        val (s, hex, vertex) = tribeGame(TribeChip.POINT)
+        val after = CatanRules.applyMove(s, 0, BuildSettlement(vertex))
+        assertEquals(1, after.sea!!.chipPoints[0])
+        assertEquals(TribeChip.NONE, after.sea!!.chips[hex])
+        assertEquals(CatanRules.publicVictoryPoints(s)[0] + 1 + 1 + 2, CatanRules.publicVictoryPoints(after)[0])
+    }
+
+    @Test
+    fun `a harbour chip trades three to one anywhere`() {
+        val (s, _, vertex) = tribeGame(TribeChip.HARBOUR)
+        assertEquals(4, CatanRules.bestPortRatio(s, 0, Resource.WOOL))
+        val after = CatanRules.applyMove(s, 0, BuildSettlement(vertex))
+        assertEquals(listOf(0), after.sea!!.harbourSeats)
+        assertEquals(3, CatanRules.bestPortRatio(after, 0, Resource.WOOL))
+        assertEquals(4, CatanRules.bestPortRatio(after, 1, Resource.WOOL))
+        assertTrue(CatanRules.legalMoves(after, 0).any { it is MaritimeTrade })
+    }
+
+    @Test
+    fun `a gold chip asks for two resources of the settler's choice`() {
+        val (s, _, vertex) = tribeGame(TribeChip.GOLD)
+        val after = CatanRules.applyMove(s, 0, BuildSettlement(vertex))
+        assertEquals(CatanPhase.GOLD, after.phase)
+        assertEquals(listOf(GoldOwed(0, 2)), after.sea!!.gold)
+        val done = CatanRules.applyMove(after, 0, CatanRules.legalMoves(after, 0).first())
+        assertEquals(CatanPhase.PLAYING, done.phase)
+    }
+}

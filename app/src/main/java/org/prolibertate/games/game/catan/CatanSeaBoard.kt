@@ -24,6 +24,16 @@ enum class SeaScenario(val title: String, val blurb: String, val start: SeaStart
         "A home island, an islet, and a bank of fog. Land in the fog is face down until a road or ship reaches it; " +
             "the finder takes a card of what lies there.",
     ),
+    CLOTH_FOR_CATAN(
+        "Cloth for Catan",
+        "Four villages weave cloth. Settle beside one and it pays you a cloth token whenever its number rolls; " +
+            "every two tokens are a victory point.",
+    ),
+    FORGOTTEN_TRIBE(
+        "The Forgotten Tribe",
+        "Four small isles hold the chips of a lost tribe. The first to settle beside one takes it: " +
+            "a victory point, a harbour, or gold.",
+    ),
 }
 
 /** Where the starting settlements may go. */
@@ -92,11 +102,37 @@ object SeaBoards {
         "............",
     )
 
+    /** `V` is a village; `t` is a resource hex that carries a tribe chip. */
+    private val CLOTH_FOR_CATAN_MAP = listOf(
+        "............",
+        "..V###..V##.",
+        "..#####..##.",
+        "..####V..#..",
+        "...###......",
+        ".......##V..",
+        "............",
+        "...##.......",
+        "............",
+    )
+
+    private val FORGOTTEN_TRIBE_MAP = listOf(
+        "............",
+        "..###..t#...",
+        "..#####..#t.",
+        "..#####..#..",
+        "..####......",
+        "........t##.",
+        ".#t.........",
+        "............",
+    )
+
     private fun rows(scenario: SeaScenario): List<String> = when (scenario) {
         SeaScenario.NEW_SHORES -> NEW_SHORES_MAP
         SeaScenario.FOUR_ISLANDS -> FOUR_ISLANDS_MAP
         SeaScenario.THROUGH_THE_DESERT -> THROUGH_THE_DESERT_MAP
         SeaScenario.FOG_ISLANDS -> FOG_ISLANDS_MAP
+        SeaScenario.CLOTH_FOR_CATAN -> CLOTH_FOR_CATAN_MAP
+        SeaScenario.FORGOTTEN_TRIBE -> FORGOTTEN_TRIBE_MAP
     }
 
     private val topologies = HashMap<SeaScenario, Topology>()
@@ -138,10 +174,17 @@ object SeaBoards {
         val starts: List<Int> = listOf(home),
         /** The tiles under the fog, in the order they will be found. */
         val fogDeck: List<FogTile> = emptyList(),
+        /** The tribe chip on each hex, or [TribeChip.NONE]; empty when the map has none. */
+        val chips: List<TribeChip> = emptyList(),
+        /** Cloth waiting on each village, by hex; empty when the map has none. */
+        val villageCloth: List<Int> = emptyList(),
     )
 
     /** An island of this many land hexes or more can be started on. */
     private const val MAIN_ISLAND_HEXES = 4
+
+    /** Cloth each village starts with. */
+    const val VILLAGE_CLOTH = 6
 
     private val RESOURCE_TILES = listOf(
         Terrain.FOREST, Terrain.PASTURE, Terrain.FIELDS, Terrain.HILLS, Terrain.MOUNTAINS,
@@ -157,14 +200,15 @@ object SeaBoards {
         val random = Random(seed)
 
         // Resources fill the '#' hexes as evenly as the count allows, in shuffled order.
-        val plain = kinds.indices.filter { kinds[it] == '#' }
+        val plain = kinds.indices.filter { kinds[it] == '#' || kinds[it] == 't' }
         val pool = List(plain.size) { RESOURCE_TILES[it % RESOURCE_TILES.size] }.shuffled(random)
         val terrains = MutableList(kinds.size) { Terrain.SEA }
         kinds.forEachIndexed { h, ch ->
             terrains[h] = when (ch) {
                 '$' -> Terrain.GOLD
                 'D' -> Terrain.DESERT
-                '#' -> pool[plain.indexOf(h)]
+                '#', 't' -> pool[plain.indexOf(h)]
+                'V' -> Terrain.VILLAGE
                 'F' -> Terrain.FOG
                 else -> Terrain.SEA
             }
@@ -228,6 +272,21 @@ object SeaBoards {
             }.ifEmpty { listOf(home) }
         }
 
-        return Generated(terrains, numbers.toList(), desert, pirate, ports, home, starts, fogDeck)
+        // Tribe chips: one of each kind in turn, dealt to the marked hexes in random order.
+        val chipHexes = kinds.indices.filter { kinds[it] == 't' }
+        val chips = if (chipHexes.isEmpty()) {
+            emptyList()
+        } else {
+            val kindsOfChip = listOf(TribeChip.POINT, TribeChip.HARBOUR, TribeChip.GOLD)
+            val dealt = List(chipHexes.size) { kindsOfChip[it % kindsOfChip.size] }.shuffled(random)
+            List(terrains.size) { h -> chipHexes.indexOf(h).let { if (it < 0) TribeChip.NONE else dealt[it] } }
+        }
+        val villages = if (kinds.none { it == 'V' }) {
+            emptyList()
+        } else {
+            List(terrains.size) { h -> if (terrains[h] == Terrain.VILLAGE) VILLAGE_CLOTH else 0 }
+        }
+
+        return Generated(terrains, numbers.toList(), desert, pirate, ports, home, starts, fogDeck, chips, villages)
     }
 }

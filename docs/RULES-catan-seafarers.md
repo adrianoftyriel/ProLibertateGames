@@ -27,6 +27,11 @@ Pick the map at setup; each scenario names where the starting settlements may go
 * **The Fog Islands.** A 13-hex home island (one desert), a two-hex islet and a 14-hex bank of fog.
   See *Fog* below.
 
+* **Cloth for Catan.** A 17-hex main island, an eastern isle, two islets, and four **villages** on the coast.
+  See *Cloth* below.
+* **The Forgotten Tribe.** A 17-hex home island and three isles carrying four tribe chips. See *The Forgotten
+  Tribe* below.
+
 A *new island* for the bonus is any island that is not a starting island for that map.
 
 The geometry is the same lattice as the base island, generalised (`Topology`): a hex is land or sea,
@@ -85,6 +90,31 @@ pile is hidden from every seat but the host's, like the development deck.
   also on one bank rather than between several islands, and the number tokens are dealt with the tiles, so two
   red numbers can end up side by side once found.
 
+## Cloth
+
+The published scenario puts cloth villages between the islands and pays cloth when a village's number is rolled.
+This implementation is the author's reading of that, not a transcription of the printed rules:
+
+* A **village** is a land hex with a number token and a stock of cloth (6). It produces no cards and nothing may
+  be built on it, but its corners can hold settlements like any other hex's.
+* When its number rolls, the village pays **one cloth token** to each settlement or city beside it (a city is
+  worth no more than a settlement here), until the stock is gone. If the stock is short, the seats nearest the
+  roller, in turn order, take what is left. The robber on a village stops it; the pirate does not.
+* **Two cloth are a victory point** (an odd token is worth nothing alone). Tokens are scored, not spent, and not
+  tradeable.
+* Works with Cities & Knights: the village pays after the dice, before the aqueduct and gold.
+
+## The Forgotten Tribe
+
+Also the author's reading. A chip lies face up on four hexes of the small isles (the hexes are marked on the
+board). The chips are dealt at the start of the game, one of each kind in turn:
+
+* **The first settlement** built on a crossing beside a chip hex takes that chip; it is gone for everyone else.
+  (The setup settlements are never beside one, since the home island is the only start.)
+* A **point** chip is one victory point. A **harbour** chip lets that seat trade 3:1 at the bank, wherever it is.
+  A **gold** chip pays two resources of the settler's choice, taken at once like gold.
+* The chips come on top of the island bonus for being first to a new island.
+
 ## With Cities & Knights
 
 Switching both expansions on plays [Cities & Knights](RULES-catan-ck.md) on any Seafarers map
@@ -108,12 +138,13 @@ Where the two meet, this game decides as follows:
 
 The physical expansion has more scenarios and the Catan Universe app adds more still. These are **out of scope here**:
 treasure islands, the oasis, the great canal, the Explorers & Pirates combination,
-the scenarios that need new rules (cloth, wonders, the forgotten tribe, pirate islands) and trade ships.
+the scenarios that need new rules (wonders, pirate islands) and trade ships.
 A map-only scenario is a new text map and a new `SeaScenario` entry.
 
 ## How the AI plays it
 
 It settles first and sails second. A ship is built when a settlement spot reachable by sea (up to five steps from its
 open end) is worth having, with a bonus for an island nobody has landed on, and ahead of a development card when that
-bonus is in play. It chooses the resource it values most from gold, always moves the robber (never the pirate) and does
+bonus is in play. A spot beside a village that still has cloth, or beside a tribe chip nobody has taken, is
+worth more (`CatanAi.scenarioLure`). It chooses the resource it values most from gold, always moves the robber (never the pirate) and does
 not sail ships it has already launched. See `CatanAi.shipValue`.
