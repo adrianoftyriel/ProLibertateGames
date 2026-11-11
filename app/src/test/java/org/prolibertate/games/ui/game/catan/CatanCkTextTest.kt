@@ -72,8 +72,11 @@ class CatanCkTextTest {
         assertEquals(8, short.pointsToWin)
         assertEquals(3, ck.playerCount)
 
-        // Expansions cannot be combined yet: switching one on switches the other off.
-        val sea = catanToggleExpansion(ck, CatanExpansion.SEAFARERS, true)
-        assertEquals(setOf(CatanExpansion.SEAFARERS), sea.expansions)
+        // Expansions stack: both on has its own menu, and turning one off leaves the other.
+        val both = catanToggleExpansion(ck, CatanExpansion.SEAFARERS, true)
+        assertEquals(setOf(CatanExpansion.CITIES_AND_KNIGHTS, CatanExpansion.SEAFARERS), both.expansions)
+        assertEquals(listOf(10, 12, 14, 16), catanPointsChoices(both.expansions))
+        assertEquals(14, both.pointsToWin)
+        assertEquals(setOf(CatanExpansion.SEAFARERS), catanToggleExpansion(both, CatanExpansion.CITIES_AND_KNIGHTS, false).expansions)
     }
 }

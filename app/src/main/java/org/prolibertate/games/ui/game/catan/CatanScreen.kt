@@ -198,7 +198,7 @@ fun CatanScreen(
     val playing = current.phase == CatanPhase.PLAYING && legal.isNotEmpty()
     val actions = CatanActions(
         buildKinds = when {
-            current.isCk -> BuildKind.entries.filter { it != BuildKind.SHIP }
+            current.isCk -> BuildKind.entries.filter { it != BuildKind.SHIP || current.isSea }
             current.isSea -> BuildKind.SEAFARERS
             else -> BuildKind.BASE
         },
