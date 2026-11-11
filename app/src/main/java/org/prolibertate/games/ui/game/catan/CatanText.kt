@@ -74,6 +74,7 @@ object CatanText {
         Terrain.DESERT -> "Desert"
         Terrain.SEA -> "Sea"
         Terrain.GOLD -> "Gold field"
+        Terrain.FOG -> "Fog"
     }
 
     fun devCard(type: DevCardType): String = when (type) {
