@@ -192,8 +192,6 @@ data class CatanOptions(
     init {
         require(playerCount in 3..4) { "The island seats three or four players" }
         require(pointsToWin >= 2) { "pointsToWin must be at least 2" }
-        // Lifted once Cities & Knights runs on a Seafarers map.
-        require(expansions.size <= 1) { "Combining expansions is not supported yet" }
     }
 
     val seafarers: Boolean get() = CatanExpansion.SEAFARERS in expansions

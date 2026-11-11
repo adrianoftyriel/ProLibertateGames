@@ -376,6 +376,8 @@ fun teamForSeat(gameId: String, seat: Int, seatCount: Int): Int = when (gameId) 
 
 /** The targets the setup screen offers for a Katan game with [expansions] on. */
 internal fun catanPointsChoices(expansions: Set<CatanExpansion>): List<Int> = when {
+    // Both: Cities & Knights' long game plus the new-island points.
+    expansions.size > 1 -> listOf(10, 12, 14, 16)
     // Seafarers adds two points for each new island, so the target is higher.
     CatanExpansion.SEAFARERS in expansions -> listOf(8, 10, 12, 14)
     // Cities & Knights is played to thirteen, which is also why it runs longer.
@@ -386,6 +388,7 @@ internal fun catanPointsChoices(expansions: Set<CatanExpansion>): List<Int> = wh
 
 /** The published target for a game with [expansions] on. */
 internal fun catanDefaultPoints(expansions: Set<CatanExpansion>): Int = when {
+    expansions.size > 1 -> 14
     CatanExpansion.SEAFARERS in expansions -> 12
     CatanExpansion.CITIES_AND_KNIGHTS in expansions -> 13
     else -> 10
@@ -393,11 +396,10 @@ internal fun catanDefaultPoints(expansions: Set<CatanExpansion>): Int = when {
 
 /**
  * [options] with [expansion] switched on or off. The target moves to the new combination's own
- * default unless the one already chosen is on its menu too. Expansions cannot be combined yet,
- * so switching one on switches the other off.
+ * default unless the one already chosen is on its menu too.
  */
 internal fun catanToggleExpansion(options: CatanOptions, expansion: CatanExpansion, on: Boolean): CatanOptions {
-    val expansions = if (on) setOf(expansion) else options.expansions - expansion
+    val expansions = if (on) options.expansions + expansion else options.expansions - expansion
     return options.copy(
         expansions = expansions,
         pointsToWin = options.pointsToWin.takeIf {
