@@ -279,6 +279,7 @@ class CatanAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<Ca
 
         // A raid on a fortress, or the next stage of a wonder, beats a card.
         legal.filterIsInstance<RaidFortress>().firstOrNull()?.let { return it }
+        legal.filterIsInstance<DigCanal>().firstOrNull()?.let { return it }
         legal.filterIsInstance<BuildWonder>().firstOrNull()?.let { return it }
 
         // Seafarers: a ship toward an island nobody has landed on is worth more than a card.
@@ -605,6 +606,8 @@ class CatanAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<Ca
             if (state.terrains[h] == Terrain.VILLAGE && sea.villageCloth.getOrElse(h) { 0 } > 0) {
                 lure += CatanBoard.numberOdds(state.numbers[h]) / 36.0 * CLOTH_WORTH
             }
+            // An unfinished canal tile is a place to dig: points now, grain land later.
+            if (sea.canalNumbers.getOrElse(h) { 0 } != 0 && state.terrains[h] == Terrain.DESERT) lure += CANAL_LURE
             if (sea.chips.getOrNull(h).let { it != null && it != TribeChip.NONE }) lure += CHIP_LURE
         }
         return lure
@@ -705,5 +708,6 @@ class CatanAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<Ca
         const val FORT_LURE = 1.2
         const val CLOTH_WORTH = 2.5
         const val CHIP_LURE = 0.5
+        const val CANAL_LURE = 0.6
     }
 }

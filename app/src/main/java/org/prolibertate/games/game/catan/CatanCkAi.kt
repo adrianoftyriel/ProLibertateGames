@@ -215,6 +215,7 @@ internal class CatanCkAi(
         }
 
         legal.filterIsInstance<RaidFortress>().firstOrNull()?.let { return it }
+        legal.filterIsInstance<DigCanal>().firstOrNull()?.let { return it }
         legal.filterIsInstance<BuildWonder>().firstOrNull()?.let { return it }
 
         // Seafarers: a ship toward land nobody has settled is worth more than a card.

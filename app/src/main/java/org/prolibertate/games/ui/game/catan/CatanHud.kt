@@ -174,6 +174,7 @@ object CatanHudGlyphs {
         BuildKind.KNIGHT -> "♞"
         BuildKind.SHIP -> "⛵"
         BuildKind.RAID -> "⚔"
+        BuildKind.DIG -> "⛏"
         BuildKind.WONDER -> "✦"
     }
 
@@ -185,6 +186,7 @@ object CatanHudGlyphs {
         BuildKind.KNIGHT -> CatanText.KNIGHT
         BuildKind.SHIP -> CatanText.SHIP
         BuildKind.RAID -> CatanText.RAID
+        BuildKind.DIG -> CatanText.DIG
         BuildKind.WONDER -> CatanText.WONDER
     }
 }
