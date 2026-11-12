@@ -128,6 +128,8 @@ private val LightStyle = CatanStyle(
         Terrain.FOG to Color(0xFFB9C2C9),
         // Cloth villages: a dyed-cloth purple.
         Terrain.VILLAGE to Color(0xFF9B6BB5),
+        // A pirate fortress: dark stone.
+        Terrain.FORTRESS to Color(0xFF4A4F57),
     ),
     hexEdge = Color(0x55000000),
     token = Color(0xFFF7EFD9),
