@@ -214,6 +214,9 @@ internal class CatanCkAi(
             settlements.maxByOrNull { ai.spotValue(state, it.vertex) }?.let { return it }
         }
 
+        legal.filterIsInstance<RaidFortress>().firstOrNull()?.let { return it }
+        legal.filterIsInstance<BuildWonder>().firstOrNull()?.let { return it }
+
         // Seafarers: a ship toward land nobody has settled is worth more than a card.
         legal.filterIsInstance<BuildShip>()
             .filter { ai.shipValue(state, seat, it.edge) > 0.5 }
