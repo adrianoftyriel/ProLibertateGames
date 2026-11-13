@@ -379,7 +379,8 @@ fun CatanScreen(
                         players(false)
                         if (current.isCk) CatanBarbarians(current, style = style)
                         promptRow()
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        // Pinch to zoom and drag to pan, as in landscape: a wide Seafarers map is small at fit.
+                        ZoomPanBox(Modifier.weight(1f).fillMaxWidth()) {
                             board(Modifier)
                         }
                         handAndActions()
