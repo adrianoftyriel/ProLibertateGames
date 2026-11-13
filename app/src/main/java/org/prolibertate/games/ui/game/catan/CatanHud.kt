@@ -214,7 +214,7 @@ fun HudConfirmButtons(
 fun ZoomPanBox(
     modifier: Modifier = Modifier,
     minScale: Float = 1f,
-    maxScale: Float = 3f,
+    maxScale: Float = 6f,
     content: @Composable () -> Unit,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
