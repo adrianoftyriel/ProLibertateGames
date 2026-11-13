@@ -173,6 +173,9 @@ object CatanHudGlyphs {
         BuildKind.WALL -> "▦"
         BuildKind.KNIGHT -> "♞"
         BuildKind.SHIP -> "⛵"
+        BuildKind.RAID -> "⚔"
+        BuildKind.DIG -> "⛏"
+        BuildKind.WONDER -> "✦"
     }
 
     fun label(kind: BuildKind): String = when (kind) {
@@ -182,6 +185,9 @@ object CatanHudGlyphs {
         BuildKind.WALL -> CatanText.WALL
         BuildKind.KNIGHT -> CatanText.KNIGHT
         BuildKind.SHIP -> CatanText.SHIP
+        BuildKind.RAID -> CatanText.RAID
+        BuildKind.DIG -> CatanText.DIG
+        BuildKind.WONDER -> CatanText.WONDER
     }
 }
 
@@ -208,7 +214,7 @@ fun HudConfirmButtons(
 fun ZoomPanBox(
     modifier: Modifier = Modifier,
     minScale: Float = 1f,
-    maxScale: Float = 3f,
+    maxScale: Float = 6f,
     content: @Composable () -> Unit,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }

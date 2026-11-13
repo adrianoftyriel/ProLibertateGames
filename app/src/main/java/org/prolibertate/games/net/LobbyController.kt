@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.prolibertate.games.game.engine.AiDifficulty
 import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.game.engine.PlayerSlot
 import org.prolibertate.games.game.engine.TableConfig
@@ -33,6 +34,7 @@ class LobbyController(
         val connected: Boolean = false,
         val gameId: String? = null,
         val optionsJson: String = "{}",
+        val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
         val hostName: String = "",
         val seats: List<PlayerSlot> = emptyList(),
         val discovered: List<DiscoveredHost> = emptyList(),
@@ -88,6 +90,7 @@ class LobbyController(
         hostName: String,
         seatCount: Int,
         teamOf: (Int) -> Int,
+        aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
     ) {
         stop()
         val seats = (0 until seatCount).map { seat ->
@@ -102,6 +105,7 @@ class LobbyController(
             hosting = true,
             gameId = gameId,
             optionsJson = optionsJson,
+            aiDifficulty = aiDifficulty,
             hostName = hostName,
             seats = seats,
             message = "Waiting for players…",
@@ -237,6 +241,7 @@ class LobbyController(
             seats = current.seats,
             optionsJson = current.optionsJson,
             seed = seed,
+            aiDifficulty = current.aiDifficulty,
         )
         scope.launch { connections.values.forEach { it.send(StartGame(config)) } }
         _state.value = current.copy(started = config)

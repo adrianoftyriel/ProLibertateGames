@@ -29,7 +29,7 @@ class MorrisAiTest {
     )
 
     private fun choose(state: MorrisState, level: MorrisLevel = MorrisLevel.CLUB): MorrisMove =
-        MorrisAi(level).chooseMove(state, state.turn, MorrisRules.legalMoves(state))
+        MorrisAi(level = level).chooseMove(state, state.turn, MorrisRules.legalMoves(state))
 
     @Test
     fun `it always returns a move it is allowed to play`() {

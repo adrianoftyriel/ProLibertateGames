@@ -43,6 +43,8 @@ data class TableConfig(
     val optionsJson: String,
     /** Shared shuffle seed so a hand is reproducible from its state. */
     val seed: Long,
+    /** How hard the computer seats play. Old saves and old hosts omit it and get the standard opponent. */
+    val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
 )
 
 /**

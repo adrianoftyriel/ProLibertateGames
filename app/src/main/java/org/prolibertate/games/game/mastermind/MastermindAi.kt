@@ -1,6 +1,8 @@
 package org.prolibertate.games.game.mastermind
 
 import kotlin.random.Random
+import org.prolibertate.games.game.engine.AiLevel
+import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.GameAi
 
 /**
@@ -16,9 +18,18 @@ import org.prolibertate.games.game.engine.GameAi
  * - **Strong** is Knuth's idea one ply deep: among the codes still standing, it
  *   plays the one whose *worst* possible answer leaves the smallest number of
  *   candidates behind, so it cannot be given a reply that tells it little.
+ *
+ * The computer difficulty chosen at setup picks the level: Easy plays Casual,
+ * Medium plays whatever the table's saved [MastermindOptions.level] says (Club
+ * for a new game) and Hard plays Strong. [level] overrides all of that, which is
+ * what the tests use.
  */
-class MastermindAi(private val level: MastermindLevel? = null) :
-    GameAi<MastermindState, MastermindMove> {
+class MastermindAi(
+    private val profiles: AiProfiles = AiProfiles.DEFAULT,
+    private val level: MastermindLevel? = null,
+) : GameAi<MastermindState, MastermindMove> {
+
+    constructor(level: MastermindLevel?) : this(AiProfiles.DEFAULT, level)
 
     override fun chooseMove(
         state: MastermindState,
@@ -26,7 +37,12 @@ class MastermindAi(private val level: MastermindLevel? = null) :
         legal: List<MastermindMove>,
     ): MastermindMove {
         require(legal.isNotEmpty()) { "No legal guess for seat $seat" }
-        val setting = level ?: state.options.level
+        val profile = profiles.of(seat)
+        val setting = level ?: when (profile.level) {
+            AiLevel.EASY -> MastermindLevel.CASUAL
+            AiLevel.MEDIUM -> state.options.level
+            AiLevel.HARD -> MastermindLevel.STRONG
+        }
 
         // Deterministic for a given position, so a host and a client watching
         // the same game agree on what the computer did.

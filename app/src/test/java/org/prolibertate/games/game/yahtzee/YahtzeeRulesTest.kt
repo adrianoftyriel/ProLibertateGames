@@ -272,7 +272,7 @@ class YahtzeeRulesTest {
         var guard = 200
         while (!YahtzeeRules.isFinished(state) && guard-- > 0) {
             val legal = YahtzeeRules.legalMoves(state, state.turn)
-            state = YahtzeeRules.applyMove(state, state.turn, YahtzeeAi.chooseMove(state, state.turn, legal))
+            state = YahtzeeRules.applyMove(state, state.turn, YahtzeeAi().chooseMove(state, state.turn, legal))
         }
         assertTrue("the game should end on its own", guard > 0)
         assertTrue(YahtzeeRules.isFinished(state))
@@ -288,7 +288,7 @@ class YahtzeeRulesTest {
         var guard = 400
         while (!YahtzeeRules.isFinished(state) && guard-- > 0) {
             val legal = YahtzeeRules.legalMoves(state, state.turn)
-            state = YahtzeeRules.applyMove(state, state.turn, YahtzeeAi.chooseMove(state, state.turn, legal))
+            state = YahtzeeRules.applyMove(state, state.turn, YahtzeeAi().chooseMove(state, state.turn, legal))
         }
         assertTrue(guard > 0)
         assertTrue(state.cards.all { it.isComplete })
