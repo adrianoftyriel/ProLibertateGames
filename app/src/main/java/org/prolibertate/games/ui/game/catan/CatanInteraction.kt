@@ -224,6 +224,72 @@ object CatanInteraction {
         else -> Spot()
     }
 
+    // --- Context menu: tap a spot to see what can be built there ------------------
+
+    /** One line of the board's context menu: what it builds, what it costs, and the move it makes. */
+    data class SpotOption(val label: String, val cost: String, val move: CatanMove)
+
+    /** The crossings and edges that open a context menu when tapped. */
+    data class MenuSpots(val vertices: Set<Int> = emptySet(), val edges: Set<Int> = emptySet())
+
+    /**
+     * Whether the table is in free play, where a bare tap on the board means "what can I do
+     * here?". Setup, the robber, queued chores and free roads each have their own taps.
+     */
+    private fun freePlay(legal: List<CatanMove>): Boolean =
+        legal.isNotEmpty() && legal.none {
+            it is SetupPlace || it is MoveRobber || it is MovePirate || it is EndFreeRoads || it is EndSmith
+        } && choreVertices(legal).isEmpty()
+
+    private fun buildsAtVertex(move: CatanMove): Int? = when (move) {
+        is BuildSettlement -> move.vertex
+        is BuildCity -> move.vertex
+        is BuildWall -> move.vertex
+        is HireKnight -> move.vertex
+        else -> null
+    }
+
+    private fun buildsAtEdge(move: CatanMove): Int? = when (move) {
+        is BuildRoad -> move.edge
+        is BuildShip -> move.edge
+        else -> null
+    }
+
+    /** Every spot with at least one legal build on it. Empty unless the table is in free play. */
+    fun menuSpots(legal: List<CatanMove>): MenuSpots {
+        if (!freePlay(legal)) return MenuSpots()
+        return MenuSpots(
+            vertices = legal.mapNotNull(::buildsAtVertex).toSet(),
+            edges = legal.mapNotNull(::buildsAtEdge).toSet(),
+        )
+    }
+
+    /** The menu for [spot]: each legal build there, in the order the build menu lists them. */
+    fun spotOptions(legal: List<CatanMove>, spot: Spot): List<SpotOption> {
+        if (!freePlay(legal)) return emptyList()
+        val options = legal.mapNotNull { move ->
+            val here = (spot.vertex != null && buildsAtVertex(move) == spot.vertex) ||
+                (spot.edge != null && buildsAtEdge(move) == spot.edge)
+            if (!here) return@mapNotNull null
+            when (move) {
+                is BuildRoad -> SpotOption(CatanText.ROAD, CatanText.ROAD_COST, move)
+                is BuildShip -> SpotOption(CatanText.SHIP, CatanText.SHIP_COST_TEXT, move)
+                is BuildSettlement -> SpotOption(CatanText.SETTLEMENT, CatanText.SETTLEMENT_COST, move)
+                is BuildCity -> SpotOption(CatanText.CITY, CatanText.CITY_COST, move)
+                is BuildWall -> SpotOption(CatanText.WALL, CatanText.WALL_COST, move)
+                is HireKnight -> SpotOption(CatanText.KNIGHT, CatanText.KNIGHT_COST, move)
+                else -> null
+            }
+        }
+        val order = listOf(CatanText.ROAD, CatanText.SHIP, CatanText.SETTLEMENT, CatanText.CITY, CatanText.WALL, CatanText.KNIGHT)
+        return options.sortedBy { order.indexOf(it.label) }
+    }
+
+    /** Placements that wait for ✓ in the landscape HUD, whether chosen by build mode or from the menu. */
+    fun stageableMove(move: CatanMove): Boolean =
+        move is BuildRoad || move is BuildShip || move is BuildSettlement || move is BuildCity ||
+            move is BuildWall || move is HireKnight
+
     // --- Board ---------------------------------------------------------------
 
     fun targets(

@@ -114,6 +114,37 @@ class CatanInteractionTest {
     }
 
     @Test
+    fun `tapping a spot lists every build the engine allows there`() {
+        val (state, x, _) = established()
+        val legal = CatanRules.legalMoves(state, 0)
+        val road = legal.filterIsInstance<BuildRoad>().first().edge
+
+        val spots = CatanInteraction.menuSpots(legal)
+        assertTrue(0 in spots.vertices && x in spots.vertices && road in spots.edges)
+
+        assertEquals(
+            listOf(CatanText.CITY),
+            CatanInteraction.spotOptions(legal, CatanInteraction.Spot(vertex = 0)).map { it.label },
+        )
+        assertEquals(
+            listOf(BuildSettlement(x)),
+            CatanInteraction.spotOptions(legal, CatanInteraction.Spot(vertex = x)).map { it.move },
+        )
+        assertEquals(
+            listOf(BuildRoad(road)),
+            CatanInteraction.spotOptions(legal, CatanInteraction.Spot(edge = road)).map { it.move },
+        )
+    }
+
+    @Test
+    fun `there is no context menu outside free play`() {
+        val setup = CatanRules.legalMoves(start(), 0)
+        assertEquals(CatanInteraction.MenuSpots(), CatanInteraction.menuSpots(setup))
+        assertTrue(CatanInteraction.spotOptions(setup, CatanInteraction.Spot(vertex = 0)).isEmpty())
+        assertEquals(CatanInteraction.MenuSpots(), CatanInteraction.menuSpots(emptyList()))
+    }
+
+    @Test
     fun `a tap builds only when the matching mode is armed and the spot is legal`() {
         val (state, x, _) = established()
         val legal = CatanRules.legalMoves(state, 0)
