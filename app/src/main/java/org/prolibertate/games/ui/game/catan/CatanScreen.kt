@@ -125,6 +125,8 @@ fun CatanScreen(
     var dragAt by remember { mutableStateOf<Offset?>(null) }
     var showLog by remember { mutableStateOf(false) }
     var boardCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // Catan Universe style: tap a spot on the board and a menu lists what can be built there.
+    var menuSpot by remember { mutableStateOf<CatanInteraction.Spot?>(null) }
 
     val config = LocalConfiguration.current
     // Landscape gets the heads-up display; portrait keeps the stacked layout.
@@ -141,6 +143,7 @@ fun CatanScreen(
     LaunchedEffect(legal) {
         if (building != null && building !in CatanInteraction.canBuild(legal)) building = null
         if (staged != null && staged !in legal) staged = null
+        if (menuSpot != null && CatanInteraction.spotOptions(legal, menuSpot!!).isEmpty()) menuSpot = null
         if (setupVertex != null && legal.none { it is SetupPlace && it.vertex == setupVertex }) {
             setupVertex = null
         }
@@ -184,6 +187,7 @@ fun CatanScreen(
         staged = null
         dragKind = null
         dragAt = null
+        menuSpot = null
     }
 
     val endGameAction: @Composable () -> Unit = {
@@ -232,6 +236,16 @@ fun CatanScreen(
         armed = armed?.kind,
         movingShip = movingShip != null,
     )
+
+    // The context menu only exists in free play with no build mode, move or card in hand.
+    val menuIdle = building == null && setupVertex == null && movingKnight == null && movingShip == null && armed == null
+    val menuSpots = if (menuIdle) CatanInteraction.menuSpots(legal) else CatanInteraction.MenuSpots()
+    val menuOptions = menuSpot?.let { if (menuIdle) CatanInteraction.spotOptions(legal, it) else emptyList() }.orEmpty()
+    val pickFromMenu: (CatanInteraction.SpotOption) -> Unit = { option ->
+        menuSpot = null
+        // Landscape lines the piece up for its ✓; portrait builds at once, as a tap in build mode does.
+        if (staging && CatanInteraction.stageableMove(option.move)) staged = option.move else submit(option.move)
+    }
 
     val handle: (TapOutcome) -> Unit = { outcome ->
         val wait = if (staging) CatanInteraction.stageable(outcome, building) else null
@@ -287,6 +301,12 @@ fun CatanScreen(
                         stagedVertex = ghostVertex,
                         stagedEdge = ghostEdge,
                         stagedSeat = localSeat,
+                        menuSpots = menuSpots,
+                        menuSpot = menuSpot.takeIf { menuOptions.isNotEmpty() },
+                        menuOptions = menuOptions,
+                        onSpotTap = { menuSpot = it; staged = null },
+                        onMenuPick = pickFromMenu,
+                        onMenuDismiss = { menuSpot = null },
                     )
                 }
                 val players: @Composable (Boolean) -> Unit = { grid ->

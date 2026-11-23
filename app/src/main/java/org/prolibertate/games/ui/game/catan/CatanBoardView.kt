@@ -2,7 +2,13 @@ package org.prolibertate.games.ui.game.catan
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +33,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import org.prolibertate.games.game.catan.BuildingType
 import org.prolibertate.games.game.catan.CatanBoard
 import org.prolibertate.games.game.catan.CatanState
@@ -69,6 +77,13 @@ fun CatanBoardView(
     stagedEdge: Int? = null,
     /** The seat that will own the staged piece, for its colour. */
     stagedSeat: Int? = null,
+    /** Spots that open a context menu when tapped, the one whose menu is open, and its entries. */
+    menuSpots: CatanInteraction.MenuSpots = CatanInteraction.MenuSpots(),
+    menuSpot: CatanInteraction.Spot? = null,
+    menuOptions: List<CatanInteraction.SpotOption> = emptyList(),
+    onSpotTap: (CatanInteraction.Spot) -> Unit = {},
+    onMenuPick: (CatanInteraction.SpotOption) -> Unit = {},
+    onMenuDismiss: () -> Unit = {},
 ) {
     val measurer = rememberTextMeasurer()
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -86,27 +101,38 @@ fun CatanBoardView(
     val vertexTap by rememberUpdatedState(onVertexTap)
     val edgeTap by rememberUpdatedState(onEdgeTap)
     val hexTap by rememberUpdatedState(onHexTap)
+    val spotTap by rememberUpdatedState(onSpotTap)
 
+    Box(modifier = modifier.aspectRatio(CatanGeometry.aspect(topo))) {
     Canvas(
-        modifier = modifier
-            .aspectRatio(CatanGeometry.aspect(topo))
+        modifier = Modifier
+            .fillMaxSize()
             .onSizeChanged { size = it }
             .semantics { contentDescription = "Katan island board" }
-            .pointerInput(layout, targets, style) {
+            .pointerInput(layout, targets, style, menuSpots) {
                 detectTapGestures { tap ->
                     val board = layout ?: return@detectTapGestures
                     val at = Pt(tap.x, tap.y)
                     val reach = board.radius * style.tapReach
-                    when {
+                    // The pieces that already answer a tap (knights, ships, a build mode's
+                    // spots) come first; a tap that misses them opens the spot's menu.
+                    val taken = when {
                         targets.tappableVertices.isNotEmpty() ->
-                            board.nearestVertex(at, reach, targets.tappableVertices)?.let { vertexTap(it) }
+                            board.nearestVertex(at, reach, targets.tappableVertices)?.also { vertexTap(it) }
 
                         targets.edges.isNotEmpty() || targets.ships.isNotEmpty() ->
-                            board.nearestEdge(at, reach, targets.edges + targets.ships)?.let { edgeTap(it) }
+                            board.nearestEdge(at, reach, targets.edges + targets.ships)?.also { edgeTap(it) }
 
                         targets.hexes.isNotEmpty() ->
                             // A hex is big: accept a tap anywhere near its middle.
-                            board.nearestHex(at, board.radius * 0.95f, targets.hexes)?.let { hexTap(it) }
+                            board.nearestHex(at, board.radius * 0.95f, targets.hexes)?.also { hexTap(it) }
+
+                        else -> null
+                    }
+                    if (taken == null) {
+                        board.nearestVertex(at, reach, menuSpots.vertices)?.let { spotTap(CatanInteraction.Spot(vertex = it)) }
+                            ?: board.nearestEdge(at, reach, menuSpots.edges)?.let { spotTap(CatanInteraction.Spot(edge = it)) }
+                            ?: onMenuDismiss()
                     }
                 }
             },
@@ -131,6 +157,36 @@ fun CatanBoardView(
         drawVertexTargets(targets, selectedVertex ?: selectedKnight, board, style)
         drawHexTargets(targets, board, style)
         drawStaged(stagedVertex, stagedEdge, stagedSeat, board, style)
+        if (menuSpot != null) drawMenuSpot(menuSpot, board, style)
+    }
+    val board = layout
+    if (board != null && menuSpot != null && menuOptions.isNotEmpty()) {
+        val anchor = menuSpot.vertex?.let { board.vertex(it) } ?: menuSpot.edge?.let { board.edgeMidpoint(it) }
+        if (anchor != null) {
+            // The menu hangs just below the spot, so the finger that tapped it does not cover the entries.
+            Box(Modifier.offset { IntOffset(anchor.x.roundToInt(), anchor.y.roundToInt()) }) {
+                DropdownMenu(expanded = true, onDismissRequest = onMenuDismiss) {
+                    for (option in menuOptions) {
+                        DropdownMenuItem(
+                            text = { Text("${option.label}  ·  ${option.cost}") },
+                            onClick = { onMenuPick(option) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    }
+}
+
+/** A ring round the spot whose context menu is open. */
+private fun DrawScope.drawMenuSpot(spot: CatanInteraction.Spot, board: BoardLayout, style: CatanStyle) {
+    spot.vertex?.let {
+        drawCircle(style.targetSelected, board.radius * style.targetRadius * 1.9f, board.vertex(it).offset(), style = Stroke(width = board.radius * 0.1f))
+    }
+    spot.edge?.let {
+        val (a, b) = board.edgeEnds(it)
+        drawLine(style.targetSelected, lerp(a, b, 0.1f).offset(), lerp(a, b, 0.9f).offset(), board.radius * style.roadWidth * 2.1f, StrokeCap.Round)
     }
 }
 
