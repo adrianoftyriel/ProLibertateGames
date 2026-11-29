@@ -33,6 +33,8 @@ data class Settings(
      * snapped back before a real name could be typed.
      */
     val playerName: String = "",
+    /** Stops the screen sleeping while the Scorekeeper is open. */
+    val keepScreenOnInScorekeeper: Boolean = true,
 ) {
     /**
      * The name other players actually see. This is where the default lives, so
@@ -62,6 +64,7 @@ class SettingsRepository(private val context: Context) {
         val UPDATE_ON_LAUNCH = booleanPreferencesKey("check_updates_on_launch")
         val TEXT_SCALE = floatPreferencesKey("text_scale")
         val NAME = stringPreferencesKey("player_name")
+        val KEEP_AWAKE_SCOREKEEPER = booleanPreferencesKey("keep_screen_on_scorekeeper")
         // There is deliberately no update-channel key. The channel is a
         // property of the installed APK, not a preference — an install that
         // could be pointed at the other channel's builds is exactly the mix-up
@@ -77,6 +80,7 @@ class SettingsRepository(private val context: Context) {
             textScale = (prefs[Keys.TEXT_SCALE] ?: 1.0f)
                 .coerceIn(Settings.MIN_TEXT_SCALE, Settings.MAX_TEXT_SCALE),
             playerName = prefs[Keys.NAME] ?: "",
+            keepScreenOnInScorekeeper = prefs[Keys.KEEP_AWAKE_SCOREKEEPER] ?: true,
         )
     }
 
@@ -98,6 +102,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setCheckForUpdatesOnLaunch(enabled: Boolean) {
         context.dataStore.edit { it[Keys.UPDATE_ON_LAUNCH] = enabled }
+    }
+
+    suspend fun setKeepScreenOnInScorekeeper(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.KEEP_AWAKE_SCOREKEEPER] = enabled }
     }
 
     /** Stores the name verbatim. The fallback belongs to [Settings.displayName]. */

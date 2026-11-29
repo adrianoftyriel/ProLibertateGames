@@ -242,6 +242,7 @@ private fun AppContent(
             repository = env.scorekeeper,
             session = env.scoreSession,
             playerName = settings.displayName,
+            keepScreenOn = settings.keepScreenOnInScorekeeper,
             onBack = { pop() },
         )
 
