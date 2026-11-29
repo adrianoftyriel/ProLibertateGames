@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -102,9 +103,18 @@ fun ScorekeeperScreen(
     repository: ScorekeeperRepository,
     session: ScorekeeperSession,
     playerName: String,
+    keepScreenOn: Boolean = false,
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+
+    // The flag lives on the view, so it is set for exactly as long as this
+    // screen is composed and cleared on the way out.
+    val view = LocalView.current
+    DisposableEffect(view, keepScreenOn) {
+        view.keepScreenOn = keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
 
     // Read once, then held here and written through. Reading the sheet back out
     // of storage on every change would put a DataStore round trip between a

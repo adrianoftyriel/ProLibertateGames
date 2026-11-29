@@ -64,6 +64,20 @@ fun SettingsScreen(
 
             Divider()
 
+            SettingRow(
+                title = "Keep screen on in Scorekeeper",
+                subtitle = "Stops the display sleeping while you keep score",
+            ) {
+                Switch(
+                    checked = settings.keepScreenOnInScorekeeper,
+                    onCheckedChange = { enabled ->
+                        scope.launch { env.settingsRepository.setKeepScreenOnInScorekeeper(enabled) }
+                    },
+                )
+            }
+
+            Divider()
+
             Column {
                 Text("Animation speed", fontWeight = FontWeight.Bold)
                 Text(
