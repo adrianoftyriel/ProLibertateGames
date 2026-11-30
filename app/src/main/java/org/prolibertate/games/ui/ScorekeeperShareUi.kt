@@ -1,18 +1,30 @@
 package org.prolibertate.games.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Divider
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -26,10 +38,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import org.prolibertate.games.R
 import org.prolibertate.games.net.ScorekeeperSession
+import org.prolibertate.games.ui.theme.IconBadge
+import org.prolibertate.games.ui.theme.ScorePositiveDark
+import org.prolibertate.games.ui.theme.ScorePositiveLight
 
 /*
  * The parts of the Scorekeeper that only exist while a sheet is being shared:
@@ -61,26 +82,86 @@ internal fun JoinPane(
         shared.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 
         if (shared.discovered.isEmpty()) {
-            Text("No shared sheets found yet. Make sure the host has tapped Share.")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_ui_wifi),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "Searching for shared sheets…",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        text = "Make sure the host has tapped Share.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         } else {
             shared.discovered.forEach { host ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { session.join(host, playerName) },
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(host.name, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = "over ${host.kind.label}",
-                            style = MaterialTheme.typography.bodySmall,
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        IconBadge(
+                            iconRes = R.drawable.ic_ui_wifi,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            size = 38.dp,
+                            iconSize = 20.dp,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(host.name, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "over ${host.kind.label}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            painter = painterResource(R.drawable.ic_ui_chevron_right),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
             }
         }
 
-        Divider()
+        HorizontalDivider()
 
         // Always offered, for the same reason the game lobby always offers it:
         // over a phone's hotspot nothing is found, and a list that only says
@@ -122,6 +203,12 @@ internal fun WaitingPane(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (!shared.refused) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(28.dp),
+                strokeWidth = 2.5.dp,
+            )
+        }
         Text(
             text = when {
                 shared.refused -> shared.message ?: "The host declined."
@@ -134,6 +221,7 @@ internal fun WaitingPane(
             Text(
                 text = "They will see a request with your name on it.",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         OutlinedButton(onClick = onLeave) { Text(if (shared.refused) "Back" else "Cancel") }
@@ -144,18 +232,33 @@ internal fun WaitingPane(
 @Composable
 internal fun ConnectionBanner(shared: ScorekeeperSession.State, onSync: () -> Unit) {
     if (shared.connected) return
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
     ) {
-        Text(
-            text = shared.message ?: "Not connected to the host.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = onSync) { Text("Reconnect") }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = shared.message ?: "Not connected to the host.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onSync) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_ui_sync),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Reconnect")
+            }
+        }
     }
 }
 
@@ -189,6 +292,17 @@ internal fun ShareDialog(
     onStop: () -> Unit,
     onClose: () -> Unit,
 ) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1_800L)
+            copied = false
+        }
+    }
+    val dark = isSystemInDarkTheme()
+    val onlineColor = if (dark) ScorePositiveDark else ScorePositiveLight
+
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Sharing this sheet") },
@@ -203,7 +317,27 @@ internal fun ShareDialog(
                 )
                 shared.endpoint?.primary?.let { where ->
                     Text("This phone is at", style = MaterialTheme.typography.labelSmall)
-                    Text(where, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (copied) "$where · Copied" else where,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = {
+                            clipboard.setText(AnnotatedString(where))
+                            copied = true
+                        }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_ui_copy),
+                                contentDescription = "Copy address",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                     Text(
                         text = "If the other phone doesn't find it on its own — which happens " +
                             "over a phone's hotspot — type that into its Join screen.",
@@ -214,7 +348,7 @@ internal fun ShareDialog(
                     text = "Links received: ${shared.connections} · join requests: ${shared.hellos}",
                     style = MaterialTheme.typography.labelSmall,
                 )
-                Divider()
+                HorizontalDivider()
                 Text("On the sheet", fontWeight = FontWeight.Bold)
                 if (shared.guests.isEmpty()) {
                     Text("Nobody else yet.", style = MaterialTheme.typography.bodySmall)
@@ -227,10 +361,23 @@ internal fun ShareDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(guest.name)
-                            Text(
-                                text = if (guest.online) "Connected" else "Connection lost",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (guest.online) onlineColor else MaterialTheme.colorScheme.error,
+                                        ),
+                                )
+                                Text(
+                                    text = if (guest.online) "Connected" else "Connection lost",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                         }
                         TextButton(onClick = { onRemove(guest.id) }) { Text("Remove") }
                     }
