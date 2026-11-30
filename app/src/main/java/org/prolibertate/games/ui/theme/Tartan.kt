@@ -1,12 +1,19 @@
 package org.prolibertate.games.ui.theme
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -118,6 +125,7 @@ fun DrawScope.drawTartan(
     sett: List<TartanStripe> = AppSett,
     threadSize: Float,
     rotationDegrees: Float = 0f,
+    twillGrain: Boolean = true,
 ) {
     if (sett.isEmpty() || threadSize <= 0f) return
     val repeat = sett.sumOf { it.threads } * threadSize
@@ -131,37 +139,66 @@ fun DrawScope.drawTartan(
     val right = size.width + pad
     val bottom = size.height + pad
 
-    rotate(degrees = rotationDegrees) {
-        // Warp: full-height bands.
-        var x = left - (left.mod(repeat))
-        while (x < right) {
-            var offset = x
-            for (stripe in sett) {
-                val width = stripe.threads * threadSize
-                drawRect(
-                    color = stripe.color,
-                    topLeft = Offset(offset, top),
-                    size = Size(width, bottom - top),
-                )
-                offset += width
+    clipRect {
+        rotate(degrees = rotationDegrees) {
+            // Warp: full-height bands.
+            var x = left - (left.mod(repeat))
+            while (x < right) {
+                var offset = x
+                for (stripe in sett) {
+                    val width = stripe.threads * threadSize
+                    drawRect(
+                        color = stripe.color,
+                        topLeft = Offset(offset, top),
+                        size = Size(width, bottom - top),
+                    )
+                    offset += width
+                }
+                x += repeat
             }
-            x += repeat
+
+            // Weft: full-width bands, half opacity so the warp shows through.
+            var y = top - (top.mod(repeat))
+            while (y < bottom) {
+                var offset = y
+                for (stripe in sett) {
+                    val height = stripe.threads * threadSize
+                    drawRect(
+                        color = stripe.color.copy(alpha = 0.5f),
+                        topLeft = Offset(left, offset),
+                        size = Size(right - left, height),
+                    )
+                    offset += height
+                }
+                y += repeat
+            }
         }
 
-        // Weft: full-width bands, half opacity so the warp shows through.
-        var y = top - (top.mod(repeat))
-        while (y < bottom) {
-            var offset = y
-            for (stripe in sett) {
-                val height = stripe.threads * threadSize
-                drawRect(
-                    color = stripe.color.copy(alpha = 0.5f),
-                    topLeft = Offset(left, offset),
-                    size = Size(right - left, height),
-                )
-                offset += height
+        // Subtle 2/2 diagonal twill weave relative to the sett so the cloth has textile grain.
+        if (twillGrain) {
+            val twillStep = maxOf(threadSize * 2.5f, 6f)
+            val span = size.maxDimension * 1.6f
+            val centerX = size.width / 2f
+            val centerY = size.height / 2f
+            var index = 0
+            var pos = -span
+            rotate(degrees = rotationDegrees + 45f) {
+                while (pos < span) {
+                    val lineColor = if (index % 2 == 0) {
+                        Color.Black.copy(alpha = 0.08f)
+                    } else {
+                        Color.White.copy(alpha = 0.04f)
+                    }
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(centerX - span, centerY + pos),
+                        end = Offset(centerX + span, centerY + pos),
+                        strokeWidth = twillStep * 0.35f,
+                    )
+                    pos += twillStep
+                    index++
+                }
             }
-            y += repeat
         }
     }
 }
@@ -176,12 +213,44 @@ fun TartanBackground(
     sett: List<TartanStripe> = AppSett,
     threadWidth: Dp = 2.dp,
     rotationDegrees: Float = 0f,
+    twillGrain: Boolean = true,
 ) {
     Canvas(modifier = modifier) {
         drawTartan(
             sett = sett,
             threadSize = threadWidth.toPx(),
             rotationDegrees = rotationDegrees,
+            twillGrain = twillGrain,
         )
+    }
+}
+
+/**
+ * Slim Wallace tartan trim strip with a gold hairline rule along its bottom edge.
+ */
+@Composable
+fun TartanAccentBar(
+    modifier: Modifier = Modifier,
+    height: Dp = 6.dp,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clipToBounds(),
+    ) {
+        TartanBackground(
+            modifier = Modifier.fillMaxSize(),
+            threadWidth = 0.75.dp,
+            rotationDegrees = 45f,
+        )
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .align(Alignment.BottomCenter),
+        ) {
+            drawRect(color = WallaceGold.copy(alpha = 0.85f))
+        }
     }
 }

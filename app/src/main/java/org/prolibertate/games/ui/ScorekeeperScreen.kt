@@ -1,31 +1,41 @@
 package org.prolibertate.games.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -45,6 +55,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
@@ -54,6 +67,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,6 +80,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.prolibertate.games.R
 import org.prolibertate.games.net.ScorekeeperSession
 import org.prolibertate.games.net.ScorekeeperSession.Role
 import org.prolibertate.games.score.AddPlayer
@@ -82,6 +97,10 @@ import org.prolibertate.games.score.ScoringMode
 import org.prolibertate.games.score.ScorekeeperRepository
 import org.prolibertate.games.score.SheetOp
 import org.prolibertate.games.score.StartSheet
+import org.prolibertate.games.ui.theme.ScoreNegativeDark
+import org.prolibertate.games.ui.theme.ScoreNegativeLight
+import org.prolibertate.games.ui.theme.ScorePositiveDark
+import org.prolibertate.games.ui.theme.ScorePositiveLight
 import kotlin.math.roundToInt
 
 /**
@@ -191,34 +210,70 @@ fun ScorekeeperScreen(
                 Role.NONE -> if (sheet.started && !joining) {
                     // A sheet already on the go is no reason to hide the way to
                     // somebody else's.
-                    TextButton(onClick = { joining = true }) { Text("Join") }
-                    TextButton(onClick = {
+                    IconButton(onClick = { joining = true }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_ui_wifi),
+                            contentDescription = "Join shared sheet",
+                        )
+                    }
+                    IconButton(onClick = {
                         session.startHosting(playerName, local)
                         showShare = true
-                    }) { Text("Share") }
-                    TextButton(onClick = { confirmNewGame = true }) { Text("New game") }
+                    }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_ui_share),
+                            contentDescription = "Share sheet",
+                        )
+                    }
+                    IconButton(onClick = { confirmNewGame = true }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_ui_delete),
+                            contentDescription = "New game",
+                        )
+                    }
                 }
 
                 Role.HOST -> {
                     TextButton(onClick = { showShare = true }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_ui_share),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             when {
-                                shared.requests.isNotEmpty() -> "Sharing · ${shared.requests.size} waiting"
-                                shared.guests.isNotEmpty() -> "Sharing (${shared.guests.size})"
+                                shared.requests.isNotEmpty() -> "${shared.requests.size} waiting"
+                                shared.guests.isNotEmpty() -> "${shared.guests.size}"
                                 else -> "Sharing"
                             }
                         )
                     }
                     if (sheet.started) {
-                        TextButton(onClick = { confirmNewGame = true }) { Text("New game") }
+                        IconButton(onClick = { confirmNewGame = true }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_ui_delete),
+                                contentDescription = "New game",
+                            )
+                        }
                     }
                 }
 
                 // Rubbing out the sheet is the host's to do; a guest can leave
                 // and nothing more drastic.
                 Role.GUEST -> {
-                    TextButton(onClick = { session.sync() }) { Text("Sync") }
-                    TextButton(onClick = leaveSharing) { Text("Leave") }
+                    IconButton(onClick = { session.sync() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_ui_sync),
+                            contentDescription = "Sync sheet",
+                        )
+                    }
+                    IconButton(onClick = leaveSharing) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_ui_leave),
+                            contentDescription = "Leave shared sheet",
+                        )
+                    }
                 }
             }
         },
@@ -533,11 +588,13 @@ private fun Sheet(
     }
 
     val drag = rememberColumnDrag(sheet = sheet, onOp = onOp)
+    val leaderScore = leaderScoreOf(sheet)
 
     Column(modifier = modifier) {
         Text(
             text = "Tap a name to rename it, or drag it to move the column.",
             style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 6.dp),
         )
 
@@ -560,6 +617,7 @@ private fun Sheet(
             HeadCell(
                 text = sheet.displayName(player),
                 dragging = index == drag.index,
+                showDragHandle = true,
                 modifier = Modifier
                     .fillMaxSize()
                     .clickable { renaming = player.id }
@@ -584,6 +642,7 @@ private fun Sheet(
             Column(modifier = Modifier.horizontalScroll(columns)) {
                 sheet.rounds.forEachIndexed { index, round ->
                     val underCorrection = index == correcting
+                    val striped = index % 2 == 1
                     GridRow(
                         sheet = sheet,
                         scroll = null,
@@ -616,6 +675,7 @@ private fun Sheet(
                         } else {
                             PointsCell(
                                 text = signed(round.deltas[player.id]),
+                                striped = striped,
                                 onClick = { startCorrection(index, player.id) },
                             )
                         }
@@ -623,6 +683,7 @@ private fun Sheet(
                 }
 
                 // Always the last row: what has not been written down yet.
+                val pendingStriped = sheet.rounds.size % 2 == 1
                 GridRow(
                     sheet = sheet,
                     scroll = null,
@@ -640,7 +701,11 @@ private fun Sheet(
                     if (correcting >= 0) {
                         // A round is being corrected above; what is typed here
                         // is kept, but only one row is edited at a time.
-                        PointsCell(text = pending[player.id].orEmpty(), muted = true)
+                        PointsCell(
+                            text = pending[player.id].orEmpty(),
+                            muted = true,
+                            striped = pendingStriped,
+                        )
                     } else {
                         PointsField(
                             text = pending[player.id].orEmpty(),
@@ -670,7 +735,8 @@ private fun Sheet(
             },
             trailing = { EmptyCell(width = ADD_COLUMN, height = TOTAL_HEIGHT) },
         ) { _, player ->
-            TotalCell(total = sheet.total(player.id))
+            val total = sheet.total(player.id)
+            TotalCell(total = total, isLeader = leaderScore != null && total == leaderScore)
         }
 
         ActionBar(
@@ -743,64 +809,142 @@ private fun TallySheet(
     onNameUsed: (String) -> Unit,
 ) {
     var renaming by remember { mutableStateOf(-1) }
+    val leaderScore = leaderScoreOf(sheet)
+    val dark = isSystemInDarkTheme()
 
     Column(modifier = modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "Tap a name to rename it. Tap an entry below to take it back.",
             style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         sheet.players.forEach { player ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(Dp.Hairline, MaterialTheme.colorScheme.outline)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            val total = sheet.total(player.id)
+            val isLeader = leaderScore != null && total == leaderScore
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isLeader) {
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                ),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isLeader) {
+                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    },
+                ),
             ) {
-                Text(
-                    text = sheet.displayName(player),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).clickable { renaming = player.id },
-                )
-                Text(
-                    text = sheet.total(player.id).toString(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.width(56.dp),
-                    textAlign = TextAlign.Center,
-                )
-                OutlinedButton(onClick = { onOp(AddRound(mapOf(player.id to -1))) }) { Text("−1") }
-                Button(onClick = { onOp(AddRound(mapOf(player.id to 1))) }) { Text("+1") }
-                AmountBox(onAmount = { onOp(AddRound(mapOf(player.id to it))) })
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f).clickable { renaming = player.id },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (isLeader) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_ui_crown),
+                                contentDescription = "Leader",
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                        Text(
+                            text = sheet.displayName(player),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = total.toString(),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.width(56.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                    OutlinedButton(onClick = { onOp(AddRound(mapOf(player.id to -1))) }) { Text("−1") }
+                    Button(onClick = { onOp(AddRound(mapOf(player.id to 1))) }) { Text("+1") }
+                    AmountBox(onAmount = { onOp(AddRound(mapOf(player.id to it))) })
+                }
             }
         }
         OutlinedButton(
             onClick = { onOp(AddPlayer) },
             enabled = sheet.players.size < ScoreSheet.MAX_PLAYERS,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Add a player") }
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_ui_add),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Add a player")
+        }
 
-        Text("Entries", style = MaterialTheme.typography.labelLarge)
+        Text("Entries", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         if (sheet.rounds.isEmpty()) {
-            Text("Nothing scored yet.", style = MaterialTheme.typography.bodySmall)
+            Text(
+                text = "Nothing scored yet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         sheet.rounds.indices.reversed().forEach { index ->
             val entry = sheet.rounds[index].deltas.entries.firstOrNull()
             val who = entry?.let { e -> sheet.players.firstOrNull { it.id == e.key } }
             if (entry != null && who != null) {
+                val deltaText = signed(entry.value)
+                val deltaColor = when {
+                    entry.value > 0 -> if (dark) ScorePositiveDark else ScorePositiveLight
+                    entry.value < 0 -> if (dark) ScoreNegativeDark else ScoreNegativeLight
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable { onOp(DeleteRound(index)) }
-                        .padding(vertical = 4.dp),
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${index + 1}. ${sheet.displayName(who)}", style = MaterialTheme.typography.bodyMedium)
-                    Text(signed(entry.value), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "${index + 1}. ${sheet.displayName(who)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = deltaText,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = deltaColor,
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_ui_undo),
+                            contentDescription = "Undo entry",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
             }
         }
     }
@@ -838,8 +982,9 @@ private fun AmountBox(onAmount: (Int) -> Unit) {
         modifier = Modifier
             .width(96.dp)
             .height(44.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.primary)
+            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1003,9 +1148,15 @@ private fun GridRow(
 }
 
 @Composable
-private fun HeadCell(text: String, modifier: Modifier = Modifier, dragging: Boolean = false) {
+private fun HeadCell(
+    text: String,
+    modifier: Modifier = Modifier,
+    dragging: Boolean = false,
+    showDragHandle: Boolean = false,
+) {
     Box(
         modifier = modifier
+            .then(if (dragging) Modifier.shadow(4.dp) else Modifier)
             .background(
                 if (dragging) {
                     MaterialTheme.colorScheme.primaryContainer
@@ -1017,14 +1168,36 @@ private fun HeadCell(text: String, modifier: Modifier = Modifier, dragging: Bool
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
+        if (showDragHandle) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_ui_drag_handle),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(12.dp).alpha(0.45f),
+                )
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        } else {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -1039,14 +1212,15 @@ private fun AddColumnCell(enabled: Boolean, onClick: () -> Unit) {
             .then(if (enabled) Modifier.clickable { onClick() } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "+",
-            style = MaterialTheme.typography.titleLarge,
-            color = if (enabled) {
+        Icon(
+            painter = painterResource(R.drawable.ic_ui_add),
+            contentDescription = "Add player",
+            tint = if (enabled) {
                 MaterialTheme.colorScheme.onSurfaceVariant
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
             },
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -1069,27 +1243,45 @@ private fun RoundLabel(text: String, selected: Boolean, onClick: () -> Unit) {
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelMedium)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        )
     }
 }
 
 @Composable
-private fun PointsCell(text: String, muted: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun PointsCell(
+    text: String,
+    muted: Boolean = false,
+    striped: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    val dark = isSystemInDarkTheme()
+    val cellBg = if (striped) {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val textColor = when {
+        muted -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+        text.startsWith("+") -> if (dark) ScorePositiveDark else ScorePositiveLight
+        text.startsWith("-") || text.startsWith("−") -> if (dark) ScoreNegativeDark else ScoreNegativeLight
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(cellBg)
             .border(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (muted) {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
+            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+            color = textColor,
             maxLines = 1,
         )
     }
@@ -1112,6 +1304,7 @@ private fun PointsField(
         textStyle = MaterialTheme.typography.bodyLarge.copy(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
+            fontFeatureSettings = "tnum",
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1139,20 +1332,51 @@ private fun PointsField(
 }
 
 @Composable
-private fun TotalCell(total: Int) {
+private fun TotalCell(total: Int, isLeader: Boolean = false) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(
+                if (isLeader) {
+                    MaterialTheme.colorScheme.tertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
+            )
             .border(Dp.Hairline, MaterialTheme.colorScheme.outline),
-        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = total.toString(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(MaterialTheme.colorScheme.outline)
+                .align(Alignment.TopCenter),
         )
+        Row(
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (isLeader) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_ui_crown),
+                    contentDescription = "Leader",
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            Text(
+                text = total.toString(),
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = if (isLeader) {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -1292,4 +1516,11 @@ private fun signed(points: Int?): String = when {
     points == null -> ""
     points > 0 -> "+$points"
     else -> points.toString()
+}
+
+private fun leaderScoreOf(sheet: ScoreSheet): Int? {
+    if (sheet.rounds.isEmpty()) return null
+    val totals = sheet.players.map { sheet.total(it.id) }
+    val max = totals.maxOrNull() ?: return null
+    return if (totals.any { it != max } || max > 0) max else null
 }
