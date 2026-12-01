@@ -2,7 +2,6 @@ package org.prolibertate.games.ui.game
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +50,6 @@ import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.CARD_ASPECT
 import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
-import org.prolibertate.games.ui.theme.FeltGreenDark
 
 /**
  * The President table.
@@ -107,11 +105,10 @@ fun PresidentScreen(
             ) {
                 StandingsBar(current, localSeat)
 
-                Box(
+                FeltTableSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .background(FeltGreenDark),
+                        .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     PileView(current, cardWidth)

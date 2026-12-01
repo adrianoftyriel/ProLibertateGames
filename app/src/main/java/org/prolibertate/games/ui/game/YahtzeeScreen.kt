@@ -1,26 +1,23 @@
 package org.prolibertate.games.ui.game
 
 import org.prolibertate.games.ui.LocalEndGameHandle
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,9 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.prolibertate.games.game.yahtzee.DICE_COUNT
 import org.prolibertate.games.game.yahtzee.RollDice
 import org.prolibertate.games.game.yahtzee.ScoreIn
@@ -51,7 +48,8 @@ import org.prolibertate.games.game.yahtzee.YahtzeeState
 import org.prolibertate.games.game.yahtzee.scoreOf
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
-import org.prolibertate.games.ui.theme.Parchment
+import org.prolibertate.games.ui.common.DieFaceView
+import org.prolibertate.games.ui.common.DieTone
 import org.prolibertate.games.ui.theme.WallaceGold
 import org.prolibertate.games.ui.theme.WallaceRed
 
@@ -156,7 +154,7 @@ fun YahtzeeScreen(
                 }
             }
 
-            Divider()
+            HorizontalDivider()
             ScoreCard(
                 state = current,
                 localSeat = localSeat,
@@ -260,59 +258,48 @@ private fun DiceRow(
     enabled: Boolean,
     onToggle: (Int) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (dice.isEmpty()) {
-            repeat(DICE_COUNT) { Die(face = null, held = false, enabled = false) {} }
-        } else {
-            dice.forEachIndexed { index, face ->
-                Die(
-                    face = face,
-                    held = kept.contains(index),
-                    enabled = enabled,
-                    onClick = { onToggle(index) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun Die(face: Int?, held: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .background(if (face == null) Parchment.copy(alpha = 0.3f) else Parchment, RoundedCornerShape(8.dp))
-            .border(
-                width = if (held) 3.dp else 1.dp,
-                color = if (held) WallaceGold else WallaceRed.copy(alpha = 0.4f),
-                shape = RoundedCornerShape(8.dp),
-            )
-            .clickable(enabled = enabled) { onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (face != null) {
-            Canvas(modifier = Modifier.size(48.dp)) {
-                val radius = size.minDimension * 0.08f
-                pipPositions(face).forEach { (x, y) ->
-                    drawCircle(WallaceRed, radius, Offset(size.width * x, size.height * y))
+    FeltTableSurface(cornerRadius = 10.dp) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (dice.isEmpty()) {
+                repeat(DICE_COUNT) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        DieFaceView(face = null, size = 48.dp, tone = DieTone.IVORY)
+                        Box(modifier = Modifier.height(14.dp))
+                    }
+                }
+            } else {
+                dice.forEachIndexed { index, face ->
+                    val held = kept.contains(index)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        DieFaceView(
+                            face = face,
+                            size = 48.dp,
+                            tone = DieTone.IVORY,
+                            selected = held,
+                            modifier = Modifier.offset(y = if (held) (-3).dp else 0.dp),
+                            onClick = if (enabled) ({ onToggle(index) }) else null,
+                        )
+                        Box(
+                            modifier = Modifier.height(14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (held) {
+                                Text(
+                                    text = "HOLD",
+                                    color = WallaceGold,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
-    }
-}
-
-/** Pip centres as fractions of the die face, in the usual casino layout. */
-private fun pipPositions(face: Int): List<Pair<Float, Float>> {
-    val lo = 0.28f
-    val mid = 0.5f
-    val hi = 0.72f
-    return when (face) {
-        1 -> listOf(mid to mid)
-        2 -> listOf(lo to lo, hi to hi)
-        3 -> listOf(lo to lo, mid to mid, hi to hi)
-        4 -> listOf(lo to lo, hi to lo, lo to hi, hi to hi)
-        5 -> listOf(lo to lo, hi to lo, mid to mid, lo to hi, hi to hi)
-        else -> listOf(lo to lo, hi to lo, lo to mid, hi to mid, lo to hi, hi to hi)
     }
 }
 
@@ -342,7 +329,7 @@ private fun ScoreCard(
             Column(modifier = Modifier.width(half)) {
                 CardHeader(state, localSeat)
                 CardSection(YahtzeeSection.LOWER, state, localSeat, writable, onWrite)
-                Divider()
+                HorizontalDivider()
                 TotalRow("Total", state.cards.indices.map { state.totalFor(it) }, bold = true)
             }
         }

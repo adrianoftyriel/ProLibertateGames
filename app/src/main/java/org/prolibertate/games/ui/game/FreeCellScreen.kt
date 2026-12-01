@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -111,57 +112,64 @@ fun FreeCellScreen(
                 fontWeight = FontWeight.Bold,
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                current.cells.forEachIndexed { index, card ->
-                    TableSlot(
-                        highlighted = held?.first == Place.cell(index) ||
-                            targets.contains(Place.cell(index)),
-                        onClick = { take(Place.cell(index), 1) },
+            FeltTableSurface(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        card?.let { PlayingCardView(card = it, width = TABLE_CARD_WIDTH) }
-                            ?: EmptySpace(label = "·")
+                        current.cells.forEachIndexed { index, card ->
+                            TableSlot(
+                                highlighted = held?.first == Place.cell(index) ||
+                                    targets.contains(Place.cell(index)),
+                                onClick = { take(Place.cell(index), 1) },
+                            ) {
+                                card?.let { PlayingCardView(card = it, width = TABLE_CARD_WIDTH) }
+                                    ?: EmptySpace()
+                            }
+                        }
+                        current.foundations.forEachIndexed { index, pile ->
+                            TableSlot(
+                                highlighted = targets.contains(Place.foundation(index)),
+                                onClick = { take(Place.foundation(index), 1) },
+                            ) {
+                                pile.lastOrNull()?.let { PlayingCardView(card = it, width = TABLE_CARD_WIDTH) }
+                                    ?: EmptySpace(suit = Suit.entries[index])
+                            }
+                        }
                     }
-                }
-                current.foundations.forEachIndexed { index, pile ->
-                    TableSlot(
-                        highlighted = targets.contains(Place.foundation(index)),
-                        onClick = { take(Place.foundation(index), 1) },
-                    ) {
-                        pile.lastOrNull()?.let { PlayingCardView(card = it, width = TABLE_CARD_WIDTH) }
-                            ?: EmptySpace(label = Suit.entries[index].symbol)
-                    }
-                }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                current.tableau.forEachIndexed { index, column ->
-                    if (column.isEmpty()) {
-                        TableSlot(
-                            highlighted = targets.contains(Place.column(index)),
-                            onClick = { take(Place.column(index), 1) },
-                        ) { EmptySpace() }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .width(TABLE_CARD_WIDTH)
-                                .height(TABLE_CARD_HEIGHT + TABLE_STACK_STEP * (column.size - 1)),
-                        ) {
-                            column.forEachIndexed { depth, card ->
-                                // Taking a card takes everything resting on it.
-                                val count = column.size - depth
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        current.tableau.forEachIndexed { index, column ->
+                            if (column.isEmpty()) {
                                 TableSlot(
-                                    modifier = Modifier.offset(y = TABLE_STACK_STEP * depth),
-                                    highlighted = held == (Place.column(index) to count) ||
-                                        (depth == column.lastIndex && targets.contains(Place.column(index))),
-                                    onClick = { take(Place.column(index), count) },
-                                ) { PlayingCardView(card = card, width = TABLE_CARD_WIDTH) }
+                                    highlighted = targets.contains(Place.column(index)),
+                                    onClick = { take(Place.column(index), 1) },
+                                ) { EmptySpace() }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .width(TABLE_CARD_WIDTH)
+                                        .height(TABLE_CARD_HEIGHT + TABLE_STACK_STEP * (column.size - 1)),
+                                ) {
+                                    column.forEachIndexed { depth, card ->
+                                        // Taking a card takes everything resting on it.
+                                        val count = column.size - depth
+                                        TableSlot(
+                                            modifier = Modifier.offset(y = TABLE_STACK_STEP * depth),
+                                            highlighted = held == (Place.column(index) to count) ||
+                                                (depth == column.lastIndex && targets.contains(Place.column(index))),
+                                            onClick = { take(Place.column(index), count) },
+                                        ) { PlayingCardView(card = card, width = TABLE_CARD_WIDTH) }
+                                    }
+                                }
                             }
                         }
                     }

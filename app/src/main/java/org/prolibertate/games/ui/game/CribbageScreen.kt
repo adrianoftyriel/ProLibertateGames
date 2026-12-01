@@ -1,7 +1,6 @@
 package org.prolibertate.games.ui.game
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +45,6 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
-import org.prolibertate.games.ui.theme.FeltGreenDark
 import org.prolibertate.games.ui.theme.TeamColours
 
 /**
@@ -107,11 +105,10 @@ fun CribbageScreen(
             ) {
                 PegBoard(current, localSeat)
 
-                Box(
+                FeltTableSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .background(FeltGreenDark),
+                        .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     TableArea(current, localSeat, cardWidth)

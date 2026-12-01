@@ -47,7 +47,6 @@ import org.prolibertate.games.game.sequence.SequenceState
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.PrimaryAction
 import org.prolibertate.games.ui.ScreenScaffold
-import org.prolibertate.games.ui.theme.FeltGreenDark
 import org.prolibertate.games.ui.theme.TeamColours
 
 /**
@@ -195,19 +194,21 @@ private fun BoardGrid(
     highlighted: Set<Int>,
     onCellTap: (Int) -> Unit,
 ) {
-    Column(modifier = Modifier.background(FeltGreenDark)) {
-        for (row in 0 until BOARD_SIZE) {
-            Row {
-                for (col in 0 until BOARD_SIZE) {
-                    val index = SequenceBoard.cellAt(row, col)
-                    BoardCell(
-                        card = SequenceBoard.cells[index],
-                        team = state.chips[index],
-                        locked = state.locked[index],
-                        highlighted = index in highlighted,
-                        size = cellSize,
-                        onClick = { onCellTap(index) },
-                    )
+    FeltTableSurface(cornerRadius = 8.dp, showRail = false) {
+        Column(modifier = Modifier.padding(4.dp)) {
+            for (row in 0 until BOARD_SIZE) {
+                Row {
+                    for (col in 0 until BOARD_SIZE) {
+                        val index = SequenceBoard.cellAt(row, col)
+                        BoardCell(
+                            card = SequenceBoard.cells[index],
+                            team = state.chips[index],
+                            locked = state.locked[index],
+                            highlighted = index in highlighted,
+                            size = cellSize,
+                            onClick = { onCellTap(index) },
+                        )
+                    }
                 }
             }
         }

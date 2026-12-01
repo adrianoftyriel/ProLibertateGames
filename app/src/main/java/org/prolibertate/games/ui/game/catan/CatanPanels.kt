@@ -49,6 +49,8 @@ import org.prolibertate.games.game.catan.EventFace
 import org.prolibertate.games.game.catan.Good
 import org.prolibertate.games.game.catan.Resource
 import org.prolibertate.games.game.catan.Track
+import org.prolibertate.games.ui.common.DieFaceView
+import org.prolibertate.games.ui.common.DieTone
 
 /*
  * Stateless building blocks for the Katan screen.
@@ -340,27 +342,16 @@ fun CatanDice(
     ) {
         val shown = if (dice.size == 2) dice else listOf(null, null)
         shown.forEachIndexed { index, value ->
-            val face = when {
-                !ck -> Color.White
-                index == 0 -> Color(0xFFFFF176)
-                else -> Color(0xFFEF9A9A)
+            val tone = when {
+                !ck -> DieTone.IVORY
+                index == 0 -> DieTone.YELLOW
+                else -> DieTone.RED
             }
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(face)
-                    .border(1.dp, Color(0x55000000), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = value?.toString() ?: "–",
-                    color = Color(0xFF1C1B1F),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            DieFaceView(
+                face = value,
+                size = 36.dp,
+                tone = tone,
+            )
         }
         if (ck) {
             val gate = when (event) {
