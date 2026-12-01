@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.common
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -18,8 +22,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import org.prolibertate.games.settings.Settings
+import org.prolibertate.games.ui.game.LocalCardSpeed
 import org.prolibertate.games.ui.theme.CardBlack
 import org.prolibertate.games.ui.theme.CardRed
 import org.prolibertate.games.ui.theme.WallaceGold
@@ -99,10 +107,23 @@ fun DieFaceView(
     }
     val borderColor = if (selected) WallaceGold else Color(0x55000000)
     val borderWidth = if (selected) 2.5.dp else 1.dp
+    val speed = LocalCardSpeed.current.coerceIn(Settings.MIN_SPEED, Settings.MAX_SPEED)
+    val popScale = remember { Animatable(1f) }
+    LaunchedEffect(face) {
+        popScale.snapTo(1.09f)
+        popScale.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = (180f / speed).roundToInt().coerceAtLeast(45)),
+        )
+    }
 
     Box(
         modifier = modifier
             .size(size)
+            .graphicsLayer {
+                scaleX = popScale.value
+                scaleY = popScale.value
+            }
             .shadow(elevation, shape)
             .clip(shape)
             .background(Brush.linearGradient(listOf(topColor, bottomColor)))

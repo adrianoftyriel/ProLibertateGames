@@ -5,29 +5,243 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pro Libertate Games</title>
 <style>
-  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-  body { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
-  .card { border: 1px solid #8884; border-radius: .5rem; padding: 1rem; margin: 1rem 0; }
-  a.dl { display: inline-block; padding: .5rem 1rem; border-radius: .4rem; background: #2563eb; color: #fff; text-decoration: none; }
-  small { opacity: .7; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f3ea;
+    --surface: #ffffff;
+    --surface-border: #d8cfc0;
+    --ink: #1b1b1b;
+    --muted: #5c5449;
+    --emerald: #1e4d2b;
+    --emerald-hover: #163a20;
+    --crimson: #8b1e24;
+    --gold: #c9a227;
+    --gold-ink: #1b1b1b;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121613;
+      --surface: #1b221d;
+      --surface-border: #2f3b32;
+      --ink: #f3eee4;
+      --muted: #b0a899;
+      --emerald: #2b6b3c;
+      --emerald-hover: #358249;
+      --crimson: #9d272e;
+      --gold: #e0b83d;
+      --gold-ink: #151515;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+  }
+  .tartan-bar {
+    height: 10px;
+    width: 100%;
+    background: repeating-linear-gradient(
+      90deg,
+      #8b1e24 0 28px,
+      #1b1b1b 28px 34px,
+      #c9a227 34px 37px,
+      #1b1b1b 37px 43px,
+      #1e4d2b 43px 68px,
+      #1b1b1b 68px 74px,
+      #c9a227 74px 77px,
+      #1b1b1b 77px 83px
+    );
+    border-bottom: 1.5px solid var(--gold);
+  }
+  main {
+    max-width: 36rem;
+    margin: 2.5rem auto;
+    padding: 0 1.25rem;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .crest {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+  }
+  h1 {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.75rem;
+    letter-spacing: 0.01em;
+  }
+  .subtitle {
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+  .notice {
+    background: color-mix(in srgb, var(--surface) 75%, var(--gold) 8%);
+    border: 1px solid var(--surface-border);
+    border-left: 4px solid var(--gold);
+    border-radius: 0.6rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+  .notice em {
+    color: var(--ink);
+    font-style: normal;
+    font-weight: 600;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: 0.85rem;
+    padding: 1.2rem 1.25rem;
+    margin: 1rem 0;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.65rem;
+  }
+  .card h2 {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.25rem;
+  }
+  .badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+  }
+  .badge-prod {
+    background: var(--crimson);
+    color: #fff;
+  }
+  .badge-dev {
+    background: var(--emerald);
+    color: #fff;
+  }
+  .dl-row {
+    margin: 0.5rem 0 0.65rem;
+  }
+  a.dl {
+    display: inline-block;
+    padding: 0.6rem 1.15rem;
+    border-radius: 0.5rem;
+    background: var(--emerald);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+    transition: background-color 0.15s ease;
+  }
+  a.dl:hover {
+    background: var(--emerald-hover);
+  }
+  .dev-btn {
+    background: var(--gold);
+    color: var(--gold-ink);
+  }
+  .dev-btn:hover {
+    filter: brightness(0.95);
+  }
+  .direct-link {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    word-break: break-all;
+  }
+  .direct-link a {
+    color: inherit;
+  }
+  .empty {
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
 </style>
 </head>
 <body>
-<h1>Pro Libertate Games</h1>
-<p>Android builds. Allow <em>Install unknown apps</em> for your browser to sideload.</p>
-<div class="card" id="production"><h2>Production</h2><p>Loading…</p></div>
-<div class="card" id="dev"><h2>Dev</h2><p>Loading…</p></div>
+<div class="tartan-bar" aria-hidden="true"></div>
+<main>
+  <header>
+    <svg class="crest" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M12,10 L52,10 L52,31 C52,44 39,53 32,57 C25,53 12,44 12,31 Z" fill="#141414" stroke="#f2c518" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M16,14 L48,14 L48,30.5 C48,41 37.5,48.5 32,52 C26.5,48.5 16,41 16,30.5 Z" fill="none" stroke="rgba(242,197,24,0.6)" stroke-width="1"/>
+      <path d="M21,21 L43,41 M43,21 L21,41" fill="none" stroke="#f7efd8" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M32,19 L35.5,27.5 L44,31 L35.5,34.5 L32,43 L28.5,34.5 L20,31 L28.5,27.5 Z" fill="#f2c518"/>
+      <path d="M32,26.5 L36.5,31 L32,35.5 L27.5,31 Z" fill="#141414"/>
+    </svg>
+    <div>
+      <h1>Pro Libertate Games</h1>
+      <p class="subtitle">Classic card, dice, puzzle &amp; board games for Android</p>
+    </div>
+  </header>
+
+  <p class="notice">Direct Android APK downloads. Enable <em>Install unknown apps</em> for your browser when sideloading.</p>
+
+  <section class="card" id="production">
+    <div class="card-head">
+      <h2>Production</h2>
+      <span class="badge badge-prod">Stable</span>
+    </div>
+    <p class="empty">Loading…</p>
+  </section>
+
+  <section class="card" id="dev">
+    <div class="card-head">
+      <h2>Dev</h2>
+      <span class="badge badge-dev">Preview</span>
+    </div>
+    <p class="empty">Loading…</p>
+  </section>
+</main>
 <script>
 for (const [channel, path] of [["production", "prod"], ["dev", "dev"]]) {
   const box = document.getElementById(channel);
-  const title = box.querySelector("h2").outerHTML;
+  const head = box.querySelector(".card-head");
   fetch(`/${path}/latest.json`, { cache: "no-cache" })
     .then(r => r.ok ? r.json() : Promise.reject())
     .then(j => {
-      box.innerHTML = `${title}<p><a class="dl" href="${j.apkUrl}">Download ${j.tag}</a></p>` +
-        `<small>Always newest: <a href="/${path}/ProLibertateGames.apk">/${path}/ProLibertateGames.apk</a></small>`;
+      box.replaceChildren(head);
+      const row = document.createElement("p");
+      row.className = "dl-row";
+      const dl = document.createElement("a");
+      dl.className = channel === "dev" ? "dl dev-btn" : "dl";
+      dl.href = j.apkUrl;
+      dl.textContent = `Download ${j.tag}`;
+      row.appendChild(dl);
+
+      const small = document.createElement("small");
+      small.className = "direct-link";
+      small.append("Direct permalink: ");
+      const direct = document.createElement("a");
+      direct.href = `/${path}/ProLibertateGames.apk`;
+      direct.textContent = `/${path}/ProLibertateGames.apk`;
+      small.appendChild(direct);
+
+      box.append(row, small);
     })
-    .catch(() => { box.innerHTML = `${title}<p>No build published yet.</p>`; });
+    .catch(() => {
+      box.replaceChildren(head);
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = "No build published yet.";
+      box.appendChild(p);
+    });
 }
 </script>
 </body>

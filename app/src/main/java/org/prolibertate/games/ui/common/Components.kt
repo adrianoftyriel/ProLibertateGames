@@ -1,6 +1,9 @@
 package org.prolibertate.games.ui.common
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -156,7 +161,16 @@ fun PlayingCardView(
     onClick: (() -> Unit)? = null,
 ) {
     val cornerShape = RoundedCornerShape(width * 0.12f)
-    val effectiveElevation = if (selected) maxOf(elevation, 4.dp) else elevation
+    val effectiveElevation by animateDpAsState(
+        targetValue = if (selected) maxOf(elevation, 4.dp) else elevation,
+        animationSpec = tween(durationMillis = 140),
+        label = "cardElevation",
+    )
+    val selectScale by animateFloatAsState(
+        targetValue = if (selected) 1.04f else 1f,
+        animationSpec = tween(durationMillis = 140),
+        label = "cardSelectScale",
+    )
     val isSpecial = card.rank == Rank.WIZARD || card.rank == Rank.JESTER
     val borderWidth = if (selected) 2.5.dp else if (isSpecial) 1.2.dp else 1.dp
     val borderColor = when {
@@ -169,6 +183,10 @@ fun PlayingCardView(
         modifier = modifier
             .width(width)
             .aspectRatio(CARD_ASPECT)
+            .graphicsLayer {
+                scaleX = selectScale
+                scaleY = selectScale
+            }
             .shadow(effectiveElevation, cornerShape)
             .clip(cornerShape)
             .then(

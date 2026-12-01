@@ -48,6 +48,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +72,9 @@ import org.prolibertate.games.score.ScorekeeperRepository
 import org.prolibertate.games.settings.Settings
 import org.prolibertate.games.settings.SettingsRepository
 import org.prolibertate.games.settings.YahtzeeStatsRepository
+import org.prolibertate.games.ui.audio.LocalSoundPlayer
+import org.prolibertate.games.ui.audio.NoOpSoundPlayer
+import org.prolibertate.games.ui.audio.SoundPlayer
 import org.prolibertate.games.ui.game.LocalCardSpeed
 import org.prolibertate.games.ui.theme.CelticFontFamily
 import org.prolibertate.games.ui.theme.IconBadge
@@ -96,6 +100,7 @@ class AppEnv(
     /** Games in progress, kept between sessions. */
     val saves: SavedGameStore,
     val yahtzeeStats: YahtzeeStatsRepository,
+    val soundPlayer: SoundPlayer = NoOpSoundPlayer,
 )
 
 /**
@@ -179,9 +184,14 @@ fun AppRoot(env: AppEnv) {
         val scaledDensity = remember(density, settings.textScale) {
             Density(density.density, density.fontScale * settings.textScale)
         }
+        LaunchedEffect(settings.soundEnabled) {
+            env.soundPlayer.enabled = settings.soundEnabled
+        }
+
         CompositionLocalProvider(
             LocalCardSpeed provides settings.animationSpeed,
             LocalDensity provides scaledDensity,
+            LocalSoundPlayer provides env.soundPlayer,
         ) {
             AppContent(
                 env = env,
