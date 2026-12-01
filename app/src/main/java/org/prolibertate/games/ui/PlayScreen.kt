@@ -123,6 +123,9 @@ import org.prolibertate.games.net.MatchSaver
 import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.settings.Settings
+import org.prolibertate.games.ui.audio.LocalSoundPlayer
+import org.prolibertate.games.ui.audio.SoundCue
+import org.prolibertate.games.ui.audio.transitionSoundCue
 import org.prolibertate.games.ui.game.BackgammonScreen
 import org.prolibertate.games.ui.game.catan.CatanScreen
 import org.prolibertate.games.ui.game.CheckersScreen
@@ -774,6 +777,38 @@ private fun <S : Any, M : Any> StartMatch(
     // again (solitaire's "new deal") builds a fresh controller under the same
     // route, and that one must not be put back to where the last one stood.
     val resume = remember(route) { mutableStateOf(route.resumeState) }
+    val soundPlayer = LocalSoundPlayer.current
+
+    LaunchedEffect(controller, route.gameId) {
+        var previous: Any? = null
+        controller.state.collect { next ->
+            if (next != null) {
+                val prev = previous
+                if (prev != null && next != prev) {
+                    soundPlayer.play(transitionSoundCue(route.gameId, prev, next))
+                }
+                previous = next
+            }
+        }
+    }
+    LaunchedEffect(controller) {
+        var wasFinished = controller.finished.value
+        controller.finished.collect { isFinished ->
+            if (!wasFinished && isFinished) {
+                soundPlayer.play(SoundCue.WIN_CHIME)
+            }
+            wasFinished = isFinished
+        }
+    }
+    LaunchedEffect(controller) {
+        var lastNotice = controller.notice.value
+        controller.notice.collect { current ->
+            if (current != null && current != lastNotice) {
+                soundPlayer.play(SoundCue.ERROR_THUD)
+            }
+            lastNotice = current
+        }
+    }
 
     LaunchedEffect(controller) {
         if (route.hosting) {

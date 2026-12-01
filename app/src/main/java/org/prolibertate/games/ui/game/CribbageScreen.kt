@@ -1,18 +1,21 @@
 package org.prolibertate.games.ui.game
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -28,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -46,8 +51,10 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
-import org.prolibertate.games.ui.theme.FeltGreenDark
+import org.prolibertate.games.ui.common.drawWoodGrain
+import org.prolibertate.games.ui.theme.Parchment
 import org.prolibertate.games.ui.theme.TeamColours
+import org.prolibertate.games.ui.theme.WallaceGold
 
 /**
  * The cribbage table.
@@ -107,11 +114,10 @@ fun CribbageScreen(
             ) {
                 PegBoard(current, localSeat)
 
-                Box(
+                FeltTableSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .background(FeltGreenDark),
+                        .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     TableArea(current, localSeat, cardWidth)
@@ -178,7 +184,23 @@ fun CribbageScreen(
 
 @Composable
 private fun PegBoard(state: CribbageState, localSeat: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val boardShape = RoundedCornerShape(10.dp)
+    val boardInk = Color(0xFF23190E)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(boardShape)
+            .drawBehind {
+                drawWoodGrain(
+                    baseColor = Color(0xFFDFC191),
+                    grainColor = Color(0xFF8C5B2B),
+                    horizontal = true,
+                )
+            }
+            .border(1.5.dp, Color(0xFF5D3A1A), boardShape)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         (0 until state.options.teamCount).forEach { team ->
             val ours = team == state.options.teamOf(localSeat)
             Row(
@@ -189,11 +211,14 @@ private fun PegBoard(state: CribbageState, localSeat: Int) {
                 Text(
                     text = sideLabel(state, team, localSeat),
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (ours) FontWeight.Bold else FontWeight.Normal,
+                    fontWeight = if (ours) FontWeight.Bold else FontWeight.Medium,
+                    color = boardInk,
                 )
                 Text(
                     text = "${state.scores[team]} of ${state.options.pointsToWin}",
                     style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = boardInk,
                 )
             }
             PegTrack(
@@ -206,41 +231,77 @@ private fun PegBoard(state: CribbageState, localSeat: Int) {
     }
 }
 
-/** One street of the board: the holes, the back peg and the front peg. */
+/** One street of the board: routed groove, 5-hole clusters, skunk marks and 3D pegs. */
 @Composable
 private fun PegTrack(score: Int, previous: Int, target: Int, colour: Color) {
-    val holes = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-    Canvas(modifier = Modifier.fillMaxWidth().height(14.dp)) {
+    val grooveColor = Color(0xFF3E2412).copy(alpha = 0.24f)
+    val holeRimColor = Color(0xFFF6E7CC).copy(alpha = 0.5f)
+    val holeColor = Color(0xFF2E1B0E).copy(alpha = 0.72f)
+    Canvas(modifier = Modifier.fillMaxWidth().height(20.dp)) {
         val middle = size.height / 2f
-        val pegSize = size.height * 0.34f
+        val pegSize = size.height * 0.28f
+        val pad = pegSize + 2f
         val track = size.height * 0.16f
         fun at(points: Int): Float =
-            size.width * (points.coerceIn(0, target).toFloat() / target.toFloat())
+            pad + (size.width - pad * 2f) * (points.coerceIn(0, target).toFloat() / target.toFloat())
 
+        // Routed channel along the wooden street.
         drawLine(
-            color = holes,
-            start = Offset(0f, middle),
-            end = Offset(size.width, middle),
+            color = grooveColor,
+            start = Offset(pad, middle),
+            end = Offset(size.width - pad, middle),
             strokeWidth = track,
         )
-        // A hole every five, as they are grouped on a real board.
+        // Progress indicator to current lead peg.
+        drawLine(
+            color = colour.copy(alpha = 0.75f),
+            start = Offset(pad, middle),
+            end = Offset(at(score), middle),
+            strokeWidth = track * 0.7f,
+        )
+        // Gold skunk / double-skunk threshold ticks.
+        val skunkMarks = when {
+            target >= 121 -> listOf(61, 91)
+            target == 61 -> listOf(31)
+            else -> emptyList()
+        }
+        for (skunk in skunkMarks) {
+            val sx = at(skunk)
+            drawLine(
+                color = WallaceGold,
+                start = Offset(sx, middle - pegSize * 1.15f),
+                end = Offset(sx, middle + pegSize * 1.15f),
+                strokeWidth = 2f,
+            )
+        }
+        // Grouped drilled holes every five points.
         var mark = 5
         while (mark <= target) {
-            drawCircle(color = holes, radius = pegSize * 0.3f, center = Offset(at(mark), middle))
+            val cx = at(mark)
+            drawCircle(color = holeRimColor, radius = pegSize * 0.34f, center = Offset(cx, middle))
+            drawCircle(color = holeColor, radius = pegSize * 0.26f, center = Offset(cx, middle))
             mark += 5
         }
-        drawLine(
-            color = colour,
-            start = Offset(0f, middle),
-            end = Offset(at(score), middle),
-            strokeWidth = track,
-        )
-        drawCircle(
-            color = colour.copy(alpha = 0.45f),
-            radius = pegSize,
-            center = Offset(at(previous), middle),
-        )
-        drawCircle(color = colour, radius = pegSize, center = Offset(at(score), middle))
+        // 3D-shaded pegs (back peg slightly translucent, front peg solid).
+        val pegs = listOf(previous to 0.55f, score to 1f)
+        for ((pts, alpha) in pegs) {
+            val center = Offset(at(pts), middle)
+            drawCircle(
+                color = Color(0x55000000),
+                radius = pegSize * 1.05f,
+                center = Offset(center.x + 1.5f, center.y + 1.5f),
+            )
+            drawCircle(
+                color = colour.copy(alpha = alpha),
+                radius = pegSize,
+                center = center,
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.45f * alpha),
+                radius = pegSize * 0.32f,
+                center = Offset(center.x - pegSize * 0.28f, center.y - pegSize * 0.28f),
+            )
+        }
     }
 }
 
@@ -250,7 +311,7 @@ private fun PegTrack(score: Int, previous: Int, target: Int, colour: Color) {
 
 @Composable
 private fun TableArea(state: CribbageState, localSeat: Int, cardWidth: Dp) {
-    val ink = MaterialTheme.colorScheme.onPrimary
+    val ink = Parchment
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -503,7 +564,13 @@ private fun ShowDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 state.starter?.let {
-                    Text("Starter ${it.label}", style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Starter", style = MaterialTheme.typography.bodySmall)
+                        PlayingCardView(card = it, width = 34.dp)
+                    }
                 }
                 if (state.show.isEmpty()) {
                     Text(
@@ -535,6 +602,7 @@ private fun ShowDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShowEntry(entry: ShowScore, localSeat: Int) {
     val who = when {
@@ -543,14 +611,22 @@ private fun ShowEntry(entry: ShowScore, localSeat: Int) {
         else -> seatLabel(entry.seat, localSeat)
     }
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = "$who — ${entry.cards.joinToString(" ") { it.label }}",
+                text = who,
                 modifier = Modifier.weight(1f),
                 fontWeight = FontWeight.Bold,
             )
             Text(if (entry.counted) "${entry.total}" else "—", fontWeight = FontWeight.Bold)
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            entry.cards.forEach { card ->
+                PlayingCardView(card = card, width = 34.dp)
+            }
         }
         if (!entry.counted) {
             Text(

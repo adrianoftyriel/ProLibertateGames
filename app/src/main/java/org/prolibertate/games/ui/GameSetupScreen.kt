@@ -1,19 +1,27 @@
 package org.prolibertate.games.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.Divider
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,10 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.prolibertate.games.R
+import org.prolibertate.games.ui.theme.IconBadge
+import org.prolibertate.games.ui.theme.iconRes
 import org.prolibertate.games.game.GameCatalog
 import org.prolibertate.games.game.GameDescriptor
 import org.prolibertate.games.game.engine.AiDifficulty
@@ -157,13 +169,36 @@ fun GameSetupScreen(
             modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(descriptor.blurb, style = MaterialTheme.typography.bodyMedium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                IconBadge(
+                    iconRes = descriptor.iconRes(),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    size = 48.dp,
+                    iconSize = 26.dp,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = descriptor.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = descriptor.blurb,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             if (saved != null) {
                 SavedGameBanner(saved, onResume = { onResume(saved) }, onDiscard = onDiscardSaved)
             }
 
-            Divider()
+            HorizontalDivider()
             Text("House rules", fontWeight = FontWeight.Bold)
 
             when (descriptor.id) {
@@ -224,7 +259,7 @@ fun GameSetupScreen(
                 else -> Text("No options yet for this game.")
             }
 
-            Divider()
+            HorizontalDivider()
             // A one-seat game has nobody to play against and no seat anyone
             // could join, so it is offered as itself rather than as a table
             // with every other chair filled by the computer.
@@ -271,15 +306,27 @@ fun GameSetupScreen(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            PrimaryAction(text = if (solo) "Play" else "Play against the computer") {
+            PrimaryAction(
+                text = if (solo) "Play" else "Play against the computer",
+                iconRes = R.drawable.ic_ui_play,
+            ) {
                 onPlayOffline(
                     offlineConfig(descriptor.id, optionsJson, seatCount, playerName, localSeat, aiDifficulty),
                     localSeat,
                 )
             }
             if (!solo) {
-                PrimaryAction(text = "Host a game for others to join") {
-                    onHostOnline(optionsJson, aiDifficulty)
+                OutlinedButton(
+                    onClick = { onHostOnline(optionsJson, aiDifficulty) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_ui_wifi),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Host a game for others to join")
                 }
             }
         }
@@ -1280,7 +1327,14 @@ private fun PyramidOptionsEditor(options: PyramidOptions, onChange: (PyramidOpti
  */
 @Composable
 private fun SavedGameBanner(saved: SavedMatch, onResume: () -> Unit, onDiscard: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)),
+    ) {
         Column(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1294,8 +1348,29 @@ private fun SavedGameBanner(saved: SavedMatch, onResume: () -> Unit, onDiscard: 
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onResume) { Text("Resume") }
-                TextButton(onClick = onDiscard) { Text("Discard") }
+                Button(onClick = onResume) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_ui_play),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Resume")
+                }
+                TextButton(
+                    onClick = onDiscard,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_ui_delete),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Discard")
+                }
             }
         }
     }

@@ -91,6 +91,27 @@ data class CatanStyle(
     val tokenText: Float = 0.34f,
     val portText: Float = 0.27f,
     val knightSize: Float = 0.30f,
+
+    // --- Illustrated map & 2.5D shading accents -----------------------------
+    val seaDeep: Color = Color(0xFF21547A),
+    val seaFoam: Color = Color(0xFFE3F2FD),
+    val terrainAccent: Map<Terrain, Color> = LightTerrainAccents,
+    val tokenRim: Color = Color(0xFFB59B6B),
+    val robberHighlight: Color = Color(0xFF546E7A),
+)
+
+private val LightTerrainAccents = mapOf(
+    Terrain.FOREST to Color(0xFF194222),
+    Terrain.PASTURE to Color(0xFF689F38),
+    Terrain.FIELDS to Color(0xFFC49000),
+    Terrain.HILLS to Color(0xFF7D2E15),
+    Terrain.MOUNTAINS to Color(0xFF45515E),
+    Terrain.DESERT to Color(0xFFC4A86B),
+    Terrain.SEA to Color(0xFF21547A),
+    Terrain.GOLD to Color(0xFFC47F00),
+    Terrain.FOG to Color(0xFF8C97A1),
+    Terrain.VILLAGE to Color(0xFF6B3E87),
+    Terrain.FORTRESS to Color(0xFF262A30),
 )
 
 private val LightCommodities = mapOf(
@@ -161,7 +182,10 @@ private val LightStyle = CatanStyle(
 /** Deeper sea and slightly dimmer land so the board is not a glare at night. */
 private val DarkStyle = LightStyle.copy(
     sea = Color(0xFF14354D),
+    seaDeep = Color(0xFF0A1F30),
+    seaFoam = Color(0xFF7CB2D1),
     terrain = LightStyle.terrain.mapValues { (_, c) -> c.dim(0.82f) },
+    terrainAccent = LightTerrainAccents.mapValues { (_, c) -> c.dim(0.80f) },
     token = Color(0xFFE9DFC4),
 )
 

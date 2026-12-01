@@ -1,6 +1,5 @@
 package org.prolibertate.games.ui.game
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -47,7 +46,8 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
-import org.prolibertate.games.ui.theme.FeltGreenDark
+import org.prolibertate.games.ui.theme.Parchment
+import org.prolibertate.games.ui.theme.WallaceGold
 
 /** What tapping one of your own cards will do once you're holding a card. */
 private enum class PlaceMode(val label: String) {
@@ -110,10 +110,10 @@ fun GolfScreen(
             ) {
                 ScoreLine(current, localSeat)
 
-                Box(
-                    modifier = Modifier.fillMaxWidth().background(FeltGreenDark).padding(6.dp),
-                ) {
-                    StockAndDiscard(current, localSeat, legal, ownCard) { controller.submit(it) }
+                FeltTableSurface(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                        StockAndDiscard(current, localSeat, legal, ownCard) { controller.submit(it) }
+                    }
                 }
 
                 OpponentGrids(current, localSeat, otherCard)
@@ -143,14 +143,18 @@ fun GolfScreen(
                     }
                 }
 
-                OwnGrid(
-                    state = current,
-                    localSeat = localSeat,
-                    cardWidth = ownCard,
-                    legal = legal,
-                    mode = mode,
-                    onMove = { controller.submit(it); mode = PlaceMode.SWAP },
-                )
+                FeltTableSurface(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                        OwnGrid(
+                            state = current,
+                            localSeat = localSeat,
+                            cardWidth = ownCard,
+                            legal = legal,
+                            mode = mode,
+                            onMove = { controller.submit(it); mode = PlaceMode.SWAP },
+                        )
+                    }
+                }
             }
 
             // The card is read before the next one is dealt, so the scoreboard
@@ -268,13 +272,11 @@ private fun StockAndDiscard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Stock", style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary)
+            Text("Stock", style = MaterialTheme.typography.labelSmall, color = Parchment)
             // Drawing the pack rather than one back also means an empty stock
             // now looks empty, where before it showed a card that was not there.
             if (state.stock.isEmpty()) {
-                Text("empty", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimary)
+                Text("empty", style = MaterialTheme.typography.labelSmall, color = Parchment.copy(alpha = 0.75f))
             } else {
                 CardBackStack(count = state.stock.size, width = cardWidth)
             }
@@ -284,8 +286,7 @@ private fun StockAndDiscard(
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Discard", style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary)
+            Text("Discard", style = MaterialTheme.typography.labelSmall, color = Parchment)
             CardPile(cards = state.discard, width = cardWidth)
             if (legal.contains(DrawFromDiscard)) {
                 Button(onClick = { onMove(DrawFromDiscard) }) { Text("Take") }
@@ -294,13 +295,12 @@ private fun StockAndDiscard(
 
         state.drawn?.let { drawn ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Holding", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimary)
+                Text("Holding", style = MaterialTheme.typography.labelSmall, color = Parchment)
                 PlayingCardView(card = drawn, width = cardWidth, selected = true)
                 Text(
                     text = "worth ${golfValue(drawn)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = Parchment,
                 )
             }
         }
@@ -308,7 +308,7 @@ private fun StockAndDiscard(
         if (state.phase == GolfPhase.DRAW && state.turn != localSeat) {
             Text(
                 text = "Seat ${state.turn} is playing…",
-                color = MaterialTheme.colorScheme.onPrimary,
+                color = Parchment,
             )
         }
     }
@@ -328,7 +328,7 @@ private fun OwnGrid(
     val flips = legal.filterIsInstance<DiscardAndFlip>().map { it.index }.toSet()
     val reveals = legal.filterIsInstance<RevealCard>().map { it.index }.toSet()
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = when {
                 state.phase == GolfPhase.SETUP && reveals.isNotEmpty() -> {
@@ -347,6 +347,7 @@ private fun OwnGrid(
                 else -> "Your cards"
             },
             style = MaterialTheme.typography.labelLarge,
+            color = Parchment,
         )
         for (row in 0 until options.rows) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -394,7 +395,7 @@ private fun GridCard(
             .border(
                 width = if (tappable) 3.dp else 0.dp,
                 color = if (tappable) {
-                    MaterialTheme.colorScheme.tertiary
+                    WallaceGold
                 } else {
                     androidx.compose.ui.graphics.Color.Transparent
                 },

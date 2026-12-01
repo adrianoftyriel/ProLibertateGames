@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -33,13 +33,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.prolibertate.games.R
 import org.prolibertate.games.game.catan.BuildingType
 import org.prolibertate.games.game.catan.CatanCk
 import org.prolibertate.games.game.catan.CatanPhase
@@ -49,6 +53,8 @@ import org.prolibertate.games.game.catan.EventFace
 import org.prolibertate.games.game.catan.Good
 import org.prolibertate.games.game.catan.Resource
 import org.prolibertate.games.game.catan.Track
+import org.prolibertate.games.ui.common.DieFaceView
+import org.prolibertate.games.ui.common.DieTone
 
 /*
  * Stateless building blocks for the Katan screen.
@@ -64,8 +70,7 @@ import org.prolibertate.games.game.catan.Track
 // ---------------------------------------------------------------------------
 
 /**
- * One resource as a coloured tile with its count. The hand, the discard picker
- * and the trade pickers all use this, so a resource looks the same everywhere.
+ * One resource as a coloured mini-card with its vector icon and count.
  */
 @Composable
 fun ResourceTile(
@@ -77,40 +82,21 @@ fun ResourceTile(
     style: CatanStyle = LocalCatanStyle.current,
     onClick: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    Column(
-        modifier = modifier
-            .defaultMinSize(minWidth = 56.dp)
-            .clip(shape)
-            .background(style.resource.getValue(resource).copy(alpha = if (enabled) 1f else 0.4f))
-            .border(
-                width = if (selected) 3.dp else 1.dp,
-                color = if (selected) Color.White else Color(0x33000000),
-                shape = shape,
-            )
-            .then(if (onClick != null && enabled) Modifier.clickable { onClick() } else Modifier)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = count.toString(),
-            color = style.resourceInk,
-            fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
-        )
-        Text(
-            text = CatanText.resource(resource),
-            color = style.resourceInk,
-            fontSize = 11.sp,
-            maxLines = 1,
-        )
-    }
+    CatanCardTile(
+        label = CatanText.resource(resource),
+        iconRes = resource.iconRes(),
+        count = count,
+        fill = style.resource.getValue(resource),
+        ink = style.resourceInk,
+        modifier = modifier,
+        selected = selected,
+        enabled = enabled,
+        onClick = onClick,
+    )
 }
 
 /**
- * One card type — a resource or a commodity — as a coloured tile with its count.
- * Cities & Knights hands, discards and trades use this so commodities look the
- * same everywhere.
+ * One card type — a resource or a commodity — as a coloured mini-card with its icon and count.
  */
 @Composable
 fun GoodTile(
@@ -128,24 +114,72 @@ fun GoodTile(
         return
     }
     val commodity = good.commodity!!
+    CatanCardTile(
+        label = CatanText.good(good),
+        iconRes = commodity.iconRes(),
+        count = count,
+        fill = style.commodity.getValue(commodity),
+        ink = style.commodityInk.getValue(commodity),
+        modifier = modifier,
+        selected = selected,
+        enabled = enabled,
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun CatanCardTile(
+    label: String,
+    iconRes: Int,
+    count: Int,
+    fill: Color,
+    ink: Color,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+) {
     val shape = RoundedCornerShape(10.dp)
-    val ink = style.commodityInk.getValue(commodity)
+    val alpha = if (enabled) 1f else 0.4f
+    val top = lerp(fill, Color.White, 0.10f).copy(alpha = alpha)
+    val bottom = lerp(fill, Color.Black, 0.14f).copy(alpha = alpha)
     Column(
         modifier = modifier
             .defaultMinSize(minWidth = 56.dp)
             .clip(shape)
-            .background(style.commodity.getValue(commodity).copy(alpha = if (enabled) 1f else 0.4f))
+            .background(Brush.verticalGradient(listOf(top, fill.copy(alpha = alpha), bottom)))
             .border(
                 width = if (selected) 3.dp else 1.dp,
-                color = if (selected) Color.White else Color(0x33000000),
+                color = if (selected) Color.White else Color(0x44000000),
                 shape = shape,
             )
             .then(if (onClick != null && enabled) Modifier.clickable { onClick() } else Modifier)
             .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text = count.toString(), color = ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-        Text(text = CatanText.good(good), color = ink, fontSize = 11.sp, maxLines = 1)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = ink,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = count.toString(),
+                color = ink,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+            )
+        }
+        Text(
+            text = label,
+            color = ink,
+            fontSize = 10.sp,
+            maxLines = 1,
+        )
     }
 }
 
@@ -220,12 +254,11 @@ fun CatanPlayerCard(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(style.seats[seat % style.seats.size])
-                    .border(1.dp, style.pieceOutline, CircleShape),
+            SeatCrestBadge(
+                seat = seat,
+                seatColor = style.seats[seat % style.seats.size],
+                outline = style.pieceOutline,
+                size = 16.dp,
             )
             CardLine(seats.label(seat), MaterialTheme.typography.labelLarge, FontWeight.Bold)
         }
@@ -235,14 +268,37 @@ fun CatanPlayerCard(
             val cards = CatanCk.goodsCount(state, seat)
             val strength = CatanCk.strength(state, seat)
             if (compact) {
-                CardLine("$cards cards · ⚔$strength", MaterialTheme.typography.bodySmall)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    CardLine("$cards cards ·", MaterialTheme.typography.bodySmall)
+                    Icon(
+                        painter = painterResource(R.drawable.ic_catan_build_raid),
+                        contentDescription = "strength",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    CardLine("$strength", MaterialTheme.typography.bodySmall)
+                }
             } else {
                 CardLine("$cards cards · ${ck.progressCounts[seat]} progress", MaterialTheme.typography.bodySmall)
-                CardLine(
-                    "⚔ ${CatanCk.knightsOf(state, seat).size} · str $strength · " +
-                        "Road ${CatanRules.longestRoadFor(state, seat)}",
-                    MaterialTheme.typography.bodySmall,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_catan_build_raid),
+                        contentDescription = "knights",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    CardLine(
+                        "${CatanCk.knightsOf(state, seat).size} · str $strength · " +
+                            "Road ${CatanRules.longestRoadFor(state, seat)}",
+                        MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             // Trade, politics, science: the three improvement levels.
             CardLine(
@@ -340,27 +396,16 @@ fun CatanDice(
     ) {
         val shown = if (dice.size == 2) dice else listOf(null, null)
         shown.forEachIndexed { index, value ->
-            val face = when {
-                !ck -> Color.White
-                index == 0 -> Color(0xFFFFF176)
-                else -> Color(0xFFEF9A9A)
+            val tone = when {
+                !ck -> DieTone.IVORY
+                index == 0 -> DieTone.YELLOW
+                else -> DieTone.RED
             }
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(face)
-                    .border(1.dp, Color(0x55000000), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = value?.toString() ?: "–",
-                    color = Color(0xFF1C1B1F),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            DieFaceView(
+                face = value,
+                size = 36.dp,
+                tone = tone,
+            )
         }
         if (ck) {
             val gate = when (event) {
@@ -370,21 +415,36 @@ fun CatanDice(
                 EventFace.SHIP -> style.barbarian
                 null -> Color(0x33000000)
             }
+            val shape = RoundedCornerShape(8.dp)
+            val tint = if (event == EventFace.TRADE) Color(0xFF1C1B1F) else Color.White
             Box(
                 modifier = Modifier
-                    .size(width = 52.dp, height = 36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(gate)
-                    .border(1.dp, Color(0x55000000), RoundedCornerShape(8.dp)),
+                    .size(width = 38.dp, height = 36.dp)
+                    .clip(shape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(lerp(gate, Color.White, 0.12f), gate, lerp(gate, Color.Black, 0.14f)),
+                        ),
+                    )
+                    .border(1.5.dp, Color(0x55000000), shape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = if (event == EventFace.SHIP) "⛵ Ship" else CatanText.event(event),
-                    color = if (event == EventFace.TRADE) Color(0xFF1C1B1F) else Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                )
+                if (event != null) {
+                    Icon(
+                        painter = painterResource(event.iconRes()),
+                        contentDescription = CatanText.event(event),
+                        tint = tint,
+                        modifier = Modifier.size(22.dp),
+                    )
+                } else {
+                    Text(
+                        text = "–",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         // Always drawn ("= –" before the first roll) so the row never changes width.
@@ -411,20 +471,37 @@ fun CatanBarbarians(state: CatanState, modifier: Modifier = Modifier, style: Cat
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("⛵", fontSize = 14.sp)
+        Icon(
+            painter = painterResource(R.drawable.ic_catan_barbarian_ship),
+            contentDescription = "Barbarians",
+            tint = style.barbarian,
+            modifier = Modifier.size(18.dp),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
             // The ship starts seven steps out and lands when the last box fills.
             val sailed = BARBARIAN_STEPS_DISPLAY - ck.barbarians
             for (i in 0 until BARBARIAN_STEPS_DISPLAY) {
+                val active = i < sailed
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(10.dp)
                         .clip(RoundedCornerShape(3.dp))
-                        .background(if (i < sailed) style.barbarian else Color(0x33000000)),
+                        .background(if (active) style.barbarian else style.sea.copy(alpha = 0.28f))
+                        .border(
+                            width = if (active) 0.75.dp else 0.dp,
+                            color = if (active) Color(0x55000000) else Color.Transparent,
+                            shape = RoundedCornerShape(3.dp),
+                        ),
                 )
             }
         }
+        Icon(
+            painter = painterResource(R.drawable.ic_catan_city_gate),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp),
+        )
         val verdict = if (defence >= cities) "holds" else "falls"
         Text(
             text = "${CatanText.barbarianSteps(ck.barbarians)} · knights $defence v. $cities cities ($verdict)",
@@ -650,7 +727,7 @@ private fun seaAwards(state: CatanState, seat: Int, compact: Boolean): List<Stri
     val sea = state.sea ?: return emptyList()
     return buildList {
         if (sea.cloth.isNotEmpty()) add(if (compact) "${sea.cloth[seat]}c" else "Cloth ${sea.cloth[seat]}")
-        if (sea.canalDug.isNotEmpty()) add(if (compact) "${sea.canalDug[seat]}⛏" else "Dug ${sea.canalDug[seat]}")
+        if (sea.canalDug.isNotEmpty()) add(if (compact) "${sea.canalDug[seat]}d" else "Dug ${sea.canalDug[seat]}")
         if (sea.wonders.isNotEmpty()) add(if (compact) "W${sea.wonders[seat]}" else "Wonder ${sea.wonders[seat]}/4")
         if (seat in sea.harbourSeats) add(if (compact) "3:1" else "Harbour 3:1")
     }

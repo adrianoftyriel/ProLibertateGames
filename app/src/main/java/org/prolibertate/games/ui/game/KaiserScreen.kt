@@ -3,7 +3,6 @@ package org.prolibertate.games.ui.game
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,7 +57,6 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.PrimaryAction
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.PlayingCardView
-import org.prolibertate.games.ui.theme.FeltGreenDark
 
 /**
  * The Kaiser table.
@@ -116,11 +114,10 @@ fun KaiserScreen(
             ) {
                 ScoreBar(current, localSeat)
 
-                Box(
+                FeltTableSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .background(FeltGreenDark),
+                        .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     TrickArea(current, localSeat, cardWidth, trickHoldMillis)

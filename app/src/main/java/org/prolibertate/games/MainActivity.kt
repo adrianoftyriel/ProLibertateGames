@@ -13,6 +13,7 @@ import org.prolibertate.games.settings.SettingsRepository
 import org.prolibertate.games.settings.YahtzeeStatsRepository
 import org.prolibertate.games.ui.AppEnv
 import org.prolibertate.games.ui.AppRoot
+import org.prolibertate.games.ui.audio.AndroidSoundPlayer
 import org.prolibertate.games.ui.theme.ProLibertateTheme
 import org.prolibertate.games.update.Updater
 import java.io.File
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
             peerId = peerId,
             saves = SavedGameStore(File(filesDir, "saved-games")),
             yahtzeeStats = YahtzeeStatsRepository(applicationContext),
+            soundPlayer = AndroidSoundPlayer(applicationContext),
         )
 
         setContent {
@@ -71,6 +73,7 @@ class MainActivity : ComponentActivity() {
         if (::env.isInitialized) {
             env.lobby.stop()
             env.scoreSession.stop()
+            env.soundPlayer.release()
         }
     }
 }

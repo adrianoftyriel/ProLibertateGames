@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,9 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.prolibertate.games.R
 import org.prolibertate.games.game.catan.CatanMove
 import org.prolibertate.games.game.catan.CatanState
 import org.prolibertate.games.game.catan.CounterTrade
@@ -282,7 +285,20 @@ private fun TradeBoardFrame(
                 }
                 HorizontalDivider()
                 TintedRow(topTint, topLabel, topRow)
-                Text("⇣   ⇣   ⇣", modifier = Modifier.align(Alignment.CenterHorizontally), fontSize = 14.sp)
+                Row(
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(3) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_catan_hud_hide),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
                 TintedRow(bottomTint, bottomLabel, bottomRow)
             }
             Column(
@@ -292,12 +308,12 @@ private fun TradeBoardFrame(
             ) {
                 // Always three slots, so the column does not shift when there is nothing to hide.
                 if (onHide != null) {
-                    HudRoundButton("▾", caption = CatanText.HIDE, diameter = 48.dp, onClick = onHide)
+                    HudRoundButton(R.drawable.ic_catan_hud_hide, caption = CatanText.HIDE, diameter = 48.dp, onClick = onHide)
                 } else {
                     Box(Modifier.size(48.dp))
                 }
-                HudRoundButton("✕", caption = CatanText.DENY, enabled = denyEnabled, tint = Color(0xFFC62828), diameter = 52.dp, onClick = onDeny)
-                HudRoundButton("✓", caption = CatanText.ACCEPT, enabled = acceptEnabled, tint = Color(0xFF2E7D32), diameter = 60.dp, onClick = onAccept)
+                HudRoundButton(R.drawable.ic_catan_hud_cancel, caption = CatanText.DENY, enabled = denyEnabled, tint = Color(0xFFC62828), diameter = 52.dp, onClick = onDeny)
+                HudRoundButton(R.drawable.ic_catan_hud_confirm, caption = CatanText.ACCEPT, enabled = acceptEnabled, tint = Color(0xFF2E7D32), diameter = 60.dp, onClick = onAccept)
             }
         }
     }
@@ -399,16 +415,22 @@ private fun RivalButtons(
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         rivals.forEach { rival ->
             val picked = chosen == rival
+            val seatColor = style.seats[rival % style.seats.size]
             Box(
                 Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(style.seats[rival])
+                    .background(seatColor)
                     .border(if (picked) 4.dp else 1.dp, if (picked) Color.White else Color(0x55000000), CircleShape)
                     .clickable { onTap(rival) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(seats.label(rival).take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    seats.label(rival).take(1).uppercase(),
+                    color = seatInkColor(seatColor),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                )
             }
         }
     }

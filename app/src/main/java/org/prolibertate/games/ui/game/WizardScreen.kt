@@ -4,6 +4,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,8 +19,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,9 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -58,7 +64,9 @@ import org.prolibertate.games.game.wizard.isWizardCard
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.PlayingCardView
-import org.prolibertate.games.ui.theme.FeltGreenDark
+import org.prolibertate.games.ui.common.iconRes
+import org.prolibertate.games.ui.theme.CardBlack
+import org.prolibertate.games.ui.theme.CardRed
 
 /**
  * The Wizard table.
@@ -115,11 +123,10 @@ fun WizardScreen(
                 RoundBar(current, localSeat)
                 BidTally(current, localSeat)
 
-                Box(
+                FeltTableSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .background(FeltGreenDark),
+                        .weight(1f),
                 ) {
                     TrickArea(current, localSeat, cardWidth, trickHoldMillis)
                 }
@@ -152,7 +159,7 @@ private fun RoundBar(state: WizardState, localSeat: Int) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Round ${state.round + 1} of ${state.options.totalRounds()}" +
                     " — ${state.cardsThisRound} card(s)",
@@ -163,13 +170,46 @@ private fun RoundBar(state: WizardState, localSeat: Int) {
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = state.trump?.let { "Trump ${it.symbol}" } ?: "No trump",
-                fontWeight = FontWeight.Bold,
-            )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val pillShape = RoundedCornerShape(8.dp)
+            Row(
+                modifier = Modifier
+                    .clip(pillShape)
+                    .background(Color(0xFFFFFDF8))
+                    .border(1.dp, Color(0x33000000), pillShape)
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val suit = state.trump
+                if (suit != null) {
+                    val suitColor = if (suit.isRed) CardRed else CardBlack
+                    Icon(
+                        painter = painterResource(suit.iconRes()),
+                        contentDescription = suit.name,
+                        tint = suitColor,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Trump",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = CardBlack,
+                    )
+                } else {
+                    Text(
+                        text = "No trump",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = CardBlack,
+                    )
+                }
+            }
             state.trumpCard?.let {
-                Text("Turned ${it.label}", style = MaterialTheme.typography.bodySmall)
+                PlayingCardView(card = it, width = 34.dp)
             }
         }
     }

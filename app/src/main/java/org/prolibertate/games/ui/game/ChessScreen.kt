@@ -1,6 +1,7 @@
 package org.prolibertate.games.ui.game
 
 import org.prolibertate.games.ui.LocalEndGameHandle
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,12 +14,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,7 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,13 +52,15 @@ import org.prolibertate.games.game.chess.seatIsWhite
 import org.prolibertate.games.game.chess.squareName
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
+import org.prolibertate.games.ui.common.chessPieceIconRes
+import org.prolibertate.games.ui.theme.WallaceGold
 
 /** Board colours, kept off the theme so the board reads the same in either mode. */
 private val LightSquare = Color(0xFFEEDAB4)
 private val DarkSquare = Color(0xFF9A7248)
+private val WalnutFrame = Color(0xFF4E342E)
 private val SelectedSquare = Color(0x8830C030)
 private val LastMoveSquare = Color(0x55FFC107)
-private val CheckSquare = Color(0x99D32F2F)
 private val MoveDot = Color(0x66000000)
 
 /**
@@ -247,28 +252,43 @@ private fun Board(
     side: Dp,
     onTap: (Int) -> Unit,
 ) {
-    val squareSide = side / 8
+    val innerSide = (side - 10.dp).coerceAtLeast(160.dp)
+    val squareSide = innerSide / 8
     val destinations = legalFromSelected.map { it.to }.toSet()
     val checkedKing = if (ChessRules.inCheck(state)) state.kingSquare(state.whiteToMove) else null
+    val frameShape = RoundedCornerShape(6.dp)
 
-    Column(modifier = Modifier.size(side).border(2.dp, DarkSquare)) {
-        for (row in 0 until 8) {
-            Row(modifier = Modifier.weight(1f)) {
-                for (column in 0 until 8) {
-                    val display = row * 8 + column
-                    // Turning the board round is one subtraction, so the rest of
-                    // the screen never has to think about which side is which.
-                    val square = if (flipped) 63 - display else display
-                    Square(
-                        state = state,
-                        square = square,
-                        squareSide = squareSide,
-                        selected = square == selected,
-                        isDestination = square in destinations,
-                        inCheck = square == checkedKing,
-                        modifier = Modifier.weight(1f).fillMaxSize(),
-                        onTap = { onTap(square) },
-                    )
+    Box(
+        modifier = Modifier
+            .size(side)
+            .clip(frameShape)
+            .background(WalnutFrame)
+            .border(1.dp, Color(0x66000000), frameShape)
+            .padding(4.dp)
+            .border(1.dp, WallaceGold.copy(alpha = 0.40f))
+            .padding(1.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            for (row in 0 until 8) {
+                Row(modifier = Modifier.weight(1f)) {
+                    for (column in 0 until 8) {
+                        val display = row * 8 + column
+                        // Turning the board round is one subtraction, so the rest of
+                        // the screen never has to think about which side is which.
+                        val square = if (flipped) 63 - display else display
+                        Square(
+                            state = state,
+                            square = square,
+                            squareSide = squareSide,
+                            selected = square == selected,
+                            isDestination = square in destinations,
+                            inCheck = square == checkedKing,
+                            showRankLabel = column == 0,
+                            showFileLabel = row == 7,
+                            modifier = Modifier.weight(1f).fillMaxSize(),
+                            onTap = { onTap(square) },
+                        )
+                    }
                 }
             }
         }
@@ -283,6 +303,8 @@ private fun Square(
     selected: Boolean,
     isDestination: Boolean,
     inCheck: Boolean,
+    showRankLabel: Boolean,
+    showFileLabel: Boolean,
     modifier: Modifier,
     onTap: () -> Unit,
 ) {
@@ -294,19 +316,30 @@ private fun Square(
         modifier = modifier
             .background(if (isLightSquare(square)) LightSquare else DarkSquare)
             .then(if (touchedByLastMove) Modifier.background(LastMoveSquare) else Modifier)
-            .then(if (inCheck) Modifier.background(CheckSquare) else Modifier)
+            .then(
+                if (inCheck) {
+                    Modifier.background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xD9D32F2F),
+                                Color(0x44D32F2F),
+                                Color.Transparent,
+                            ),
+                        ),
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .then(if (selected) Modifier.background(SelectedSquare) else Modifier)
             .clickable { onTap() },
         contentAlignment = Alignment.Center,
     ) {
         if (piece != null) {
-            Text(
-                text = piece.glyph,
-                fontSize = (squareSide.value * 0.78f).sp,
-                // The glyphs carry their own colour, but an outline colour keeps
-                // white pieces visible on the light squares.
-                color = if (piece.white) Color(0xFFFFFFFF) else Color(0xFF101010),
-                modifier = Modifier.padding(bottom = squareSide * 0.08f),
+            Image(
+                painter = painterResource(chessPieceIconRes(piece)),
+                contentDescription = null,
+                modifier = Modifier.size(squareSide * 0.86f),
             )
         }
         if (isDestination) {
@@ -327,19 +360,21 @@ private fun Square(
                 )
             }
         }
-        // Coordinates on the outer files and ranks, as a printed board has.
-        if (fileOf(square) == 0) {
+        // Coordinates on the visual left and bottom outer edges, even when flipped.
+        if (showRankLabel) {
             Text(
                 text = "${rankOf(square) + 1}",
                 fontSize = (squareSide.value * 0.2f).sp,
+                fontWeight = FontWeight.SemiBold,
                 color = if (isLightSquare(square)) DarkSquare else LightSquare,
                 modifier = Modifier.align(Alignment.TopStart).padding(1.dp),
             )
         }
-        if (rankOf(square) == 0) {
+        if (showFileLabel) {
             Text(
                 text = "${'a' + fileOf(square)}",
                 fontSize = (squareSide.value * 0.2f).sp,
+                fontWeight = FontWeight.SemiBold,
                 color = if (isLightSquare(square)) DarkSquare else LightSquare,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(1.dp),
             )
@@ -400,10 +435,15 @@ private fun PromotionDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 order.forEach { kind ->
                     val move = choices.firstOrNull { it.promotion == kind } ?: return@forEach
-                    Button(onClick = { onPick(move) }, modifier = Modifier.width(64.dp)) {
-                        Text(
-                            text = Piece(kind, white).glyph,
-                            fontSize = 24.sp,
+                    FilledTonalButton(
+                        onClick = { onPick(move) },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
+                        modifier = Modifier.size(58.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(chessPieceIconRes(Piece(kind, white))),
+                            contentDescription = kind.name.lowercase(),
+                            modifier = Modifier.size(40.dp),
                         )
                     }
                 }

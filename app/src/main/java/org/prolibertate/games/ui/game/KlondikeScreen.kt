@@ -1,10 +1,5 @@
 package org.prolibertate.games.ui.game
 
-import org.prolibertate.games.ui.LocalEndGameHandle
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,11 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.prolibertate.games.R
 import org.prolibertate.games.game.cards.Card
 import org.prolibertate.games.game.klondike.Draw
 import org.prolibertate.games.game.klondike.KlondikeMove
@@ -47,9 +42,6 @@ import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.CARD_ASPECT
 import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
-import org.prolibertate.games.ui.theme.FeltGreenDark
-import org.prolibertate.games.ui.theme.Parchment
-import org.prolibertate.games.ui.theme.WallaceGold
 
 private const val TITLE = "Klondike"
 
@@ -107,8 +99,10 @@ fun KlondikeScreen(
     if (current == null) {
         ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
             Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
-            abandoned?.let { LeftTableDialog(it, onExit, controller::dismissAbandoned) }
-            if (confirmingEnd) EndTableDialog(onExit) { confirmingEnd = false }
+            abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
+            if (confirmingEnd) {
+                PatienceEndDialog("The deal is left as it stands.", onExit) { confirmingEnd = false }
+            }
         }
         return
     }
@@ -152,60 +146,72 @@ fun KlondikeScreen(
                 fontWeight = FontWeight.Bold,
             )
 
-            // The homes, along the top where they are being filled towards.
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                current.foundations.forEachIndexed { index, pile ->
-                    Slot(
-                        highlighted = targets.contains(Spot.foundation(index)),
-                        onClick = { take(Spot.foundation(index), 1) },
-                    ) {
-                        pile.lastOrNull()
-                            ?.let { PlayingCardView(card = it, width = CARD_WIDTH) }
-                            ?: Empty(label = foundationSuit(index).symbol)
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                current.tableau.forEachIndexed { index, pile ->
-                    ColumnOfCards(
-                        pile = pile,
-                        held = held,
-                        index = index,
-                        isTarget = targets.contains(Spot.tableau(index)),
-                        onTap = { count -> take(Spot.tableau(index), count) },
-                    )
-                }
-            }
-
-            // The pack sits at the bottom left, under the hand that turns it.
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Slot(
-                    highlighted = false,
-                    onClick = {
-                        if (canDraw) {
-                            controller.submit(Draw)
-                        } else if (canRedeal) {
-                            controller.submit(Redeal)
-                        }
-                    },
+            FeltTableSurface(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (current.stock.isNotEmpty()) {
-                        CardBackView(width = CARD_WIDTH)
-                    } else {
-                        Empty(label = if (canRedeal) "↻" else "")
+                    // The homes, along the top where they are being filled towards.
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        current.foundations.forEachIndexed { index, pile ->
+                            TableSlot(
+                                highlighted = targets.contains(Spot.foundation(index)),
+                                width = CARD_WIDTH,
+                                onClick = { take(Spot.foundation(index), 1) },
+                            ) {
+                                pile.lastOrNull()
+                                    ?.let { PlayingCardView(card = it, width = CARD_WIDTH) }
+                                    ?: EmptySpace(width = CARD_WIDTH, suit = foundationSuit(index))
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        current.tableau.forEachIndexed { index, pile ->
+                            ColumnOfCards(
+                                pile = pile,
+                                held = held,
+                                index = index,
+                                isTarget = targets.contains(Spot.tableau(index)),
+                                onTap = { count -> take(Spot.tableau(index), count) },
+                            )
+                        }
+                    }
+
+                    // The pack sits at the bottom left, under the hand that turns it.
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TableSlot(
+                            highlighted = false,
+                            width = CARD_WIDTH,
+                            onClick = {
+                                if (canDraw) {
+                                    controller.submit(Draw)
+                                } else if (canRedeal) {
+                                    controller.submit(Redeal)
+                                }
+                            },
+                        ) {
+                            if (current.stock.isNotEmpty()) {
+                                CardBackView(width = CARD_WIDTH)
+                            } else {
+                                EmptySpace(
+                                    width = CARD_WIDTH,
+                                    iconRes = if (canRedeal) R.drawable.ic_ui_sync else null,
+                                )
+                            }
+                        }
+                        WasteFan(
+                            waste = current.waste,
+                            fanned = minOf(current.options.drawCount, MAX_FANNED),
+                            highlighted = held?.first == Spot.waste,
+                            onTap = { take(Spot.waste, 1) },
+                        )
                     }
                 }
-                WasteFan(
-                    waste = current.waste,
-                    fanned = minOf(current.options.drawCount, MAX_FANNED),
-                    highlighted = held?.first == Spot.waste,
-                    onTap = { take(Spot.waste, 1) },
-                )
             }
 
             if (finished) {
@@ -220,8 +226,10 @@ fun KlondikeScreen(
             }
         }
 
-        abandoned?.let { LeftTableDialog(it, onExit, controller::dismissAbandoned) }
-        if (confirmingEnd) EndTableDialog(onExit) { confirmingEnd = false }
+        abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
+        if (confirmingEnd) {
+            PatienceEndDialog("The deal is left as it stands.", onExit) { confirmingEnd = false }
+        }
     }
 }
 
@@ -242,7 +250,9 @@ private fun ColumnOfCards(
 ) {
     val total = pile.faceDown.size + pile.faceUp.size
     if (total == 0) {
-        Slot(highlighted = isTarget, onClick = { onTap(1) }) { Empty() }
+        TableSlot(highlighted = isTarget, width = CARD_WIDTH, onClick = { onTap(1) }) {
+            EmptySpace(width = CARD_WIDTH)
+        }
         return
     }
     Box(
@@ -260,10 +270,11 @@ private fun ColumnOfCards(
             // Taking a card takes everything resting on it.
             val count = pile.faceUp.size - depth
             val row = pile.faceDown.size + depth
-            Slot(
+            TableSlot(
                 modifier = Modifier.offset(y = STACK_STEP * row),
                 highlighted = held == (Spot.tableau(index) to count) ||
                     (depth == pile.faceUp.lastIndex && isTarget),
+                width = CARD_WIDTH,
                 onClick = { onTap(count) },
             ) { PlayingCardView(card = card, width = CARD_WIDTH) }
         }
@@ -286,80 +297,20 @@ private fun WasteFan(
 ) {
     val shown = waste.takeLast(fanned)
     if (shown.isEmpty()) {
-        Slot(highlighted = false, onClick = onTap) { Empty() }
+        TableSlot(highlighted = false, width = CARD_WIDTH, onClick = onTap) {
+            EmptySpace(width = CARD_WIDTH)
+        }
         return
     }
     Box(modifier = Modifier.width(CARD_WIDTH + FAN_STEP * (shown.size - 1))) {
         shown.forEachIndexed { position, card ->
             val isTop = position == shown.lastIndex
-            Slot(
+            TableSlot(
                 modifier = Modifier.offset(x = FAN_STEP * position),
                 highlighted = isTop && highlighted,
+                width = CARD_WIDTH,
                 onClick = { if (isTop) onTap() },
             ) { PlayingCardView(card = card, width = CARD_WIDTH) }
         }
     }
-}
-
-@Composable
-private fun Slot(
-    highlighted: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .width(CARD_WIDTH)
-            .border(
-                border = BorderStroke(if (highlighted) 3.dp else 0.dp, WallaceGold),
-                shape = RoundedCornerShape(4.dp),
-            )
-            .clickable { onClick() },
-    ) {
-        content()
-    }
-}
-
-/** An empty place on the table, drawn so it can still be tapped into. */
-@Composable
-private fun Empty(label: String = "") {
-    Box(
-        modifier = Modifier
-            .width(CARD_WIDTH)
-            .height(CARD_HEIGHT)
-            .background(FeltGreenDark, RoundedCornerShape(4.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (label.isNotEmpty()) {
-            Text(label, color = Parchment.copy(alpha = 0.5f))
-        }
-    }
-}
-
-@Composable
-private fun EndTableDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
-        text = { Text("The deal is left as it stands.") },
-        confirmButton = {
-            // Ending a game on purpose also forgets the saved position: only
-            // leaving the table keeps it to be picked up again.
-            val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
-        },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
-    )
-}
-
-@Composable
-private fun LeftTableDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onStay,
-        title = { Text("The game has ended") },
-        text = { Text(notice) },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the table") } },
-    )
 }

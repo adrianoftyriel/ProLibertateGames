@@ -1,15 +1,28 @@
 package org.prolibertate.games.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -19,16 +32,23 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,7 +72,14 @@ import org.prolibertate.games.score.ScorekeeperRepository
 import org.prolibertate.games.settings.Settings
 import org.prolibertate.games.settings.SettingsRepository
 import org.prolibertate.games.settings.YahtzeeStatsRepository
+import org.prolibertate.games.ui.audio.LocalSoundPlayer
+import org.prolibertate.games.ui.audio.NoOpSoundPlayer
+import org.prolibertate.games.ui.audio.SoundPlayer
 import org.prolibertate.games.ui.game.LocalCardSpeed
+import org.prolibertate.games.ui.theme.CelticFontFamily
+import org.prolibertate.games.ui.theme.IconBadge
+import org.prolibertate.games.ui.theme.TartanAccentBar
+import org.prolibertate.games.ui.theme.iconRes
 import org.prolibertate.games.update.UpdateChannel
 import org.prolibertate.games.update.Updater
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +100,7 @@ class AppEnv(
     /** Games in progress, kept between sessions. */
     val saves: SavedGameStore,
     val yahtzeeStats: YahtzeeStatsRepository,
+    val soundPlayer: SoundPlayer = NoOpSoundPlayer,
 )
 
 /**
@@ -156,9 +184,14 @@ fun AppRoot(env: AppEnv) {
         val scaledDensity = remember(density, settings.textScale) {
             Density(density.density, density.fontScale * settings.textScale)
         }
+        LaunchedEffect(settings.soundEnabled) {
+            env.soundPlayer.enabled = settings.soundEnabled
+        }
+
         CompositionLocalProvider(
             LocalCardSpeed provides settings.animationSpeed,
             LocalDensity provides scaledDensity,
+            LocalSoundPlayer provides env.soundPlayer,
         ) {
             AppContent(
                 env = env,
@@ -192,100 +225,120 @@ private fun AppContent(
     push: (Route) -> Unit,
     pop: () -> Unit,
 ) {
-    when (val route = stack.last()) {
-        is Route.Menu -> MainMenuScreen(
-            // Dev builds show the games that are not finished yet; production
-            // releases list only what can actually be played.
-            showComingSoon = showComingSoon,
-            hasSaved = savedGames(env, stack).isNotEmpty(),
-            onResume = { push(Route.Resume) },
-            onPickSection = { push(Route.Section(it)) },
-            onJoinGame = { push(Route.Lobby(gameId = "", optionsJson = "{}", hosting = false)) },
-            onScorekeeper = { push(Route.Scorekeeper) },
-            onSettings = { push(Route.Settings) },
-        )
-
-        is Route.Section -> SectionScreen(
-            menu = route.menu,
-            showComingSoon = showComingSoon,
-            onPickGame = { push(Route.Setup(it.id)) },
-            onPickSection = { push(Route.Section(it)) },
-            onBack = pop,
-        )
-
-        is Route.Resume -> {
-            // Bumped when a game is deleted, so the list is read again.
-            var deletions by remember(route) { mutableIntStateOf(0) }
-            val saved by produceState(emptyList<SavedMatch>(), route, deletions) {
-                value = withContext(Dispatchers.IO) { env.saves.all() }
+    val hasSaved = savedGames(env, stack).isNotEmpty()
+    AnimatedContent(
+        targetState = stack.last(),
+        transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
+        contentKey = { route ->
+            when (route) {
+                is Route.Menu -> "menu"
+                is Route.Section -> "section:${route.menu}"
+                is Route.Setup -> "setup:${route.gameId}"
+                is Route.Lobby -> "lobby:${route.hosting}"
+                is Route.Play -> "play:${route.gameId}"
+                is Route.Resume -> "resume"
+                is Route.Settings -> "settings"
+                is Route.Scorekeeper -> "scorekeeper"
             }
-            ResumeScreen(
-                saved = saved,
-                onResume = { match ->
-                    push(Route.Play(match.gameId, match.config, true, match.localSeat, match.stateJson))
-                },
-                onDelete = { match ->
-                    env.saves.clear(match.gameId)
-                    deletions++
-                },
+        },
+        label = "appRouteTransition",
+    ) { route ->
+        when (route) {
+            is Route.Menu -> MainMenuScreen(
+                // Dev builds show the games that are not finished yet; production
+                // releases list only what can actually be played.
+                showComingSoon = showComingSoon,
+                hasSaved = hasSaved,
+                onResume = { push(Route.Resume) },
+                onPickSection = { push(Route.Section(it)) },
+                onJoinGame = { push(Route.Lobby(gameId = "", optionsJson = "{}", hosting = false)) },
+                onScorekeeper = { push(Route.Scorekeeper) },
+                onSettings = { push(Route.Settings) },
+            )
+
+            is Route.Section -> SectionScreen(
+                menu = route.menu,
+                showComingSoon = showComingSoon,
+                onPickGame = { push(Route.Setup(it.id)) },
+                onPickSection = { push(Route.Section(it)) },
                 onBack = pop,
             )
-        }
 
-        is Route.Settings -> SettingsScreen(
-            env = env,
-            settings = settings,
-            onBack = { pop() },
-        )
-
-        is Route.Scorekeeper -> ScorekeeperScreen(
-            repository = env.scorekeeper,
-            session = env.scoreSession,
-            playerName = settings.displayName,
-            onBack = { pop() },
-        )
-
-        is Route.Setup -> {
-            // Bumped when the saved game is thrown away, so the banner goes with it.
-            var discards by remember(route) { mutableIntStateOf(0) }
-            val saved by produceState<SavedMatch?>(null, route, discards) {
-                value = withContext(Dispatchers.IO) { env.saves.load(route.gameId) }
+            is Route.Resume -> {
+                // Bumped when a game is deleted, so the list is read again.
+                var deletions by remember(route) { mutableIntStateOf(0) }
+                val saved by produceState(emptyList<SavedMatch>(), route, deletions) {
+                    value = withContext(Dispatchers.IO) { env.saves.all() }
+                }
+                ResumeScreen(
+                    saved = saved,
+                    onResume = { match ->
+                        push(Route.Play(match.gameId, match.config, true, match.localSeat, match.stateJson))
+                    },
+                    onDelete = { match ->
+                        env.saves.clear(match.gameId)
+                        deletions++
+                    },
+                    onBack = pop,
+                )
             }
-            GameSetupScreen(
-                descriptor = GameCatalog.byId(route.gameId)!!,
+
+            is Route.Settings -> SettingsScreen(
+                env = env,
+                settings = settings,
+                onBack = { pop() },
+            )
+
+            is Route.Scorekeeper -> ScorekeeperScreen(
+                repository = env.scorekeeper,
+                session = env.scoreSession,
+                playerName = settings.displayName,
+                keepScreenOn = settings.keepScreenOnInScorekeeper,
+                onBack = { pop() },
+            )
+
+            is Route.Setup -> {
+                // Bumped when the saved game is thrown away, so the banner goes with it.
+                var discards by remember(route) { mutableIntStateOf(0) }
+                val saved by produceState<SavedMatch?>(null, route, discards) {
+                    value = withContext(Dispatchers.IO) { env.saves.load(route.gameId) }
+                }
+                GameSetupScreen(
+                    descriptor = GameCatalog.byId(route.gameId)!!,
+                    playerName = settings.displayName,
+                    onBack = { pop() },
+                    onPlayOffline = { config, seat -> push(Route.Play(route.gameId, config, true, seat)) },
+                    onHostOnline = { optionsJson, aiDifficulty ->
+                        push(Route.Lobby(route.gameId, optionsJson, hosting = true, aiDifficulty = aiDifficulty))
+                    },
+                    saved = saved,
+                    onResume = { match ->
+                        push(Route.Play(match.gameId, match.config, true, match.localSeat, match.stateJson))
+                    },
+                    onDiscardSaved = {
+                        env.saves.clear(route.gameId)
+                        discards++
+                    },
+                )
+            }
+
+            is Route.Lobby -> LobbyScreen(
+                env = env,
+                route = route,
                 playerName = settings.displayName,
                 onBack = { pop() },
-                onPlayOffline = { config, seat -> push(Route.Play(route.gameId, config, true, seat)) },
-                onHostOnline = { optionsJson, aiDifficulty ->
-                    push(Route.Lobby(route.gameId, optionsJson, hosting = true, aiDifficulty = aiDifficulty))
-                },
-                saved = saved,
-                onResume = { match ->
-                    push(Route.Play(match.gameId, match.config, true, match.localSeat, match.stateJson))
-                },
-                onDiscardSaved = {
-                    env.saves.clear(route.gameId)
-                    discards++
+                onStart = { config, hosting, seat ->
+                    push(Route.Play(config.gameId, config, hosting, seat))
                 },
             )
+
+            is Route.Play -> PlayScreen(
+                env = env,
+                route = route,
+                settings = settings,
+                onExit = { pop() },
+            )
         }
-
-        is Route.Lobby -> LobbyScreen(
-            env = env,
-            route = route,
-            playerName = settings.displayName,
-            onBack = { pop() },
-            onStart = { config, hosting, seat ->
-                push(Route.Play(config.gameId, config, hosting, seat))
-            },
-        )
-
-        is Route.Play -> PlayScreen(
-            env = env,
-            route = route,
-            settings = settings,
-            onExit = { pop() },
-        )
     }
 }
 
@@ -306,12 +359,27 @@ fun MainMenuScreen(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                // The installed name rather than a literal, so a dev build says
-                // so in its own title bar as well as in the app drawer.
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = { TextButton(onClick = onSettings) { Text("Settings") } },
-            )
+            Column {
+                TopAppBar(
+                    // The installed name rather than a literal, so a dev build says
+                    // so in its own title bar as well as in the app drawer.
+                    title = { Text(stringResource(R.string.app_name)) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    actions = {
+                        IconButton(onClick = onSettings) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_ui_settings),
+                                contentDescription = "Settings",
+                            )
+                        }
+                    },
+                )
+                TartanAccentBar()
+            }
         }
     ) { padding ->
         // Only the top of the tree. Trick-taking is reached through Card Games,
@@ -329,17 +397,54 @@ fun MainMenuScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 340.dp)
+                    .widthIn(max = 360.dp)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(bottom = 4.dp),
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_crest_plg),
+                        contentDescription = null,
+                        modifier = Modifier.size(40.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "Pro Libertate",
+                            fontFamily = CelticFontFamily,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "Tabletop Collection",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
+                }
+
+                // Games left half-played, above everything else: coming back to
+                // the app is mostly coming back to one.
+                if (hasSaved) {
+                    PrimaryAction(
+                        text = "Resume game",
+                        iconRes = R.drawable.ic_ui_play,
+                        onClick = onResume,
+                    )
+                }
+
                 sections.forEach { section ->
                     SectionTile(
                         menu = section,
@@ -348,26 +453,34 @@ fun MainMenuScreen(
                     )
                 }
 
-                // Games left half-played, above everything else: coming back to
-                // the app is mostly coming back to one.
-                if (hasSaved) {
-                    Button(onClick = onResume, modifier = Modifier.fillMaxWidth()) {
-                        Text("Resume game")
-                    }
-                }
-
                 // Below the games, and full width like them, so the column
                 // stays one column all the way down.
                 OutlinedButton(
                     onClick = onJoinGame,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                ) { Text("Join a game nearby") }
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_ui_wifi),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Join a game nearby")
+                }
                 // Not a game, and deliberately not in the catalogue: it keeps
                 // score for whatever is being played on the actual table.
                 OutlinedButton(
                     onClick = onScorekeeper,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Scorekeeper") }
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_ui_scorepad),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Scorekeeper")
+                }
             }
         }
     }
@@ -458,24 +571,49 @@ private fun SectionTile(menu: GameMenu, count: Int, onClick: () -> Unit) {
         onClick = onClick,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = menu.label,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            IconBadge(
+                iconRes = menu.iconRes(),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                size = 44.dp,
+                iconSize = 24.dp,
             )
-            Text(
-                text = menu.blurb,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Text(
-                text = if (count == 1) "1 game" else "$count games",
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(top = 8.dp),
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = menu.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = menu.blurb,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                Text(
+                    text = if (count == 1) "1 game" else "$count games",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_ui_chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -489,23 +627,54 @@ private fun GameTile(game: GameDescriptor, playable: Boolean, onClick: () -> Uni
         enabled = playable,
         colors = CardDefaults.cardColors(
             containerColor = if (playable) {
-                MaterialTheme.colorScheme.surfaceVariant
+                MaterialTheme.colorScheme.surfaceContainerLow
             } else {
                 MaterialTheme.colorScheme.surface
-            }
+            },
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (playable) 0.7f else 0.35f),
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = game.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                IconBadge(
+                    iconRes = game.iconRes(),
+                    containerColor = if (playable) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    contentColor = if (playable) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    size = 34.dp,
+                    iconSize = 18.dp,
+                )
+                Text(
+                    text = game.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             Text(
                 text = game.blurb,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 4.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp),
             )
             val players = when {
                 // A puzzle for one, rather than "1 players".
@@ -513,16 +682,25 @@ private fun GameTile(game: GameDescriptor, playable: Boolean, onClick: () -> Uni
                 game.minPlayers == game.maxPlayers -> "${game.minPlayers} players"
                 else -> "${game.minPlayers}–${game.maxPlayers} players"
             }
-            Text(
-                text = when {
-                    !playable -> "Coming soon"
-                    // Playable on this dev build only; production hides it.
-                    !game.available -> "Preview · $players"
-                    else -> players
-                },
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            val badgeText = when {
+                !playable -> "Coming soon"
+                // Playable on this dev build only; production hides it.
+                !game.available -> "Preview · $players"
+                else -> players
+            }
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
         }
     }
 }
@@ -541,11 +719,33 @@ fun ScreenScaffold(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-                actions = { actions() },
-            )
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_ui_back),
+                                contentDescription = "Back",
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    actions = { actions() },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            }
         }
     ) { padding ->
         Box(
@@ -561,8 +761,21 @@ fun ScreenScaffold(
 }
 
 @Composable
-fun PrimaryAction(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+fun PrimaryAction(
+    text: String,
+    enabled: Boolean = true,
+    @DrawableRes iconRes: Int? = null,
+    onClick: () -> Unit,
+) {
     Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        if (iconRes != null) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
         Text(text)
     }
 }
