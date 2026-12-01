@@ -1,6 +1,7 @@
 package org.prolibertate.games.ui.game.catan
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -32,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.prolibertate.games.game.catan.AcceptCounter
@@ -95,15 +99,26 @@ private fun GoodCounter(good: Good, count: Int, max: Int, onChange: (Int) -> Uni
 
 private fun Map<Good, Int>.asGoods(): List<Good> = Good.entries.flatMap { g -> List(this[g] ?: 0) { g } }
 
-/** A row of the three track colours, used for decks and improvements. */
+/** A track crest badge in the track's colour, used for decks and improvements. */
 @Composable
 private fun TrackChip(track: Track, style: CatanStyle = LocalCatanStyle.current) {
+    val trackColor = style.track.getValue(track)
+    val shape = RoundedCornerShape(6.dp)
     Box(
         modifier = Modifier
-            .size(14.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .background(style.track.getValue(track)),
-    )
+            .size(24.dp)
+            .clip(shape)
+            .background(trackColor)
+            .border(1.dp, Color(0x33000000), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(track.iconRes()),
+            contentDescription = null,
+            tint = seatInkColor(trackColor),
+            modifier = Modifier.size(16.dp),
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -187,10 +202,31 @@ fun CatanImproveDialog(
                     val level = CatanCk.improvement(state, seat, track)
                     val have = ck.commodities[seat][track.commodity] ?: 0
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val trackColor = LocalCatanStyle.current.track.getValue(track)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             TrackChip(track)
                             Text(CatanText.track(track), fontWeight = FontWeight.Bold)
                             Text("level $level of $IMPROVEMENT_MAX", style = MaterialTheme.typography.labelMedium)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            for (seg in 1..IMPROVEMENT_MAX) {
+                                val metroSeg = seg >= org.prolibertate.games.game.catan.METROPOLIS_LEVEL
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(if (seg <= level) trackColor else Color(0x22000000))
+                                        .border(
+                                            width = if (metroSeg) 1.dp else 0.dp,
+                                            color = if (metroSeg) trackColor else Color.Transparent,
+                                            shape = RoundedCornerShape(3.dp),
+                                        ),
+                                )
+                            }
                         }
                         Text(CatanText.trackPower(track), style = MaterialTheme.typography.bodySmall)
                         if (level >= IMPROVEMENT_MAX) {
@@ -386,10 +422,17 @@ private fun DiePicker(selected: Int, tone: DieTone, onPick: (Int) -> Unit) {
 @Composable
 private fun ProgressRow(entry: ProgressInHand, onChoose: (ProgressInHand) -> Unit) {
     val kind = entry.card.kind
+    val trackColor = LocalCatanStyle.current.track.getValue(kind.track)
+    val shape = RoundedCornerShape(12.dp)
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, trackColor.copy(alpha = 0.55f), shape)
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         TrackChip(kind.track)
         Column(modifier = Modifier.weight(1f)) {
