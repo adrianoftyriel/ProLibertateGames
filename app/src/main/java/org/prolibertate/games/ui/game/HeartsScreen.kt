@@ -8,11 +8,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +43,7 @@ import org.prolibertate.games.game.hearts.pointsOf
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.PlayingCardView
+import org.prolibertate.games.ui.theme.Parchment
 
 private const val TITLE = "Hearts"
 
@@ -109,9 +111,13 @@ fun HeartsScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
 
-            TrickView(current)
+            FeltTableSurface(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                    TrickView(current)
+                }
+            }
             ScoreRow(current, localSeat)
-            Divider()
+            HorizontalDivider()
 
             Text(
                 text = if (passing && !alreadyPassed) {
@@ -189,9 +195,14 @@ private fun TrickView(state: HeartsState) {
                 "Trick ${state.trickNumber + 1} of ${state.tricksPerRound}"
             },
             style = MaterialTheme.typography.labelLarge,
+            color = Parchment,
         )
         if (showing.isEmpty()) {
-            Text("Nothing played yet.", style = MaterialTheme.typography.bodySmall)
+            Text(
+                text = "Nothing played yet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Parchment.copy(alpha = 0.75f),
+            )
         } else {
             // Hearts lays its trick out in a row rather than round a table, so
             // there is no seat direction to throw a card in from — each one

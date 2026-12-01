@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.prolibertate.games.R
 import org.prolibertate.games.game.pyramid.DrawCard
 import org.prolibertate.games.game.pyramid.PYRAMID_SIZE
 import org.prolibertate.games.game.pyramid.PyramidMove
@@ -41,6 +43,7 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
+import org.prolibertate.games.ui.theme.Parchment
 
 private const val TITLE = "Pyramid"
 
@@ -143,53 +146,64 @@ fun PyramidScreen(
                 fontWeight = FontWeight.Bold,
             )
 
-            PyramidView(
-                state = current,
-                held = held,
-                kings = kings,
-                partners = partners,
-                pairable = pairable,
-                onTap = ::tap,
-            )
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TableSlot(
-                    highlighted = false,
-                    width = PYRAMID_CARD,
-                    onClick = {
-                        if (canDraw) {
-                            controller.submit(DrawCard)
-                        } else if (canRedeal) {
-                            controller.submit(RecycleWaste)
-                        }
-                    },
+            FeltTableSurface(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (current.stock.isNotEmpty()) {
-                        CardBackView(width = PYRAMID_CARD)
-                    } else {
-                        EmptySpace(label = if (canRedeal) "↻" else "", width = PYRAMID_CARD)
+                    PyramidView(
+                        state = current,
+                        held = held,
+                        kings = kings,
+                        partners = partners,
+                        pairable = pairable,
+                        onTap = ::tap,
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TableSlot(
+                            highlighted = false,
+                            width = PYRAMID_CARD,
+                            onClick = {
+                                if (canDraw) {
+                                    controller.submit(DrawCard)
+                                } else if (canRedeal) {
+                                    controller.submit(RecycleWaste)
+                                }
+                            },
+                        ) {
+                            if (current.stock.isNotEmpty()) {
+                                CardBackView(width = PYRAMID_CARD)
+                            } else {
+                                EmptySpace(
+                                    width = PYRAMID_CARD,
+                                    iconRes = if (canRedeal) R.drawable.ic_ui_sync else null,
+                                )
+                            }
+                        }
+                        val wasteSpot = PyramidSpot(PyramidZone.WASTE)
+                        TableSlot(
+                            highlighted = held == wasteSpot ||
+                                partners.contains(wasteSpot) ||
+                                kings.contains(wasteSpot),
+                            width = PYRAMID_CARD,
+                            onClick = { tap(wasteSpot) },
+                        ) {
+                            current.waste.lastOrNull()
+                                ?.let { PlayingCardView(card = it, width = PYRAMID_CARD) }
+                                ?: EmptySpace(width = PYRAMID_CARD)
+                        }
+                        Text(
+                            text = "${current.stock.size} in hand, " +
+                                "${current.options.redeals - current.redealsUsed} turns left",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Parchment.copy(alpha = 0.85f),
+                        )
                     }
                 }
-                val wasteSpot = PyramidSpot(PyramidZone.WASTE)
-                TableSlot(
-                    highlighted = held == wasteSpot ||
-                        partners.contains(wasteSpot) ||
-                        kings.contains(wasteSpot),
-                    width = PYRAMID_CARD,
-                    onClick = { tap(wasteSpot) },
-                ) {
-                    current.waste.lastOrNull()
-                        ?.let { PlayingCardView(card = it, width = PYRAMID_CARD) }
-                        ?: EmptySpace(width = PYRAMID_CARD)
-                }
-                Text(
-                    text = "${current.stock.size} in hand, " +
-                        "${current.options.redeals - current.redealsUsed} turns left",
-                    style = MaterialTheme.typography.bodySmall,
-                )
             }
 
             if (finished) {

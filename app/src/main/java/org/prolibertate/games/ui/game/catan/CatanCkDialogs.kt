@@ -58,6 +58,8 @@ import org.prolibertate.games.game.catan.PromoteKnight
 import org.prolibertate.games.game.catan.SpyTake
 import org.prolibertate.games.game.catan.TakeAqueduct
 import org.prolibertate.games.game.catan.Track
+import org.prolibertate.games.ui.common.DieFaceView
+import org.prolibertate.games.ui.common.DieTone
 
 /*
  * The Cities & Knights dialogs. Like the base game's, each is a stateless
@@ -277,9 +279,9 @@ fun CatanProgressDialog(
                     when {
                         kind == ProgressType.ALCHEMIST -> {
                             Text("Production die (yellow)", fontWeight = FontWeight.Bold)
-                            DiePicker(yellow) { yellow = it }
+                            DiePicker(yellow, tone = DieTone.YELLOW) { yellow = it }
                             Text("Progress die (red)", fontWeight = FontWeight.Bold)
-                            DiePicker(red) { red = it }
+                            DiePicker(red, tone = DieTone.RED) { red = it }
                         }
 
                         kind == ProgressType.DESERTER || kind == ProgressType.SPY -> {
@@ -366,22 +368,17 @@ private fun PlayProgress.isBare(): Boolean =
         good == null && dice == null && goods == null
 
 @Composable
-private fun DiePicker(selected: Int, onPick: (Int) -> Unit) {
+private fun DiePicker(selected: Int, tone: DieTone, onPick: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         (1..6).forEach { n ->
-            if (n == selected) {
-                FilledTonalButton(
-                    onClick = { onPick(n) },
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(40.dp),
-                ) { Text("$n") }
-            } else {
-                OutlinedButton(
-                    onClick = { onPick(n) },
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(40.dp),
-                ) { Text("$n") }
-            }
+            DieFaceView(
+                face = n,
+                size = 38.dp,
+                tone = tone,
+                selected = n == selected,
+                dimmed = n != selected,
+                onClick = { onPick(n) },
+            )
         }
     }
 }

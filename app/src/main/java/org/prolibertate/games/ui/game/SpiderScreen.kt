@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,7 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
+import org.prolibertate.games.ui.theme.Parchment
 
 private const val TITLE = "Spider"
 
@@ -111,60 +113,68 @@ fun SpiderScreen(
                 fontWeight = FontWeight.Bold,
             )
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TableSlot(
-                    highlighted = false,
-                    onClick = { if (canDeal) controller.submit(DealRow) },
+            FeltTableSurface(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (current.stock.isNotEmpty()) {
-                        CardBackView(width = TABLE_CARD_WIDTH)
-                    } else {
-                        EmptySpace()
-                    }
-                }
-                Text(
-                    text = "${current.stock.size / 10} rows left" +
-                        if (!canDeal && current.stock.isNotEmpty()) " — fill every column first" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                current.tableau.forEachIndexed { index, pile ->
-                    val total = pile.faceDown.size + pile.faceUp.size
-                    if (total == 0) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         TableSlot(
-                            highlighted = targets.contains(index),
-                            onClick = { take(index, 1) },
-                        ) { EmptySpace() }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .width(TABLE_CARD_WIDTH)
-                                .height(TABLE_CARD_HEIGHT + TABLE_STACK_STEP * (total - 1)),
+                            highlighted = false,
+                            onClick = { if (canDeal) controller.submit(DealRow) },
                         ) {
-                            pile.faceDown.forEachIndexed { depth, _ ->
-                                CardBackView(
-                                    width = TABLE_CARD_WIDTH,
-                                    modifier = Modifier.offset(y = TABLE_STACK_STEP * depth),
-                                )
+                            if (current.stock.isNotEmpty()) {
+                                CardBackView(width = TABLE_CARD_WIDTH)
+                            } else {
+                                EmptySpace()
                             }
-                            pile.faceUp.forEachIndexed { depth, card ->
-                                val count = pile.faceUp.size - depth
-                                val row = pile.faceDown.size + depth
+                        }
+                        Text(
+                            text = "${current.stock.size / 10} rows left" +
+                                if (!canDeal && current.stock.isNotEmpty()) " — fill every column first" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Parchment.copy(alpha = 0.85f),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        current.tableau.forEachIndexed { index, pile ->
+                            val total = pile.faceDown.size + pile.faceUp.size
+                            if (total == 0) {
                                 TableSlot(
-                                    modifier = Modifier.offset(y = TABLE_STACK_STEP * row),
-                                    highlighted = held == (index to count) ||
-                                        (depth == pile.faceUp.lastIndex && targets.contains(index)),
-                                    onClick = { take(index, count) },
-                                ) { PlayingCardView(card = card, width = TABLE_CARD_WIDTH) }
+                                    highlighted = targets.contains(index),
+                                    onClick = { take(index, 1) },
+                                ) { EmptySpace() }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .width(TABLE_CARD_WIDTH)
+                                        .height(TABLE_CARD_HEIGHT + TABLE_STACK_STEP * (total - 1)),
+                                ) {
+                                    pile.faceDown.forEachIndexed { depth, _ ->
+                                        CardBackView(
+                                            width = TABLE_CARD_WIDTH,
+                                            modifier = Modifier.offset(y = TABLE_STACK_STEP * depth),
+                                        )
+                                    }
+                                    pile.faceUp.forEachIndexed { depth, card ->
+                                        val count = pile.faceUp.size - depth
+                                        val row = pile.faceDown.size + depth
+                                        TableSlot(
+                                            modifier = Modifier.offset(y = TABLE_STACK_STEP * row),
+                                            highlighted = held == (index to count) ||
+                                                (depth == pile.faceUp.lastIndex && targets.contains(index)),
+                                            onClick = { take(index, count) },
+                                        ) { PlayingCardView(card = card, width = TABLE_CARD_WIDTH) }
+                                    }
+                                }
                             }
                         }
                     }

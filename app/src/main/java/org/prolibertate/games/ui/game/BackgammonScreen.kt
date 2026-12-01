@@ -45,6 +45,8 @@ import org.prolibertate.games.game.backgammon.other
 import org.prolibertate.games.game.backgammon.seatName
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
+import org.prolibertate.games.ui.common.DieFaceView
+import org.prolibertate.games.ui.common.DieTone
 
 private val BoardField = Color(0xFF7A5230)
 private val PointLight = Color(0xFFE8CFA9)
@@ -189,19 +191,12 @@ private fun DiceRow(state: BackgammonState) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         shown.forEach { die ->
             val unplayed = left.remove(die)
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .background(if (unplayed) PointLight else Color(0x33808080))
-                    .border(1.dp, CheckerEdge),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "$die",
-                    color = Color(0xFF23201C),
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            DieFaceView(
+                face = die,
+                size = 34.dp,
+                tone = DieTone.IVORY,
+                dimmed = !unplayed,
+            )
         }
     }
 }

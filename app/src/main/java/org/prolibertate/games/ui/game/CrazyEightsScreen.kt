@@ -1,6 +1,5 @@
 package org.prolibertate.games.ui.game
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +43,6 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
-import org.prolibertate.games.ui.theme.FeltGreenDark
 
 /**
  * The Crazy 8s table.
@@ -102,11 +100,10 @@ fun CrazyEightsScreen(
             ) {
                 ScoreLine(current, localSeat)
 
-                Box(
+                FeltTableSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .background(FeltGreenDark),
+                        .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     PileArea(current, cardWidth)
