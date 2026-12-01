@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -8,14 +10,19 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,13 +35,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.TextUnit
+import org.prolibertate.games.R
 import org.prolibertate.games.game.meowdoku.MeowdokuMove
 import org.prolibertate.games.game.meowdoku.MeowdokuState
 import org.prolibertate.games.game.meowdoku.PlaceCat
@@ -44,6 +56,7 @@ import org.prolibertate.games.game.meowdoku.TogglePencil
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.LocalEndGameHandle
 import org.prolibertate.games.ui.ScreenScaffold
+import org.prolibertate.games.ui.common.meowdokuCatIconRes
 import org.prolibertate.games.ui.theme.CardRed
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -135,11 +148,40 @@ fun MeowdokuScreen(
                 },
                 fontWeight = FontWeight.Bold,
             )
-            Text(
-                text = "Hearts " + "♥".repeat(current.heartsLeft) +
-                    " · Hints " + current.hintsLeft,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    repeat(current.options.hearts) { index ->
+                        val alive = index < current.heartsLeft
+                        Icon(
+                            painter = painterResource(
+                                if (alive) R.drawable.ic_game_hearts else R.drawable.ic_meow_heart_outline,
+                            ),
+                            contentDescription = null,
+                            tint = if (alive) CardRed else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = if (current.hintsLeft == 1) "1 hint" else "${current.hintsLeft} hints",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
 
             Board(
                 state = current,
@@ -197,9 +239,6 @@ private fun Board(
     val attempt by rememberUpdatedState(onAttempt)
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        // One cell's edge, so a cat is always about half a square whatever
-        // board was dealt.
-        val cell = maxWidth / side
         Box(
             modifier = Modifier
                 .aspectRatio(1f)
@@ -276,12 +315,51 @@ private fun Board(
                             CellView(
                                 square = Square(row, col),
                                 state = current,
-                                glyphSize = (cell.value * 0.55f).sp,
                                 modifier = Modifier.weight(1f),
                             )
                         }
                     }
                 }
+            }
+
+            // Bold dark-ink boundaries separating coloured regions + outer frame.
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val cellPx = this.size.width / side
+                val ink = Color(0xFF1C1B1F)
+                val borderW = 2.6.dp.toPx()
+
+                for (r in 0 until side) {
+                    for (c in 0 until side) {
+                        val region = current.regionOf(Square(r, c))
+                        if (c + 1 < side && current.regionOf(Square(r, c + 1)) != region) {
+                            val x = (c + 1) * cellPx
+                            drawLine(
+                                color = ink,
+                                start = Offset(x, r * cellPx),
+                                end = Offset(x, (r + 1) * cellPx),
+                                strokeWidth = borderW,
+                                cap = StrokeCap.Square,
+                            )
+                        }
+                        if (r + 1 < side && current.regionOf(Square(r + 1, c)) != region) {
+                            val y = (r + 1) * cellPx
+                            drawLine(
+                                color = ink,
+                                start = Offset(c * cellPx, y),
+                                end = Offset((c + 1) * cellPx, y),
+                                strokeWidth = borderW,
+                                cap = StrokeCap.Square,
+                            )
+                        }
+                    }
+                }
+
+                drawRect(
+                    color = ink,
+                    topLeft = Offset(borderW / 2f, borderW / 2f),
+                    size = Size(this.size.width - borderW, this.size.height - borderW),
+                    style = Stroke(width = borderW),
+                )
             }
         }
     }
@@ -325,29 +403,40 @@ private fun path(from: Square, to: Square): List<Square> {
 private fun CellView(
     square: Square,
     state: MeowdokuState,
-    glyphSize: TextUnit,
     modifier: Modifier,
 ) {
     val isCat = square in state.cats
     val isMark = square in state.marks
+    val revealMissedCat = state.lost && !isCat && state.isCatSquare(square)
     val justWrong = state.lastWrong && state.lastSquare == square
+    val region = state.regionOf(square)
+
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .border(1.dp, Color(0x33000000))
-            .background(RegionColours[state.regionOf(square) % RegionColours.size])
+            .background(RegionColours[region % RegionColours.size])
+            .border(0.75.dp, Color(0x22000000))
             .then(
                 if (justWrong) Modifier.border(3.dp, CardRed) else Modifier
             ),
         contentAlignment = Alignment.Center,
     ) {
         when {
-            isCat -> Text("🐱", fontSize = glyphSize)
-            isMark -> Text(
-                "✕",
-                color = Color(0xAA1C1B1F),
-                fontWeight = FontWeight.Bold,
-                fontSize = glyphSize,
+            isCat -> Image(
+                painter = painterResource(meowdokuCatIconRes(region)),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(0.84f),
+            )
+            revealMissedCat -> Image(
+                painter = painterResource(meowdokuCatIconRes(region)),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(0.76f).alpha(0.35f),
+            )
+            isMark -> Icon(
+                painter = painterResource(R.drawable.ic_meow_paw_mark),
+                contentDescription = null,
+                tint = Color(0x991C1B1F),
+                modifier = Modifier.fillMaxSize(0.46f),
             )
         }
     }
