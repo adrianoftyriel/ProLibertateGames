@@ -1,6 +1,7 @@
 package org.prolibertate.games.ui.game
 
 import org.prolibertate.games.ui.LocalEndGameHandle
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,7 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,15 +53,15 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.DieFaceView
 import org.prolibertate.games.ui.common.DieTone
+import org.prolibertate.games.ui.common.drawBeveledChecker
+import org.prolibertate.games.ui.common.drawWoodGrain
+import org.prolibertate.games.ui.theme.WallaceGold
 
-private val BoardField = Color(0xFF7A5230)
-private val PointLight = Color(0xFFE8CFA9)
-private val PointDark = Color(0xFF9C3B2E)
-private val WhiteChecker = Color(0xFFF7F2E7)
-private val BlackChecker = Color(0xFF23201C)
-private val CheckerEdge = Color(0x66000000)
-private val SelectedPoint = Color(0x8830C030)
-private val TargetPoint = Color(0x66FFC107)
+private val CaseWalnut = Color(0xFF4A2E1B)
+private val PointLight = Color(0xFFE8D3B0)
+private val PointDark = Color(0xFF8F2D24)
+private val SelectedPoint = Color(0xFF30C030)
+private val TargetPoint = Color(0xFFFFC107)
 
 /**
  * The backgammon board, drawn as two banks of twelve points with the bar down
@@ -137,6 +143,8 @@ fun BackgammonScreen(
                 val boardWidth = minOf(maxWidth, maxHeight * 1.25f)
                 Board(
                     state = current,
+                    localSeat = localSeat,
+                    barPlayable = legal.any { it.from == BAR },
                     width = boardWidth,
                     height = minOf(maxHeight, boardWidth * 0.8f),
                     selected = selected,
@@ -204,38 +212,67 @@ private fun DiceRow(state: BackgammonState) {
 @Composable
 private fun Board(
     state: BackgammonState,
+    localSeat: Int,
+    barPlayable: Boolean,
     width: Dp,
     height: Dp,
     selected: Int?,
     targets: Set<Int>,
     onTap: (Int) -> Unit,
 ) {
-    val columnWidth = width / 13
-    val bankHeight = height / 2
+    val innerWidth = (width - 10.dp).coerceAtLeast(180.dp)
+    val innerHeight = (height - 10.dp).coerceAtLeast(140.dp)
+    val columnWidth = innerWidth / 13
+    val bankHeight = innerHeight / 2
+    val caseShape = RoundedCornerShape(8.dp)
 
-    Column(modifier = Modifier.width(width).height(height).background(BoardField)) {
-        // The top bank runs 13 to 24 left to right, the bottom 12 down to 1 —
-        // the standard layout, with White's home at the bottom right.
-        Bank(
-            points = (12..23).toList(),
-            state = state,
-            columnWidth = columnWidth,
-            bankHeight = bankHeight,
-            pointingDown = true,
-            selected = selected,
-            targets = targets,
-            onTap = onTap,
-        )
-        Bank(
-            points = (11 downTo 0).toList(),
-            state = state,
-            columnWidth = columnWidth,
-            bankHeight = bankHeight,
-            pointingDown = false,
-            selected = selected,
-            targets = targets,
-            onTap = onTap,
-        )
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(height)
+            .clip(caseShape)
+            .background(CaseWalnut)
+            .border(1.dp, Color(0x66000000), caseShape)
+            .padding(4.dp)
+            .border(1.dp, WallaceGold.copy(alpha = 0.35f), RoundedCornerShape(5.dp))
+            .padding(1.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF6B4A2E), Color(0xFF563A22)),
+                    ),
+                ),
+        ) {
+            // The top bank runs 13 to 24 left to right, the bottom 12 down to 1 —
+            // the standard layout, with White's home at the bottom right.
+            Bank(
+                points = (12..23).toList(),
+                state = state,
+                localSeat = localSeat,
+                barPlayable = barPlayable,
+                columnWidth = columnWidth,
+                bankHeight = bankHeight,
+                pointingDown = true,
+                selected = selected,
+                targets = targets,
+                onTap = onTap,
+            )
+            Bank(
+                points = (11 downTo 0).toList(),
+                state = state,
+                localSeat = localSeat,
+                barPlayable = barPlayable,
+                columnWidth = columnWidth,
+                bankHeight = bankHeight,
+                pointingDown = false,
+                selected = selected,
+                targets = targets,
+                onTap = onTap,
+            )
+        }
     }
 }
 
@@ -243,6 +280,8 @@ private fun Board(
 private fun Bank(
     points: List<Int>,
     state: BackgammonState,
+    localSeat: Int,
+    barPlayable: Boolean,
     columnWidth: Dp,
     bankHeight: Dp,
     pointingDown: Boolean,
@@ -254,12 +293,19 @@ private fun Bank(
         points.forEachIndexed { index, point ->
             // The bar sits between the two halves of each bank.
             if (index == 6) {
-                Box(
-                    modifier = Modifier
-                        .width(columnWidth)
-                        .fillMaxHeight()
-                        .background(BoardField)
-                        .border(1.dp, Color(0x33000000))
+                val barSeat = if (pointingDown) WHITE_SEAT else 1 - WHITE_SEAT
+                val barCount = state.bar[barSeat]
+                val barSelected = selected == BAR && barSeat == localSeat
+                val barHighlighted = barSeat == localSeat && barPlayable
+                CenterBarHalf(
+                    width = columnWidth,
+                    height = bankHeight,
+                    pointingDown = pointingDown,
+                    lightChecker = barSeat == WHITE_SEAT,
+                    count = barCount,
+                    selected = barSelected,
+                    playable = barHighlighted,
+                    onClick = if (barHighlighted || barSelected) ({ onTap(BAR) }) else null,
                 )
             }
             PointColumn(
@@ -273,6 +319,67 @@ private fun Bank(
                 target = point in targets,
                 onTap = { onTap(point) },
             )
+        }
+    }
+}
+
+@Composable
+private fun CenterBarHalf(
+    width: Dp,
+    height: Dp,
+    pointingDown: Boolean,
+    lightChecker: Boolean,
+    count: Int,
+    selected: Boolean,
+    playable: Boolean,
+    onClick: (() -> Unit)?,
+) {
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(height)
+            .border(1.dp, Color(0x44000000))
+            .then(
+                when {
+                    selected -> Modifier.border(2.dp, SelectedPoint)
+                    playable -> Modifier.border(1.5.dp, WallaceGold)
+                    else -> Modifier
+                }
+            )
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+        contentAlignment = if (pointingDown) Alignment.BottomCenter else Alignment.TopCenter,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawWoodGrain(
+                baseColor = CaseWalnut,
+                grainColor = Color(0xFF28170C),
+                horizontal = false,
+            )
+            // Brass hinge pin near the middle divider
+            val hingeY = if (pointingDown) this.size.height - 5.dp.toPx() else 5.dp.toPx()
+            drawLine(
+                color = WallaceGold.copy(alpha = 0.7f),
+                start = Offset(this.size.width * 0.2f, hingeY),
+                end = Offset(this.size.width * 0.8f, hingeY),
+                strokeWidth = 2.dp.toPx(),
+            )
+        }
+        if (count > 0) {
+            val drawn = minOf(count, 3)
+            Column(
+                verticalArrangement = if (pointingDown) Arrangement.Bottom else Arrangement.Top,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(vertical = 8.dp),
+            ) {
+                repeat(drawn) { index ->
+                    val showCount = count > 3 && index == drawn - 1
+                    CheckerToken(
+                        size = width * 0.78f,
+                        light = lightChecker,
+                        badge = if (showCount) count else null,
+                    )
+                }
+            }
         }
     }
 }
@@ -297,13 +404,34 @@ private fun PointColumn(
         modifier = Modifier
             .width(width)
             .height(height)
-            .background(if (light) PointLight.copy(alpha = 0.35f) else PointDark.copy(alpha = 0.5f))
-            .then(if (selected) Modifier.background(SelectedPoint) else Modifier)
-            .then(if (target) Modifier.background(TargetPoint) else Modifier)
-            .border(1.dp, Color(0x22000000))
             .clickable { onTap() },
         contentAlignment = if (pointingDown) Alignment.TopCenter else Alignment.BottomCenter,
     ) {
+        // Tapered inlaid triangular spike
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = this.size.width
+            val h = this.size.height
+            val tipY = if (pointingDown) h * 0.82f else h * 0.18f
+            val baseY = if (pointingDown) 0f else h
+            val spike = Path().apply {
+                moveTo(w * 0.05f, baseY)
+                lineTo(w * 0.95f, baseY)
+                lineTo(w * 0.50f, tipY)
+                close()
+            }
+            val fillColor = if (light) PointLight else PointDark
+            drawPath(spike, fillColor)
+            if (selected) {
+                drawPath(spike, SelectedPoint.copy(alpha = 0.35f))
+                drawPath(spike, SelectedPoint, style = Stroke(width = 2.dp.toPx()))
+            } else if (target) {
+                drawPath(spike, TargetPoint.copy(alpha = 0.32f))
+                drawPath(spike, TargetPoint, style = Stroke(width = 2.dp.toPx()))
+            } else {
+                drawPath(spike, Color(0x44000000), style = Stroke(width = 1.dp.toPx()))
+            }
+        }
+
         Column(
             verticalArrangement = if (pointingDown) Arrangement.Top else Arrangement.Bottom,
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -313,30 +441,18 @@ private fun PointColumn(
             val drawn = minOf(count, 5)
             repeat(drawn) { index ->
                 val isLast = index == drawn - 1
-                Box(
-                    modifier = Modifier
-                        .size(width * 0.82f)
-                        .clip(CircleShape)
-                        .background(if (white > 0) WhiteChecker else BlackChecker)
-                        .border(1.dp, CheckerEdge, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isLast && count > 5) {
-                        Text(
-                            text = "$count",
-                            color = if (white > 0) Color(0xFF23201C) else Color(0xFFF7F2E7),
-                            fontSize = (width.value * 0.36f).sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
+                CheckerToken(
+                    size = width * 0.82f,
+                    light = white > 0,
+                    badge = if (isLast && count > 5) count else null,
+                )
             }
         }
 
         Text(
             text = "${point + 1}",
             style = MaterialTheme.typography.labelSmall,
-            color = Color(0x99000000),
+            color = Color(0xCCF7F2E7),
             modifier = Modifier
                 .align(if (pointingDown) Alignment.BottomCenter else Alignment.TopCenter)
                 .padding(1.dp),
@@ -344,22 +460,91 @@ private fun PointColumn(
     }
 }
 
+@Composable
+private fun CheckerToken(
+    size: Dp,
+    light: Boolean,
+    badge: Int? = null,
+) {
+    Box(
+        modifier = Modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawBeveledChecker(
+                center = Offset(this.size.width / 2f, this.size.height / 2f),
+                radius = this.size.minDimension * 0.47f,
+                lightPiece = light,
+                showRidges = true,
+            )
+        }
+        if (badge != null) {
+            Text(
+                text = "$badge",
+                color = if (light) Color(0xFF23201C) else Color(0xFFF7F2E7),
+                fontSize = (size.value * 0.40f).sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
 /** What is on the bar and what is safely off, with the bar tappable to come in. */
 @Composable
 private fun OffAndBar(state: BackgammonState, localSeat: Int, onBarTapped: () -> Unit) {
+    val youOff = state.off[localSeat]
+    val themOff = state.off[other(localSeat)]
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TextButton(onClick = onBarTapped, enabled = state.bar[localSeat] > 0) {
             Text("Bar: ${state.bar[localSeat]}")
         }
-        Text(
-            text = "Borne off — you ${state.off[localSeat]} of $CHECKERS, " +
-                "them ${state.off[other(localSeat)]}",
-            style = MaterialTheme.typography.bodySmall,
-        )
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BearOffTray(count = youOff, light = localSeat == WHITE_SEAT)
+            Text(
+                text = "Off: $youOff / $CHECKERS · them $themOff",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            BearOffTray(count = themOff, light = other(localSeat) == WHITE_SEAT)
+        }
+    }
+}
+
+@Composable
+private fun BearOffTray(count: Int, light: Boolean) {
+    Canvas(
+        modifier = Modifier
+            .width(48.dp)
+            .height(14.dp),
+    ) {
+        drawRect(color = CaseWalnut)
+        drawRect(color = Color(0x55000000), style = Stroke(width = 1.dp.toPx()))
+        val shown = count.coerceIn(0, CHECKERS)
+        val slotW = (this.size.width - 4.dp.toPx()) / CHECKERS
+        val fill = if (light) PointLight else Color(0xFF1F1C19)
+        val edge = if (light) Color(0xFF8D7B65) else Color(0x66FFFFFF)
+        for (i in 0 until shown) {
+            val x = 2.dp.toPx() + i * slotW
+            drawRect(
+                color = fill,
+                topLeft = Offset(x, 2.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size((slotW * 0.72f).coerceAtLeast(1.5f), this.size.height - 4.dp.toPx()),
+            )
+            drawRect(
+                color = edge,
+                topLeft = Offset(x, 2.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size((slotW * 0.72f).coerceAtLeast(1.5f), this.size.height - 4.dp.toPx()),
+                style = Stroke(width = 0.5f),
+            )
+        }
     }
 }
 

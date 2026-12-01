@@ -1,6 +1,7 @@
 package org.prolibertate.games.ui.game
 
 import org.prolibertate.games.ui.LocalEndGameHandle
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,8 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,11 +32,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import org.prolibertate.games.R
 import org.prolibertate.games.game.checkers.BLACK_SEAT
 import org.prolibertate.games.game.checkers.CheckersMove
 import org.prolibertate.games.game.checkers.CheckersPhase
@@ -42,16 +47,16 @@ import org.prolibertate.games.game.checkers.seatName
 import org.prolibertate.games.game.checkers.squareAt
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
+import org.prolibertate.games.ui.common.drawBeveledChecker
+import org.prolibertate.games.ui.theme.WallaceGold
 
 private val LightSquare = Color(0xFFEEDAB4)
 private val DarkSquare = Color(0xFF9A7248)
-private val BlackPiece = Color(0xFF1E1B18)
-private val WhitePiece = Color(0xFFF7F2E7)
-private val PieceEdge = Color(0x66000000)
+private val WalnutFrame = Color(0xFF4E342E)
 private val SelectedSquare = Color(0x8830C030)
+private val LastMoveSquare = Color(0x44FFC107)
 private val PathSquare = Color(0x66FFC107)
 private val MoveDot = Color(0x66000000)
-private val CrownInk = Color(0xFFFFC107)
 
 /**
  * The checkers board.
@@ -131,6 +136,11 @@ fun CheckersScreen(
             val wide = maxWidth > maxHeight
             val side = if (wide) minOf(maxHeight, maxWidth * 0.62f) else minOf(maxWidth, maxHeight * 0.72f)
 
+            val mandatoryJumpSources = if (selected == null) {
+                legal.filter { it.isJump }.map { it.from }.toSet()
+            } else {
+                emptySet()
+            }
             val board: @Composable () -> Unit = {
                 Board(
                     state = current,
@@ -139,6 +149,7 @@ fun CheckersScreen(
                     selected = selected,
                     path = path,
                     destinations = nextHops,
+                    mandatoryJumpSources = mandatoryJumpSources,
                     onTap = onSquareTapped,
                 )
             }
@@ -185,74 +196,97 @@ private fun Board(
     selected: Int?,
     path: List<Int>,
     destinations: Set<Int>,
+    mandatoryJumpSources: Set<Int>,
     onTap: (Int) -> Unit,
 ) {
-    val cell = side / 8
-    Column(modifier = Modifier.size(side).border(2.dp, DarkSquare)) {
-        for (displayRow in 0 until 8) {
-            Row(modifier = Modifier.weight(1f)) {
-                for (displayColumn in 0 until 8) {
-                    // Turning the board round is one subtraction, so nothing
-                    // below this has to know which way up it is drawn.
-                    val row = if (flipped) 7 - displayRow else displayRow
-                    val column = if (flipped) 7 - displayColumn else displayColumn
-                    val square = squareAt(row, column)
+    val innerSide = (side - 10.dp).coerceAtLeast(160.dp)
+    val cell = innerSide / 8
+    val frameShape = RoundedCornerShape(6.dp)
+    val lastFrom = state.lastMove?.from
+    val lastTo = state.lastMove?.to
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                            .background(if (square == null) LightSquare else DarkSquare)
-                            .then(
-                                if (square != null && square in path) {
-                                    Modifier.background(PathSquare)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .then(
-                                if (square != null && square == selected) {
-                                    Modifier.background(SelectedSquare)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .then(
-                                if (square != null) Modifier.clickable { onTap(square) } else Modifier
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val piece = square?.let { state.board[it] }
-                        if (piece != null) {
-                            Box(
-                                modifier = Modifier
-                                    .size(cell * 0.74f)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (piece.seat == BLACK_SEAT) BlackPiece else WhitePiece
+    Box(
+        modifier = Modifier
+            .size(side)
+            .clip(frameShape)
+            .background(WalnutFrame)
+            .border(1.dp, Color(0x66000000), frameShape)
+            .padding(4.dp)
+            .border(1.dp, WallaceGold.copy(alpha = 0.40f))
+            .padding(1.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            for (displayRow in 0 until 8) {
+                Row(modifier = Modifier.weight(1f)) {
+                    for (displayColumn in 0 until 8) {
+                        // Turning the board round is one subtraction, so nothing
+                        // below this has to know which way up it is drawn.
+                        val row = if (flipped) 7 - displayRow else displayRow
+                        val column = if (flipped) 7 - displayColumn else displayColumn
+                        val square = squareAt(row, column)
+                        val isLast = square != null && (square == lastFrom || square == lastTo)
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .background(if (square == null) LightSquare else DarkSquare)
+                                .then(if (isLast) Modifier.background(LastMoveSquare) else Modifier)
+                                .then(
+                                    if (square != null && square in path) {
+                                        Modifier.background(PathSquare)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .then(
+                                    if (square != null && square == selected) {
+                                        Modifier.background(SelectedSquare)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .then(
+                                    if (square != null) Modifier.clickable { onTap(square) } else Modifier
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val piece = square?.let { state.board[it] }
+                            if (piece != null) {
+                                if (square in mandatoryJumpSources) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(cell * 0.84f)
+                                            .border(2.dp, WallaceGold, CircleShape),
                                     )
-                                    .border(1.dp, PieceEdge, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                // A crown rather than a second disc: two discs
-                                // stacked is what a wooden set does and what a
-                                // small screen cannot show.
+                                }
+                                Canvas(modifier = Modifier.size(cell * 0.78f)) {
+                                    drawBeveledChecker(
+                                        center = Offset(this.size.width / 2f, this.size.height / 2f),
+                                        radius = this.size.minDimension * 0.46f,
+                                        lightPiece = piece.seat != BLACK_SEAT,
+                                        showRidges = true,
+                                        crownedRim = piece.king,
+                                    )
+                                }
+                                // A crisp vector crown on kings.
                                 if (piece.king) {
-                                    Text(
-                                        text = "♛",
-                                        color = CrownInk,
-                                        fontSize = (cell.value * 0.42f).sp,
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_ui_crown),
+                                        contentDescription = "King",
+                                        tint = WallaceGold,
+                                        modifier = Modifier.size(cell * 0.36f),
                                     )
                                 }
                             }
-                        }
-                        if (square != null && square in destinations) {
-                            Box(
-                                modifier = Modifier
-                                    .size(cell * 0.28f)
-                                    .clip(CircleShape)
-                                    .background(MoveDot)
-                            )
+                            if (square != null && square in destinations) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(cell * 0.28f)
+                                        .clip(CircleShape)
+                                        .background(MoveDot)
+                                )
+                            }
                         }
                     }
                 }

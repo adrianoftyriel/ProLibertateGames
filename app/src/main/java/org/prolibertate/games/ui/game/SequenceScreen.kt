@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,8 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,10 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.prolibertate.games.R
 import org.prolibertate.games.game.cards.Card
 import org.prolibertate.games.game.sequence.BOARD_SIZE
 import org.prolibertate.games.game.sequence.ExchangeDeadCard
@@ -47,7 +51,12 @@ import org.prolibertate.games.game.sequence.SequenceState
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.PrimaryAction
 import org.prolibertate.games.ui.ScreenScaffold
+import org.prolibertate.games.ui.common.drawPokerChip
+import org.prolibertate.games.ui.common.iconRes
+import org.prolibertate.games.ui.theme.CardBlack
+import org.prolibertate.games.ui.theme.CardRed
 import org.prolibertate.games.ui.theme.TeamColours
+import org.prolibertate.games.ui.theme.WallaceGold
 
 /**
  * Outline for a square the selected card can be played on. Deliberately not a
@@ -224,50 +233,71 @@ private fun BoardCell(
     size: Dp,
     onClick: () -> Unit,
 ) {
+    val cornerShape = RoundedCornerShape(size * 0.12f)
+    val baseColor = if (card == null) MaterialTheme.colorScheme.primary else Color(0xFFFFFDF8)
+    val borderWidth = if (highlighted) (size * 0.10f).coerceIn(3.dp, 6.dp) else 0.75.dp
+    val borderColor = when {
+        highlighted -> HighlightAmber
+        card == null -> WallaceGold.copy(alpha = 0.7f)
+        else -> Color(0x33000000)
+    }
+
     Box(
         modifier = Modifier
             .size(size)
             .padding(0.5.dp)
-            .clip(RoundedCornerShape(size * 0.12f))
-            .background(if (card == null) MaterialTheme.colorScheme.primary else Color.White)
+            .clip(cornerShape)
+            .background(baseColor)
             .border(
                 // Playable squares are outlined heavily rather than tinted: the
                 // outline has to read against a white card, a green corner and
                 // a chip sitting on top of it. Scaled off the cell so it stays
                 // visible on a small screen without swamping a large one.
-                width = if (highlighted) {
-                    (size * 0.10f).coerceIn(3.dp, 6.dp)
-                } else {
-                    0.5.dp
-                },
-                color = if (highlighted) HighlightAmber else Color(0x33000000),
-                shape = RoundedCornerShape(size * 0.12f),
+                width = borderWidth,
+                color = borderColor,
+                shape = cornerShape,
             )
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         if (card == null) {
-            // A free corner, wild for every team.
-            Text("★", fontSize = (size.value * 0.45f).sp, color = Color.White)
-        } else {
-            Text(
-                text = card.label,
-                fontSize = (size.value * 0.26f).sp,
-                color = if (card.suit.isRed) Color(0xFFB3261E) else Color.Black,
+            // Free corner crest, wild for every team.
+            Image(
+                painter = painterResource(R.drawable.ic_crest_plg),
+                contentDescription = "Free corner",
+                modifier = Modifier.size(size * 0.65f),
             )
+        } else {
+            val suitColor = if (card.suit.isRed) CardRed else CardBlack
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = card.rank.short,
+                    fontSize = (size.value * 0.25f).sp,
+                    lineHeight = (size.value * 0.26f).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = suitColor,
+                )
+                Icon(
+                    painter = painterResource(card.suit.iconRes()),
+                    contentDescription = card.suit.name,
+                    tint = suitColor,
+                    modifier = Modifier.size(size * 0.28f),
+                )
+            }
         }
         if (team != NO_TEAM) {
-            Box(
-                modifier = Modifier
-                    .size(size * 0.62f)
-                    .clip(CircleShape)
-                    .background(TeamColours.getOrElse(team) { Color.Gray })
-                    .border(
-                        width = if (locked) 2.dp else 0.dp,
-                        color = if (locked) Color.White else Color.Transparent,
-                        shape = CircleShape,
-                    )
-            )
+            val chipColor = TeamColours.getOrElse(team) { Color.Gray }
+            Canvas(modifier = Modifier.size(size * 0.68f)) {
+                drawPokerChip(
+                    center = center,
+                    radius = this.size.minDimension * 0.48f,
+                    teamColor = chipColor,
+                    locked = locked,
+                )
+            }
         }
     }
 }
