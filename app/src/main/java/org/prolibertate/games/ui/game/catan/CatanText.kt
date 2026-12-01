@@ -77,6 +77,12 @@ object CatanText {
         Terrain.FOG -> "Fog"
         Terrain.VILLAGE -> "Village"
         Terrain.FORTRESS -> "Pirate fortress"
+        Terrain.LAKE -> "Lake"
+        Terrain.SWAMP -> "Swamp"
+        Terrain.OASIS -> "Oasis"
+        Terrain.CASTLE -> "Castle"
+        Terrain.GLASSWORKS -> "Glassworks"
+        Terrain.QUARRY -> "Marble quarry"
     }
 
     fun devCard(type: DevCardType): String = when (type) {
@@ -182,6 +188,18 @@ object CatanText {
     const val LOOK_AT_BOARD = "Look at the board"
     const val LEAVE_GAME = "Leave the game"
 
+    // --- Traders & Barbarians ------------------------------------------------
+    const val BRIDGE = "Bridge"
+    const val BRIDGE_COST_TEXT = "1 lumber + 2 brick"
+    const val TB_ACTIONS = "Special"
+    const val TB_ACTIONS_SHORT = "T&B"
+    const val DONE_KNIGHTS = "Resolve battles"
+    const val DONE_WAGON = "End wagon"
+    const val BOOST_WAGON = "+2 MP (1 grain)"
+    const val RULES_BUTTON = "Rules"
+    const val GUIDE_BUTTON = "Guide"
+    const val DRAW_EVENT = "Draw event"
+
     // --- The prompt line ------------------------------------------------------
 
     /**
@@ -239,7 +257,12 @@ object CatanText {
 
             CatanPhase.ROBBER ->
                 if (mine) {
-                    if (state.isSea) SEA_ROBBER else "Move the robber. Tap a hex."
+                    when {
+                        state.tb?.scenario == org.prolibertate.games.game.catan.TbScenario.TRADERS_AND_BARBARIANS ->
+                            "A seven! Tap a barbarian on an edge, then tap an empty edge to move it."
+                        state.isSea -> SEA_ROBBER
+                        else -> "Move the robber. Tap a hex."
+                    }
                 } else {
                     "$turn is moving the robber…"
                 }
@@ -255,6 +278,7 @@ object CatanText {
                 !mine -> "$turn is playing…"
                 movingShip -> "Tap the sea edge to sail the ship to."
                 building == BuildKind.SHIP -> "Tap a sea edge beside your fleet or a harbour town to launch a ship."
+                building == BuildKind.BRIDGE -> "Tap a river crossing to build a bridge (+3 gold)."
                 building == BuildKind.RAID -> "Tap a pirate fortress your ship lies beside to raid it."
                 building == BuildKind.DIG -> "Tap a canal tile beside one of your towns to dig a unit."
                 building == BuildKind.ROAD -> "Tap an edge to build a road."
@@ -272,6 +296,34 @@ object CatanText {
                 }
 
             CatanPhase.CHORE -> "Waiting for ${seats.label(onClock ?: state.turn)}…"
+
+            CatanPhase.TB_CARAVAN_BID ->
+                if (mine) "Caravan auction: bid wool or grain (or 0 to pass)." else "${seats.label(onClock ?: state.turn)} is bidding for the caravan…"
+
+            CatanPhase.TB_CARAVAN_PLACE ->
+                if (mine) "You won the bid! Tap a highlighted edge to extend a caravan." else "${seats.label(onClock ?: state.turn)} is placing a camel…"
+
+            CatanPhase.TB_NEUTRAL_PLACE -> when {
+                !mine -> "$turn is placing a neutral piece…"
+                setupVertexChosen -> "Tap an edge beside the neutral settlement for its road."
+                state.tb?.pendingNeutralKind == org.prolibertate.games.game.catan.NeutralPlaceKind.SETTLEMENT_AND_ROAD ->
+                    "Katan for Two: tap a corner to place a neutral settlement."
+                else -> "Katan for Two: tap an edge to place a neutral road."
+            }
+
+            CatanPhase.TB_FORCED_TRADE ->
+                if (mine) "Forced Trade: choose ${state.tb?.forcedTradeGiveCount ?: 1} card(s) to give back." else "$turn is finishing a Forced Trade…"
+
+            CatanPhase.TB_WAGON_MOVE -> {
+                val mp = state.tb?.wagons?.getOrNull(state.turn)?.mpLeft ?: 0
+                if (mine) "Baggage train ($mp MP left): tap an adjacent corner to drive, or end wagon phase." else "$turn is driving their wagon…"
+            }
+
+            CatanPhase.TB_KNIGHT_MOVE ->
+                if (mine) "Knight movement: tap a knight to move it, or resolve coastal battles." else "$turn is positioning knights…"
+
+            CatanPhase.TB_EVENT_CHOICE ->
+                if (mine) "Event Card: make your choice in the dialog." else "${seats.label(onClock ?: state.turn)} is resolving an Event Card…"
 
             CatanPhase.TRADE_PENDING -> {
                 val offer = state.pendingTrade
@@ -525,6 +577,15 @@ object CatanText {
                     }
                 }
             }
+
+            CatanPhase.TB_CARAVAN_BID,
+            CatanPhase.TB_CARAVAN_PLACE,
+            CatanPhase.TB_NEUTRAL_PLACE,
+            CatanPhase.TB_FORCED_TRADE,
+            CatanPhase.TB_WAGON_MOVE,
+            CatanPhase.TB_KNIGHT_MOVE,
+            CatanPhase.TB_EVENT_CHOICE,
+            -> "Waiting for ${seats.label(onClock ?: state.turn)}…"
         }
     }
 

@@ -55,7 +55,11 @@ internal class CatanCkAi(
 
         CatanPhase.GOLD -> ai.chooseGold(state, seat, legal, profile)
 
-        CatanPhase.DISCARDING, CatanPhase.GAME_OVER -> legal.firstOrNull()
+        CatanPhase.DISCARDING, CatanPhase.GAME_OVER,
+        CatanPhase.TB_CARAVAN_BID, CatanPhase.TB_CARAVAN_PLACE, CatanPhase.TB_NEUTRAL_PLACE,
+        CatanPhase.TB_FORCED_TRADE, CatanPhase.TB_WAGON_MOVE, CatanPhase.TB_KNIGHT_MOVE,
+        CatanPhase.TB_EVENT_CHOICE,
+        -> legal.firstOrNull()
             ?: error("Nothing to choose in phase ${state.phase}")
     }
 

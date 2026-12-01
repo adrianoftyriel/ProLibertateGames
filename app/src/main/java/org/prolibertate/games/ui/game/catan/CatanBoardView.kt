@@ -119,19 +119,11 @@ fun CatanBoardView(
                     val reach = board.radius * style.tapReach
                     // The pieces that already answer a tap (knights, ships, a build mode's
                     // spots) come first; a tap that misses them opens the spot's menu.
-                    val taken = when {
-                        targets.tappableVertices.isNotEmpty() ->
-                            board.nearestVertex(at, reach, targets.tappableVertices)?.also { vertexTap(it) }
-
-                        targets.edges.isNotEmpty() || targets.ships.isNotEmpty() ->
-                            board.nearestEdge(at, reach, targets.edges + targets.ships)?.also { edgeTap(it) }
-
-                        targets.hexes.isNotEmpty() ->
-                            // A hex is big: accept a tap anywhere near its middle.
-                            board.nearestHex(at, board.radius * 0.95f, targets.hexes)?.also { hexTap(it) }
-
-                        else -> null
-                    }
+                    val allEdges = targets.edges + targets.ships + targets.tbKnights + targets.barbarianEdges
+                    val taken =
+                        (if (targets.tappableVertices.isNotEmpty()) board.nearestVertex(at, reach, targets.tappableVertices)?.also { vertexTap(it) } else null)
+                            ?: (if (allEdges.isNotEmpty()) board.nearestEdge(at, reach, allEdges)?.also { edgeTap(it) } else null)
+                            ?: (if (targets.hexes.isNotEmpty()) board.nearestHex(at, board.radius * 0.95f, targets.hexes)?.also { hexTap(it) } else null)
                     if (taken == null) {
                         board.nearestVertex(at, reach, menuSpots.vertices)?.let { spotTap(CatanInteraction.Spot(vertex = it)) }
                             ?: board.nearestEdge(at, reach, menuSpots.edges)?.let { spotTap(CatanInteraction.Spot(edge = it)) }
@@ -145,14 +137,17 @@ fun CatanBoardView(
         drawPorts(state, board, style, measurer)
         drawHexes(state, board, style, measurer)
         drawRolled(rolledHexes, board, style)
+        drawTbUnderPieces(state, board, style, measurer)
         drawRobber(state, board, style)
         drawPirate(state, board, style)
         drawMerchant(state, board, style, measurer)
         drawRoads(state, board, style)
         drawShips(state, board, style)
+        drawTbOverPieces(state, targets, board, style, measurer)
         drawEdgeTargets(targets, board, style)
         drawShipTargets(targets, board, style)
         drawBuildings(state, board, style)
+        drawTbWagonsAndNeutrals(state, board, style, measurer)
         drawWalls(state, board, style)
         drawMetropolises(state, board, style)
         drawKnights(state, board, style)
@@ -261,7 +256,7 @@ private fun DrawScope.drawHexes(
             ),
         )
         clipPath(path) {
-            drawTerrainIllustration(terrain, centre, r, accent)
+            drawTerrainIllustration(terrain, centre, r, accent, style)
         }
         drawPath(
             path = polygon(board.hexCorners(hex).map { insetToward(it, centre, style.hexInset + 0.03f) }),
@@ -314,6 +309,7 @@ private fun DrawScope.drawTerrainIllustration(
     centre: Pt,
     r: Float,
     accent: Color,
+    style: CatanStyle,
 ) {
     when (terrain) {
         Terrain.FOREST -> {
@@ -490,6 +486,57 @@ private fun DrawScope.drawTerrainIllustration(
             )
         }
 
+        Terrain.LAKE -> {
+            for (dy in listOf(-0.32f, 0.0f, 0.34f)) {
+                val y = centre.y + dy * r
+                val wave = Path().apply {
+                    moveTo(centre.x - r * 0.6f, y)
+                    quadraticBezierTo(centre.x - r * 0.2f, y - r * 0.12f, centre.x + r * 0.1f, y)
+                    quadraticBezierTo(centre.x + r * 0.4f, y + r * 0.12f, centre.x + r * 0.6f, y)
+                }
+                drawPath(wave, color = Color.White.copy(alpha = 0.45f), style = Stroke(width = r * 0.04f, cap = StrokeCap.Round))
+            }
+        }
+
+        Terrain.SWAMP -> {
+            for ((dx, dy) in listOf(-0.35f to -0.25f, 0.35f to 0.25f, -0.2f to 0.4f)) {
+                drawCircle(color = accent.copy(alpha = 0.45f), radius = r * 0.16f, center = Offset(centre.x + dx * r, centre.y + dy * r))
+            }
+        }
+
+        Terrain.OASIS -> {
+            drawCircle(color = style.river.copy(alpha = 0.65f), radius = r * 0.36f, center = centre.offset())
+            drawCircle(color = accent.copy(alpha = 0.7f), radius = r * 0.14f, center = Offset(centre.x - r * 0.34f, centre.y - r * 0.28f))
+            drawCircle(color = accent.copy(alpha = 0.7f), radius = r * 0.12f, center = Offset(centre.x + r * 0.32f, centre.y - r * 0.24f))
+        }
+
+        Terrain.CASTLE -> {
+            val s = r * 0.42f
+            drawRect(color = accent.copy(alpha = 0.75f), topLeft = Offset(centre.x - s, centre.y - s * 0.6f), size = Size(s * 2f, s * 1.4f))
+            for (k in -1..1) {
+                drawRect(color = Color.White.copy(alpha = 0.5f), topLeft = Offset(centre.x + k * s * 0.7f - s * 0.2f, centre.y - s * 0.85f), size = Size(s * 0.4f, s * 0.3f))
+            }
+        }
+
+        Terrain.GLASSWORKS -> {
+            val d = r * 0.34f
+            val gem = Path().apply {
+                moveTo(centre.x, centre.y - d)
+                lineTo(centre.x + d * 0.8f, centre.y)
+                lineTo(centre.x, centre.y + d)
+                lineTo(centre.x - d * 0.8f, centre.y)
+                close()
+            }
+            drawPath(gem, color = Color.White.copy(alpha = 0.55f))
+            drawPath(gem, color = accent, style = Stroke(width = r * 0.04f))
+        }
+
+        Terrain.QUARRY -> {
+            val s = r * 0.36f
+            drawRect(color = accent.copy(alpha = 0.55f), topLeft = Offset(centre.x - s, centre.y - s * 0.5f), size = Size(s * 1.2f, s * 0.8f))
+            drawRect(color = Color.White.copy(alpha = 0.55f), topLeft = Offset(centre.x - s * 0.2f, centre.y - s * 0.1f), size = Size(s * 1.1f, s * 0.75f))
+        }
+
         Terrain.SEA -> Unit
     }
 }
@@ -539,17 +586,18 @@ private fun DrawScope.drawToken(
         center = at.offset(),
         style = Stroke(width = board.radius * 0.015f),
     )
+    val is212 = number == org.prolibertate.games.game.catan.CatanTbBoard.TOKEN_2_12
     val hot = number == 6 || number == 8
     drawCentered(
         measurer = measurer,
-        text = number.toString(),
+        text = if (is212) "2/12" else number.toString(),
         at = Pt(at.x, at.y - radius * 0.12f),
-        fontPx = board.radius * style.tokenText,
+        fontPx = board.radius * style.tokenText * (if (is212) 0.74f else 1f),
         color = if (hot) style.tokenHotInk else style.tokenInk,
         weight = if (hot) FontWeight.ExtraBold else FontWeight.Bold,
     )
     // One pip per thirty-sixth of the odds, so the likelier numbers read at a glance.
-    val pips = CatanBoard.numberOdds(number)
+    val pips = if (is212) 2 else CatanBoard.numberOdds(number)
     val pipRadius = radius * 0.075f
     val gap = pipRadius * 2.6f
     val startX = at.x - gap * (pips - 1) / 2f
@@ -563,6 +611,8 @@ private fun DrawScope.drawToken(
 }
 
 private fun DrawScope.drawRobber(state: CatanState, board: BoardLayout, style: CatanStyle) {
+    if (state.robber !in 0 until state.topo.HEX_COUNT) return
+    if (state.tb?.scenario == org.prolibertate.games.game.catan.TbScenario.TRADERS_AND_BARBARIANS) return
     // In Cities & Knights the robber sleeps, drawn faintly, until the barbarians first land.
     val asleep = state.ck?.attacked == false
     val alphaScale = if (asleep) 0.3f else 1f
@@ -1232,4 +1282,224 @@ private fun DrawScope.drawPirate(state: CatanState, board: BoardLayout, style: C
         cap = StrokeCap.Round,
     )
     drawPath(hull, Color.White.copy(alpha = 0.72f), style = Stroke(width = s * 0.07f))
+}
+
+// ---------------------------------------------------------------------------
+// Traders & Barbarians overlays
+// ---------------------------------------------------------------------------
+
+private fun DrawScope.drawTbUnderPieces(
+    state: CatanState,
+    board: BoardLayout,
+    style: CatanStyle,
+    measurer: TextMeasurer,
+) {
+    val tb = state.tb ?: return
+    val r = board.radius
+
+    // Rivers: blue ribbon connecting consecutive river hexes + dashed bridge crossings
+    if (tb.riverHexes.isNotEmpty()) {
+        for (h in tb.riverHexes) {
+            val c = board.hexCenter(h)
+            drawCircle(color = style.river.copy(alpha = 0.35f), radius = r * 0.32f, center = c.offset())
+        }
+        for (edge in tb.bridgeEdges) {
+            val mid = board.edgeMidpoint(edge)
+            val (a, b) = board.edgeEnds(edge)
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            // Draw perpendicular river channel across the bridge edge
+            val nx = -dy * 0.35f
+            val ny = dx * 0.35f
+            drawLine(
+                color = style.river.copy(alpha = 0.75f),
+                start = Offset(mid.x - nx, mid.y - ny),
+                end = Offset(mid.x + nx, mid.y + ny),
+                strokeWidth = r * 0.18f,
+                cap = StrokeCap.Round,
+            )
+            // Dotted outline marking where only a bridge can cross
+            drawLine(
+                color = Color.White.copy(alpha = 0.75f),
+                start = lerp(a, b, 0.18f).offset(),
+                end = lerp(a, b, 0.82f).offset(),
+                strokeWidth = r * 0.06f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(r * 0.12f, r * 0.10f)),
+            )
+        }
+    }
+
+    // Fishing Grounds: coastal shoal badge with number
+    for (fg in tb.fishingGrounds) {
+        val e1 = fg.edges.firstOrNull() ?: continue
+        val anchor = board.portAnchor(e1)
+        val radius = r * 0.30f
+        drawCircle(color = style.fish, radius = radius, center = anchor.offset())
+        drawCircle(color = Color.White, radius = radius, center = anchor.offset(), style = Stroke(width = r * 0.04f))
+        drawCentered(
+            measurer = measurer,
+            text = "${fg.number}",
+            at = anchor,
+            fontPx = r * 0.34f,
+            color = Color.White,
+            weight = FontWeight.ExtraBold,
+        )
+    }
+
+    // Barbarian Attack: coastal barbarian counts & conquered hex rims
+    for ((h, count) in tb.barbariansOnHex) {
+        if (count <= 0) continue
+        val centre = board.hexCenter(h)
+        if (h in tb.conqueredHexes) {
+            val path = polygon(board.hexCorners(h).map { insetToward(it, centre, style.hexInset + 0.05f) })
+            drawPath(path, color = style.barbarian.copy(alpha = 0.25f))
+            drawPath(path, color = style.barbarian, style = Stroke(width = r * 0.07f))
+        }
+        val badgeAt = Pt(centre.x - r * 0.48f, centre.y - r * 0.34f)
+        drawCircle(color = style.barbarian, radius = r * 0.22f, center = badgeAt.offset())
+        drawCircle(color = style.pieceOutline, radius = r * 0.22f, center = badgeAt.offset(), style = Stroke(width = r * 0.03f))
+        drawCentered(
+            measurer = measurer,
+            text = "B$count",
+            at = badgeAt,
+            fontPx = r * 0.24f,
+            color = Color.White,
+            weight = FontWeight.ExtraBold,
+        )
+    }
+}
+
+private fun DrawScope.drawTbOverPieces(
+    state: CatanState,
+    targets: BoardTargets,
+    board: BoardLayout,
+    style: CatanStyle,
+    measurer: TextMeasurer,
+) {
+    val tb = state.tb ?: return
+    val r = board.radius
+
+    // Built bridges
+    for (edge in tb.bridges.indices) {
+        val owner = tb.bridges[edge]
+        if (owner == NO_PLAYER) continue
+        val (a, b) = board.edgeEnds(edge)
+        val from = lerp(a, b, 0.14f)
+        val to = lerp(a, b, 0.86f)
+        val seatColor = style.seats[owner % style.seats.size]
+        drawLine(color = style.bridge, start = from.offset(), end = to.offset(), strokeWidth = r * style.roadWidth * 1.65f, cap = StrokeCap.Butt)
+        drawLine(color = seatColor, start = from.offset(), end = to.offset(), strokeWidth = r * style.roadWidth * 0.95f, cap = StrokeCap.Round)
+    }
+
+    // Neutral roads
+    for (edge in tb.neutralRoads.indices) {
+        if (tb.neutralRoads[edge] == NO_PLAYER) continue
+        val (a, b) = board.edgeEnds(edge)
+        val from = lerp(a, b, 0.16f)
+        val to = lerp(a, b, 0.84f)
+        drawLine(color = style.pieceOutline, start = from.offset(), end = to.offset(), strokeWidth = r * style.roadWidth * 1.3f, cap = StrokeCap.Round)
+        drawLine(color = style.neutralSeat, start = from.offset(), end = to.offset(), strokeWidth = r * style.roadWidth * 0.85f, cap = StrokeCap.Round)
+    }
+
+    // Caravans: camels along edges
+    for (trail in tb.caravans) {
+        for (edge in trail) {
+            val mid = board.edgeMidpoint(edge)
+            val s = r * 0.18f
+            val diamond = Path().apply {
+                moveTo(mid.x, mid.y - s)
+                lineTo(mid.x + s * 1.2f, mid.y)
+                lineTo(mid.x, mid.y + s)
+                lineTo(mid.x - s * 1.2f, mid.y)
+                close()
+            }
+            drawPath(diamond, color = style.camel)
+            drawPath(diamond, color = style.pieceOutline, style = Stroke(width = r * 0.03f))
+        }
+    }
+
+    // Barbarian Attack knights on edges
+    for (k in tb.tbKnights) {
+        val mid = board.edgeMidpoint(k.edge)
+        val seatColor = style.seats[k.owner % style.seats.size]
+        val rad = r * 0.21f
+        drawCircle(color = seatColor, radius = rad, center = mid.offset())
+        drawCircle(color = style.pieceOutline, radius = rad, center = mid.offset(), style = Stroke(width = r * 0.04f))
+        drawCentered(
+            measurer = measurer,
+            text = "K",
+            at = mid,
+            fontPx = r * 0.25f,
+            color = seatInkColor(seatColor),
+            weight = FontWeight.ExtraBold,
+        )
+    }
+
+    // Flagship T&B barbarians on edges
+    for (edge in tb.barbariansOnEdge) {
+        val mid = board.edgeMidpoint(edge)
+        val rad = r * 0.20f
+        drawCircle(color = style.barbarian, radius = rad, center = mid.offset())
+        drawCircle(color = Color.White, radius = rad, center = mid.offset(), style = Stroke(width = r * 0.035f))
+        drawCentered(
+            measurer = measurer,
+            text = "B",
+            at = mid,
+            fontPx = r * 0.24f,
+            color = Color.White,
+            weight = FontWeight.ExtraBold,
+        )
+    }
+
+    // Target rings for selectable T&B knights or barbarian edges
+    for (edge in targets.tbKnights + targets.barbarianEdges) {
+        val mid = board.edgeMidpoint(edge)
+        drawCircle(color = style.target, radius = r * 0.34f, center = mid.offset(), style = Stroke(width = r * 0.07f))
+    }
+}
+
+private fun DrawScope.drawTbWagonsAndNeutrals(
+    state: CatanState,
+    board: BoardLayout,
+    style: CatanStyle,
+    measurer: TextMeasurer,
+) {
+    val tb = state.tb ?: return
+    val r = board.radius
+
+    // Neutral settlements
+    for (v in tb.neutralBuildings.indices) {
+        if (tb.neutralBuildings[v] == null) continue
+        val at = board.vertex(v)
+        val s = r * style.settlementSize * 0.92f
+        val path = housePath(at, s)
+        drawPath(path, color = style.neutralSeat)
+        drawPath(path, color = style.pieceOutline, style = Stroke(width = r * 0.045f))
+    }
+
+    // Baggage train wagons (slightly offset if multiple share a vertex)
+    val byVertex = tb.wagons.withIndex().groupBy { it.value.vertex }
+    for ((vertex, group) in byVertex) {
+        val base = board.vertex(vertex)
+        group.forEachIndexed { idx, (seat, wagon) ->
+            val offsetAngle = idx * 1.4f
+            val ox = if (group.size > 1) kotlin.math.cos(offsetAngle) * r * 0.22f else 0f
+            val oy = if (group.size > 1) kotlin.math.sin(offsetAngle) * r * 0.22f else -r * 0.08f
+            val at = Pt(base.x + ox, base.y + oy)
+            val s = r * 0.22f
+            val seatColor = style.seats[seat % style.seats.size]
+            drawRect(color = seatColor, topLeft = Offset(at.x - s, at.y - s * 0.7f), size = Size(s * 2f, s * 1.4f))
+            drawRect(color = style.pieceOutline, topLeft = Offset(at.x - s, at.y - s * 0.7f), size = Size(s * 2f, s * 1.4f), style = Stroke(width = r * 0.04f))
+            drawCircle(color = style.pieceOutline, radius = s * 0.32f, center = Offset(at.x - s * 0.55f, at.y + s * 0.75f))
+            drawCircle(color = style.pieceOutline, radius = s * 0.32f, center = Offset(at.x + s * 0.55f, at.y + s * 0.75f))
+            drawCentered(
+                measurer = measurer,
+                text = wagon.cargo?.name?.take(1) ?: "W",
+                at = at,
+                fontPx = r * 0.24f,
+                color = seatInkColor(seatColor),
+                weight = FontWeight.ExtraBold,
+            )
+        }
+    }
 }
