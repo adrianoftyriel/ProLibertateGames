@@ -1,3 +1,50 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Not found</title></head>
-<body><h1>404</h1><p>Not found. <a href="/">Pro Libertate Games downloads</a></p></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Not found — Pro Libertate Games</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f3ea;
+    --surface: #ffffff;
+    --border: #d8cfc0;
+    --ink: #1b1b1b;
+    --muted: #5c5449;
+    --emerald: #1e4d2b;
+    --gold: #c9a227;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121613;
+      --surface: #1b221d;
+      --border: #2f3b32;
+      --ink: #f3eee4;
+      --muted: #b0a899;
+      --emerald: #2b6b3c;
+      --gold: #e0b83d;
+    }
+  }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5; }
+  .tartan-bar {
+    height: 10px;
+    background: repeating-linear-gradient(90deg, #8b1e24 0 28px, #1b1b1b 28px 34px, #c9a227 34px 37px, #1b1b1b 37px 43px, #1e4d2b 43px 68px, #1b1b1b 68px 74px, #c9a227 74px 77px, #1b1b1b 77px 83px);
+    border-bottom: 1.5px solid var(--gold);
+  }
+  main { max-width: 30rem; margin: 4rem auto; padding: 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: 0.85rem; }
+  h1 { margin: 0 0 0.5rem; font-family: Georgia, "Times New Roman", serif; }
+  p { margin: 0 0 1.25rem; color: var(--muted); }
+  a.btn { display: inline-block; padding: 0.55rem 1.1rem; border-radius: 0.5rem; background: var(--emerald); color: #fff; font-weight: 600; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="tartan-bar" aria-hidden="true"></div>
+<main>
+  <h1>404 — Page not found</h1>
+  <p>That download path isn't on the table.</p>
+  <a class="btn" href="/">Back to downloads</a>
+</main>
+</body>
+</html>

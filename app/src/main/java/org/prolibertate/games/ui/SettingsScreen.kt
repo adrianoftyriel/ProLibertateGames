@@ -41,6 +41,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import org.prolibertate.games.R
 import org.prolibertate.games.settings.Settings
+import org.prolibertate.games.ui.audio.LocalSoundPlayer
+import org.prolibertate.games.ui.audio.SoundCue
 import org.prolibertate.games.ui.theme.WallaceHuntingGreen
 import org.prolibertate.games.ui.theme.WallaceRed
 import org.prolibertate.games.update.Release
@@ -54,6 +56,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val soundPlayer = LocalSoundPlayer.current
     // Null until the user touches the field, at which point their text takes
     // over for good. Keying this off the stored name instead meant every
     // keystroke re-seeded the field from what had just been written, so the
@@ -77,6 +80,8 @@ fun SettingsScreen(
                     Switch(
                         checked = settings.soundEnabled,
                         onCheckedChange = { enabled ->
+                            env.soundPlayer.enabled = enabled
+                            if (enabled) soundPlayer.play(SoundCue.UI_TAP)
                             scope.launch { env.settingsRepository.setSoundEnabled(enabled) }
                         },
                     )

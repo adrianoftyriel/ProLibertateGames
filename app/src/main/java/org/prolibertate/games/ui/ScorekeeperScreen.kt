@@ -97,6 +97,7 @@ import org.prolibertate.games.score.ScoringMode
 import org.prolibertate.games.score.ScorekeeperRepository
 import org.prolibertate.games.score.SheetOp
 import org.prolibertate.games.score.StartSheet
+import org.prolibertate.games.ui.theme.IconBadge
 import org.prolibertate.games.ui.theme.ScoreNegativeDark
 import org.prolibertate.games.ui.theme.ScoreNegativeLight
 import org.prolibertate.games.ui.theme.ScorePositiveDark
@@ -896,11 +897,39 @@ private fun TallySheet(
 
         Text("Entries", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         if (sheet.rounds.isEmpty()) {
-            Text(
-                text = "Nothing scored yet.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    IconBadge(
+                        iconRes = R.drawable.ic_ui_scorepad,
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                    )
+                    Column {
+                        Text(
+                            text = "Nothing scored yet",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "Tap a player's button above to record the first score.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
         sheet.rounds.indices.reversed().forEach { index ->
             val entry = sheet.rounds[index].deltas.entries.firstOrNull()
