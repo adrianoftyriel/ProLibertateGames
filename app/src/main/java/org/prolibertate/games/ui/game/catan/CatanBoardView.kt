@@ -18,12 +18,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp as colorLerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
@@ -138,7 +141,7 @@ fun CatanBoardView(
             },
     ) {
         val board = layout ?: return@Canvas
-        drawRect(color = style.sea)
+        drawSeaBackdrop(style)
         drawPorts(state, board, style, measurer)
         drawHexes(state, board, style, measurer)
         drawRolled(rolledHexes, board, style)
@@ -194,6 +197,34 @@ private fun DrawScope.drawMenuSpot(spot: CatanInteraction.Spot, board: BoardLayo
 // Terrain and tokens
 // ---------------------------------------------------------------------------
 
+private fun DrawScope.drawSeaBackdrop(style: CatanStyle) {
+    drawRect(
+        brush = Brush.verticalGradient(listOf(style.sea, style.seaDeep)),
+    )
+    // Subtle wave ripples across the water.
+    val stepY = (size.height / 10f).coerceAtLeast(36f)
+    val stepX = (size.width / 7f).coerceAtLeast(56f)
+    val waveColor = style.seaFoam.copy(alpha = 0.14f)
+    var row = 0
+    var y = stepY * 0.5f
+    while (y < size.height) {
+        var x = if (row % 2 == 0) stepX * 0.2f else stepX * 0.65f
+        while (x < size.width) {
+            val w = stepX * 0.42f
+            val h = stepY * 0.14f
+            val wave = Path().apply {
+                moveTo(x - w, y)
+                quadraticBezierTo(x - w * 0.5f, y - h, x, y)
+                quadraticBezierTo(x + w * 0.5f, y + h, x + w, y)
+            }
+            drawPath(wave, color = waveColor, style = Stroke(width = 2f, cap = StrokeCap.Round))
+            x += stepX
+        }
+        y += stepY
+        row++
+    }
+}
+
 private fun DrawScope.drawHexes(
     state: CatanState,
     board: BoardLayout,
@@ -204,32 +235,59 @@ private fun DrawScope.drawHexes(
         val centre = board.hexCenter(hex)
         val corners = board.hexCorners(hex).map { insetToward(it, centre, style.hexInset) }
         val path = polygon(corners)
-        if (state.terrains[hex] == Terrain.SEA) {
+        val terrain = state.terrains[hex]
+        if (terrain == Terrain.SEA) {
             // Open water: only a faint outline, so ships have a grid to sail on.
-            drawPath(path, color = style.hexEdge.copy(alpha = 0.12f), style = Stroke(width = board.radius * 0.02f))
+            drawPath(path, color = style.hexEdge.copy(alpha = 0.14f), style = Stroke(width = board.radius * 0.02f))
             continue
         }
-        drawPath(path, color = style.terrain.getValue(state.terrains[hex]))
-        drawPath(path, color = style.hexEdge, style = Stroke(width = board.radius * 0.03f))
+        // Subtle coastal foam halo around land hexes.
+        val outerPath = polygon(board.hexCorners(hex))
+        drawPath(outerPath, color = style.seaFoam.copy(alpha = 0.24f), style = Stroke(width = board.radius * 0.11f))
+
+        val base = style.terrain.getValue(terrain)
+        val accent = style.terrainAccent.getValue(terrain)
+        val r = board.radius
+        drawPath(
+            path = path,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    colorLerp(base, Color.White, 0.14f),
+                    base,
+                    colorLerp(base, accent, 0.24f),
+                ),
+                start = Offset(centre.x - r, centre.y - r),
+                end = Offset(centre.x + r, centre.y + r),
+            ),
+        )
+        clipPath(path) {
+            drawTerrainIllustration(terrain, centre, r, accent)
+        }
+        drawPath(
+            path = polygon(board.hexCorners(hex).map { insetToward(it, centre, style.hexInset + 0.03f) }),
+            color = Color.White.copy(alpha = 0.18f),
+            style = Stroke(width = r * 0.022f),
+        )
+        drawPath(path, color = style.hexEdge, style = Stroke(width = r * 0.035f))
 
         val number = state.numbers[hex]
         if (number != 0) drawToken(number, centre, board, style, measurer)
-        if (state.terrains[hex] == Terrain.FOG) {
+        if (terrain == Terrain.FOG) {
             drawCentered(
                 measurer = measurer,
                 text = "?",
                 at = centre,
-                fontPx = board.radius * 0.9f,
+                fontPx = r * 0.9f,
                 color = style.hexEdge.copy(alpha = 0.7f),
                 weight = FontWeight.Bold,
             )
         }
         val sea = state.sea
         val note = when {
-            state.terrains[hex] == Terrain.VILLAGE && sea != null -> "${sea.villageCloth.getOrElse(hex) { 0 }} cloth"
-            sea != null && sea.canalNumbers.getOrElse(hex) { 0 } != 0 && state.terrains[hex] == Terrain.DESERT ->
+            terrain == Terrain.VILLAGE && sea != null -> "${sea.villageCloth.getOrElse(hex) { 0 }} cloth"
+            sea != null && sea.canalNumbers.getOrElse(hex) { 0 } != 0 && terrain == Terrain.DESERT ->
                 "dug ${sea.canalUnits.getOrElse(hex) { 0 }}/${SeaRules.CANAL_TILE_UNITS}"
-            state.terrains[hex] == Terrain.FORTRESS && sea != null -> "fort ${sea.fortress.getOrElse(hex) { 0 }}"
+            terrain == Terrain.FORTRESS && sea != null -> "fort ${sea.fortress.getOrElse(hex) { 0 }}"
             else -> when (sea?.chips?.getOrNull(hex)) {
                 TribeChip.POINT -> "+1 VP"
                 TribeChip.HARBOUR -> "3:1"
@@ -241,12 +299,198 @@ private fun DrawScope.drawHexes(
             drawCentered(
                 measurer = measurer,
                 text = note,
-                at = Pt(centre.x, centre.y + board.radius * 0.62f),
-                fontPx = board.radius * 0.26f,
+                at = Pt(centre.x, centre.y + r * 0.62f),
+                fontPx = r * 0.26f,
                 color = style.tokenInk,
                 weight = FontWeight.Bold,
             )
         }
+    }
+}
+
+/** Procedural terrain illustration kept toward the hex edges so the centre token stays clean. */
+private fun DrawScope.drawTerrainIllustration(
+    terrain: Terrain,
+    centre: Pt,
+    r: Float,
+    accent: Color,
+) {
+    when (terrain) {
+        Terrain.FOREST -> {
+            val trees = listOf(
+                Offset(centre.x - r * 0.42f, centre.y - r * 0.36f) to 0.26f,
+                Offset(centre.x + r * 0.42f, centre.y - r * 0.34f) to 0.24f,
+                Offset(centre.x - r * 0.38f, centre.y + r * 0.42f) to 0.25f,
+                Offset(centre.x + r * 0.36f, centre.y + r * 0.44f) to 0.22f,
+            )
+            for ((pos, scale) in trees) {
+                val h = r * scale
+                val w = h * 0.85f
+                drawCircle(color = accent.copy(alpha = 0.28f), radius = w * 0.72f, center = Offset(pos.x + h * 0.1f, pos.y + h * 0.35f))
+                val pine = Path().apply {
+                    moveTo(pos.x, pos.y - h)
+                    lineTo(pos.x + w, pos.y + h * 0.35f)
+                    lineTo(pos.x - w, pos.y + h * 0.35f)
+                    close()
+                }
+                drawPath(pine, color = accent.copy(alpha = 0.75f))
+                drawPath(pine, color = Color.White.copy(alpha = 0.12f), style = Stroke(width = r * 0.015f))
+            }
+        }
+
+        Terrain.PASTURE -> {
+            val hill1 = Path().apply {
+                moveTo(centre.x - r, centre.y - r * 0.28f)
+                quadraticBezierTo(centre.x - r * 0.25f, centre.y - r * 0.72f, centre.x + r * 0.55f, centre.y - r * 0.32f)
+            }
+            val hill2 = Path().apply {
+                moveTo(centre.x - r * 0.5f, centre.y + r * 0.45f)
+                quadraticBezierTo(centre.x + r * 0.2f, centre.y + r * 0.18f, centre.x + r, centre.y + r * 0.48f)
+            }
+            drawPath(hill1, color = accent.copy(alpha = 0.4f), style = Stroke(width = r * 0.045f, cap = StrokeCap.Round))
+            drawPath(hill2, color = accent.copy(alpha = 0.4f), style = Stroke(width = r * 0.045f, cap = StrokeCap.Round))
+            for ((dx, dy) in listOf(-0.44f to -0.35f, 0.42f to 0.36f)) {
+                val sx = centre.x + r * dx
+                val sy = centre.y + r * dy
+                drawCircle(Color(0xFFFDFBF7), radius = r * 0.065f, center = Offset(sx, sy))
+                drawCircle(Color(0xFFFDFBF7), radius = r * 0.055f, center = Offset(sx + r * 0.06f, sy - r * 0.02f))
+                drawCircle(Color(0xFF3E2723), radius = r * 0.032f, center = Offset(sx - r * 0.07f, sy - r * 0.01f))
+            }
+        }
+
+        Terrain.FIELDS -> {
+            val furrow = accent.copy(alpha = 0.42f)
+            for (row in listOf(-0.56f, -0.44f, 0.44f, 0.56f)) {
+                val y = centre.y + r * row
+                val p = Path().apply {
+                    moveTo(centre.x - r * 0.78f, y + r * 0.06f)
+                    quadraticBezierTo(centre.x, y - r * 0.08f, centre.x + r * 0.78f, y + r * 0.05f)
+                }
+                drawPath(p, color = furrow, style = Stroke(width = r * 0.032f, cap = StrokeCap.Round))
+            }
+        }
+
+        Terrain.HILLS -> {
+            val ridges = listOf(
+                Triple(-0.36f, -0.42f, 0.36f),
+                Triple(0.38f, -0.35f, 0.28f),
+                Triple(-0.32f, 0.46f, 0.30f),
+            )
+            for ((dx, dy, s) in ridges) {
+                val p = Path().apply {
+                    moveTo(centre.x + (dx - s) * r, centre.y + (dy + s * 0.45f) * r)
+                    quadraticBezierTo(
+                        centre.x + dx * r,
+                        centre.y + (dy - s * 0.55f) * r,
+                        centre.x + (dx + s) * r,
+                        centre.y + (dy + s * 0.45f) * r,
+                    )
+                }
+                drawPath(p, color = accent.copy(alpha = 0.48f), style = Stroke(width = r * 0.048f, cap = StrokeCap.Round))
+            }
+        }
+
+        Terrain.MOUNTAINS -> {
+            val peaks = listOf(
+                Triple(-0.46f, -0.18f, 0.36f),
+                Triple(0.34f, -0.22f, 0.40f),
+                Triple(0.0f, 0.52f, 0.32f),
+            )
+            for ((dx, dy, wFrac) in peaks) {
+                val px = centre.x + dx * r
+                val py = centre.y + dy * r
+                val hw = wFrac * r
+                val peak = Path().apply {
+                    moveTo(px - hw, py + hw * 0.8f)
+                    lineTo(px, py - hw * 0.75f)
+                    lineTo(px + hw, py + hw * 0.8f)
+                    close()
+                }
+                val snow = Path().apply {
+                    moveTo(px - hw * 0.38f, py - hw * 0.16f)
+                    lineTo(px, py - hw * 0.75f)
+                    lineTo(px + hw * 0.38f, py - hw * 0.16f)
+                    lineTo(px + hw * 0.14f, py - hw * 0.04f)
+                    lineTo(px, py - hw * 0.2f)
+                    lineTo(px - hw * 0.16f, py - hw * 0.04f)
+                    close()
+                }
+                drawPath(peak, color = accent.copy(alpha = 0.65f))
+                drawPath(snow, color = Color(0xFFF5F8FA).copy(alpha = 0.82f))
+            }
+        }
+
+        Terrain.DESERT -> {
+            for (dy in listOf(-0.42f, 0.10f, 0.46f)) {
+                val y = centre.y + dy * r
+                val dune = Path().apply {
+                    moveTo(centre.x - r * 0.8f, y)
+                    quadraticBezierTo(centre.x - r * 0.25f, y - r * 0.16f, centre.x + r * 0.25f, y)
+                    quadraticBezierTo(centre.x + r * 0.58f, y + r * 0.11f, centre.x + r * 0.82f, y - r * 0.04f)
+                }
+                drawPath(dune, color = accent.copy(alpha = 0.5f), style = Stroke(width = r * 0.036f, cap = StrokeCap.Round))
+            }
+        }
+
+        Terrain.GOLD -> {
+            val stream = Path().apply {
+                moveTo(centre.x - r * 0.75f, centre.y - r * 0.5f)
+                quadraticBezierTo(centre.x - r * 0.1f, centre.y - r * 0.1f, centre.x - r * 0.5f, centre.y + r * 0.55f)
+            }
+            drawPath(stream, color = Color(0xFF81D4FA).copy(alpha = 0.45f), style = Stroke(width = r * 0.09f, cap = StrokeCap.Round))
+            for ((dx, dy) in listOf(0.45f to -0.35f, -0.45f to 0.38f, 0.42f to 0.42f)) {
+                val gx = centre.x + dx * r
+                val gy = centre.y + dy * r
+                val d = r * 0.08f
+                val diamond = Path().apply {
+                    moveTo(gx, gy - d)
+                    lineTo(gx + d, gy)
+                    lineTo(gx, gy + d)
+                    lineTo(gx - d, gy)
+                    close()
+                }
+                drawPath(diamond, color = Color(0xFFFFF8E1).copy(alpha = 0.75f))
+            }
+        }
+
+        Terrain.FOG -> {
+            for (dy in listOf(-0.44f, 0.44f)) {
+                val y = centre.y + dy * r
+                drawLine(
+                    color = accent.copy(alpha = 0.32f),
+                    start = Offset(centre.x - r * 0.58f, y),
+                    end = Offset(centre.x + r * 0.58f, y),
+                    strokeWidth = r * 0.08f,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+
+        Terrain.VILLAGE -> {
+            for (dx in listOf(-0.42f, 0.42f)) {
+                val hx = centre.x + dx * r
+                val hy = centre.y - r * 0.38f
+                val s = r * 0.14f
+                val roof = Path().apply {
+                    moveTo(hx - s, hy + s * 0.4f)
+                    lineTo(hx, hy - s * 0.7f)
+                    lineTo(hx + s, hy + s * 0.4f)
+                    close()
+                }
+                drawPath(roof, color = accent.copy(alpha = 0.7f))
+            }
+        }
+
+        Terrain.FORTRESS -> {
+            val top = centre.y - r * 0.52f
+            drawRect(
+                color = accent.copy(alpha = 0.55f),
+                topLeft = Offset(centre.x - r * 0.45f, top),
+                size = Size(r * 0.9f, r * 0.16f),
+            )
+        }
+
+        Terrain.SEA -> Unit
     }
 }
 
@@ -269,12 +513,31 @@ private fun DrawScope.drawToken(
     measurer: TextMeasurer,
 ) {
     val radius = board.radius * style.tokenRadius
-    drawCircle(color = style.token, radius = radius, center = at.offset())
     drawCircle(
-        color = style.hexEdge,
+        color = Color(0x44000000),
+        radius = radius * 1.03f,
+        center = Offset(at.x + board.radius * 0.03f, at.y + board.radius * 0.05f),
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(style.token, colorLerp(style.token, style.tokenRim, 0.35f)),
+            center = Offset(at.x - radius * 0.2f, at.y - radius * 0.2f),
+            radius = radius * 1.2f,
+        ),
         radius = radius,
         center = at.offset(),
-        style = Stroke(width = board.radius * 0.02f),
+    )
+    drawCircle(
+        color = style.tokenRim,
+        radius = radius,
+        center = at.offset(),
+        style = Stroke(width = board.radius * 0.032f),
+    )
+    drawCircle(
+        color = style.hexEdge.copy(alpha = 0.25f),
+        radius = radius * 0.84f,
+        center = at.offset(),
+        style = Stroke(width = board.radius * 0.015f),
     )
     val hot = number == 6 || number == 8
     drawCentered(
@@ -302,29 +565,40 @@ private fun DrawScope.drawToken(
 private fun DrawScope.drawRobber(state: CatanState, board: BoardLayout, style: CatanStyle) {
     // In Cities & Knights the robber sleeps, drawn faintly, until the barbarians first land.
     val asleep = state.ck?.attacked == false
-    val tint = if (asleep) style.robber.copy(alpha = 0.3f) else style.robber
-    val rim = Color.White.copy(alpha = if (asleep) 0.25f else 0.7f)
+    val alphaScale = if (asleep) 0.3f else 1f
+    val tint = style.robber.copy(alpha = alphaScale)
+    val highlight = style.robberHighlight.copy(alpha = 0.85f * alphaScale)
+    val rim = Color.White.copy(alpha = if (asleep) 0.25f else 0.72f)
     val hex = board.hexCenter(state.robber)
     // Beside the number token rather than on it, so the number stays readable.
     val x = hex.x + board.radius * 0.5f
     val y = hex.y + board.radius * 0.3f
     val s = board.radius * style.robberSize
-    val pawn = Path().apply {
-        moveTo(x - s * 0.55f, y + s * 0.9f)
-        lineTo(x - s * 0.25f, y - s * 0.15f)
-        lineTo(x + s * 0.25f, y - s * 0.15f)
-        lineTo(x + s * 0.55f, y + s * 0.9f)
+    if (!asleep) {
+        drawOval(
+            color = Color(0x55000000),
+            topLeft = Offset(x - s * 0.65f, y + s * 0.72f),
+            size = Size(s * 1.4f, s * 0.42f),
+        )
+    }
+    val cloak = Path().apply {
+        moveTo(x - s * 0.62f, y + s * 0.92f)
+        quadraticBezierTo(x - s * 0.45f, y + s * 0.1f, x - s * 0.36f, y - s * 0.28f)
+        quadraticBezierTo(x, y - s * 0.96f, x + s * 0.38f, y - s * 0.28f)
+        quadraticBezierTo(x + s * 0.48f, y + s * 0.1f, x + s * 0.62f, y + s * 0.92f)
         close()
     }
-    drawPath(pawn, color = tint)
-    drawCircle(color = tint, radius = s * 0.38f, center = Offset(x, y - s * 0.42f))
-    drawPath(pawn, color = rim, style = Stroke(width = s * 0.07f))
-    drawCircle(
-        color = rim,
-        radius = s * 0.38f,
-        center = Offset(x, y - s * 0.42f),
-        style = Stroke(width = s * 0.07f),
-    )
+    val foldHighlight = Path().apply {
+        moveTo(x - s * 0.32f, y + s * 0.76f)
+        quadraticBezierTo(x - s * 0.12f, y + s * 0.05f, x - s * 0.08f, y - s * 0.55f)
+        lineTo(x + s * 0.08f, y - s * 0.42f)
+        quadraticBezierTo(x - s * 0.02f, y + s * 0.18f, x - s * 0.12f, y + s * 0.76f)
+        close()
+    }
+    drawPath(cloak, color = tint)
+    drawPath(foldHighlight, color = highlight)
+    drawCircle(color = style.pieceOutline.copy(alpha = alphaScale), radius = s * 0.24f, center = Offset(x, y - s * 0.26f))
+    drawPath(cloak, color = rim, style = Stroke(width = s * 0.075f))
 }
 
 // ---------------------------------------------------------------------------
@@ -341,23 +615,35 @@ private fun DrawScope.drawPorts(
         val anchor = board.portAnchor(port.edge)
         val (a, b) = board.edgeEnds(port.edge)
         val tint = port.resource?.let { style.resource.getValue(it) } ?: style.portInk
-        // Two piers from the marker to the vertices that can use the harbour.
+        // Two wooden piers from the marker to the vertices that can use the harbour.
         for (end in listOf(a, b)) {
             drawLine(
-                color = style.portMarker.copy(alpha = 0.9f),
+                color = style.pieceOutline.copy(alpha = 0.7f),
                 start = anchor.offset(),
                 end = end.offset(),
-                strokeWidth = board.radius * 0.07f,
+                strokeWidth = board.radius * 0.10f,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = style.wall,
+                start = anchor.offset(),
+                end = end.offset(),
+                strokeWidth = board.radius * 0.06f,
                 cap = StrokeCap.Round,
             )
         }
         val radius = board.radius * style.portRadius
+        drawCircle(
+            color = Color(0x44000000),
+            radius = radius * 1.04f,
+            center = Offset(anchor.x + board.radius * 0.03f, anchor.y + board.radius * 0.05f),
+        )
         drawCircle(color = style.portMarker, radius = radius, center = anchor.offset())
         drawCircle(
             color = tint,
             radius = radius,
             center = anchor.offset(),
-            style = Stroke(width = board.radius * 0.07f),
+            style = Stroke(width = board.radius * 0.075f),
         )
         // What the harbour trades: a picture of the resource, or "?" for any.
         val iconAt = Pt(anchor.x, anchor.y - radius * 0.27f)
@@ -474,6 +760,15 @@ private fun DrawScope.drawRoads(state: CatanState, board: BoardLayout, style: Ca
         val from = lerp(a, b, 0.12f)
         val to = lerp(a, b, 0.88f)
         val width = board.radius * style.roadWidth
+        val seatColor = style.seats[owner % style.seats.size]
+        val shadow = Offset(board.radius * 0.03f, board.radius * 0.045f)
+        drawLine(
+            color = Color(0x44000000),
+            start = from.offset() + shadow,
+            end = to.offset() + shadow,
+            strokeWidth = width * 1.45f,
+            cap = StrokeCap.Round,
+        )
         drawLine(
             color = style.pieceOutline,
             start = from.offset(),
@@ -482,10 +777,17 @@ private fun DrawScope.drawRoads(state: CatanState, board: BoardLayout, style: Ca
             cap = StrokeCap.Round,
         )
         drawLine(
-            color = style.seats[owner % style.seats.size],
+            color = seatColor,
             start = from.offset(),
             end = to.offset(),
             strokeWidth = width,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.28f),
+            start = from.offset(),
+            end = to.offset(),
+            strokeWidth = width * 0.3f,
             cap = StrokeCap.Round,
         )
     }
@@ -496,12 +798,47 @@ private fun DrawScope.drawBuildings(state: CatanState, board: BoardLayout, style
         val building = state.buildings[vertex] ?: continue
         val at = board.vertex(vertex)
         val fill = style.seats[building.owner % style.seats.size]
-        val path = when (building.type) {
-            BuildingType.SETTLEMENT -> housePath(at, board.radius * style.settlementSize)
-            BuildingType.CITY -> cityPath(at, board.radius * style.citySize * 0.8f)
+        val ink = seatInkColor(fill)
+        val shade = colorLerp(fill, style.pieceOutline, 0.2f)
+        val roof = colorLerp(fill, Color.White, 0.18f)
+        val shadowOffset = Pt(at.x + board.radius * 0.04f, at.y + board.radius * 0.06f)
+        when (building.type) {
+            BuildingType.SETTLEMENT -> {
+                val s = board.radius * style.settlementSize
+                val shadowPath = housePath(shadowOffset, s)
+                drawPath(shadowPath, color = Color(0x4A000000))
+                val path = housePath(at, s)
+                drawPath(path, color = fill)
+                val gable = Path().apply {
+                    moveTo(at.x - s, at.y - s * 0.1f)
+                    lineTo(at.x, at.y - s)
+                    lineTo(at.x + s, at.y - s * 0.1f)
+                    close()
+                }
+                drawPath(gable, color = roof)
+                drawPath(path, color = style.pieceOutline, style = Stroke(width = board.radius * 0.045f))
+                drawSeatCrest(building.owner, Offset(at.x, at.y + s * 0.26f), s * 0.28f, ink)
+            }
+
+            BuildingType.CITY -> {
+                val s = board.radius * style.citySize * 0.8f
+                val shadowPath = cityPath(shadowOffset, s)
+                drawPath(shadowPath, color = Color(0x4A000000))
+                val path = cityPath(at, s)
+                drawPath(path, color = fill)
+                val wing = Path().apply {
+                    moveTo(at.x + s * 0.1f, at.y - s * 0.1f)
+                    lineTo(at.x + s * 0.55f, at.y - s * 0.55f)
+                    lineTo(at.x + s * 1.1f, at.y - s * 0.1f)
+                    lineTo(at.x + s * 1.1f, at.y + s * 0.7f)
+                    lineTo(at.x + s * 0.1f, at.y + s * 0.7f)
+                    close()
+                }
+                drawPath(wing, color = shade)
+                drawPath(path, color = style.pieceOutline, style = Stroke(width = board.radius * 0.045f))
+                drawSeatCrest(building.owner, Offset(at.x - s * 0.45f, at.y + s * 0.16f), s * 0.25f, ink)
+            }
         }
-        drawPath(path, color = fill)
-        drawPath(path, color = style.pieceOutline, style = Stroke(width = board.radius * 0.045f))
     }
 }
 
@@ -540,6 +877,12 @@ private fun DrawScope.drawWalls(state: CatanState, board: BoardLayout, style: Ca
         val radius = board.radius * style.citySize * 1.25f
         val dash = PathEffect.dashPathEffect(floatArrayOf(radius * 0.38f, radius * 0.22f))
         drawCircle(
+            color = Color(0x44000000),
+            radius = radius,
+            center = Offset(at.x + board.radius * 0.025f, at.y + board.radius * 0.035f),
+            style = Stroke(width = board.radius * 0.13f, pathEffect = dash),
+        )
+        drawCircle(
             color = style.pieceOutline,
             radius = radius,
             center = at,
@@ -566,16 +909,20 @@ private fun DrawScope.drawMetropolises(state: CatanState, board: BoardLayout, st
             color = style.pieceOutline,
             start = poleBottom.offset(),
             end = poleTop.offset(),
-            strokeWidth = board.radius * 0.05f,
+            strokeWidth = board.radius * 0.055f,
         )
         val flag = Path().apply {
             moveTo(poleTop.x, poleTop.y)
-            lineTo(poleTop.x + unit * 1.1f, poleTop.y + unit * 0.35f)
-            lineTo(poleTop.x, poleTop.y + unit * 0.7f)
+            lineTo(poleTop.x + unit * 1.15f, poleTop.y + unit * 0.2f)
+            lineTo(poleTop.x + unit * 0.85f, poleTop.y + unit * 0.38f)
+            lineTo(poleTop.x + unit * 1.15f, poleTop.y + unit * 0.56f)
+            lineTo(poleTop.x, poleTop.y + unit * 0.72f)
             close()
         }
-        drawPath(flag, color = style.track.getValue(track))
+        val trackColor = style.track.getValue(track)
+        drawPath(flag, color = trackColor)
         drawPath(flag, color = style.pieceOutline, style = Stroke(width = board.radius * 0.035f))
+        drawCircle(color = Color(0xFFFFD54F), radius = unit * 0.14f, center = poleTop.offset())
     }
 }
 
@@ -590,21 +937,35 @@ private fun DrawScope.drawKnights(state: CatanState, board: BoardLayout, style: 
         val at = board.vertex(knight.vertex)
         val s = board.radius * style.knightSize
         val seat = style.seats[knight.owner % style.seats.size]
+        val alphaScale = if (knight.active) 1f else 0.58f
+        val leftFill = seat.copy(alpha = alphaScale)
+        val rightFill = colorLerp(seat, style.pieceOutline, 0.16f).copy(alpha = alphaScale)
         val path = shieldPath(at, s)
+        drawPath(
+            shieldPath(Pt(at.x + s * 0.08f, at.y + s * 0.12f), s),
+            color = Color(0x44000000),
+        )
         if (knight.active) {
             drawPath(path, color = style.knightReady, style = Stroke(width = s * 0.55f))
         }
-        drawPath(path, color = if (knight.active) seat else seat.copy(alpha = 0.55f))
+        drawPath(path, color = leftFill)
+        val rightHalf = Path().apply {
+            moveTo(at.x, at.y - s)
+            lineTo(at.x + s * 0.8f, at.y - s)
+            lineTo(at.x + s * 0.8f, at.y + s * 0.1f)
+            quadraticBezierTo(at.x + s * 0.8f, at.y + s * 0.9f, at.x, at.y + s * 1.25f)
+            close()
+        }
+        drawPath(rightHalf, color = rightFill)
         drawPath(path, color = style.pieceOutline, style = Stroke(width = s * 0.16f))
-        val pip = s * 0.14f
+        val pipColor = seatInkColor(seat)
+        val pip = s * 0.15f
         val gap = pip * 2.8f
         val startX = at.x - gap * (knight.level - 1) / 2f
         for (i in 0 until knight.level) {
-            drawCircle(
-                color = style.pieceOutline,
-                radius = pip,
-                center = Offset(startX + i * gap, at.y - s * 0.05f),
-            )
+            val c = Offset(startX + i * gap, at.y - s * 0.05f)
+            drawCircle(color = style.pieceOutline, radius = pip * 1.25f, center = c)
+            drawCircle(color = pipColor, radius = pip * 0.85f, center = c)
         }
     }
 }
@@ -640,15 +1001,22 @@ private fun DrawScope.drawMerchant(
     val merchant = state.ck?.merchant ?: return
     val hex = board.hexCenter(merchant.hex)
     val at = Pt(hex.x - board.radius * 0.5f, hex.y + board.radius * 0.3f)
-    val r = board.radius * 0.2f
-    drawCircle(color = style.seats[merchant.seat % style.seats.size], radius = r, center = at.offset())
-    drawCircle(color = style.pieceOutline, radius = r, center = at.offset(), style = Stroke(width = r * 0.3f))
+    val r = board.radius * 0.21f
+    val seatColor = style.seats[merchant.seat % style.seats.size]
+    drawCircle(
+        color = Color(0x4A000000),
+        radius = r * 1.05f,
+        center = Offset(at.x + r * 0.15f, at.y + r * 0.2f),
+    )
+    drawCircle(color = Color(0xFFFFD54F), radius = r * 1.08f, center = at.offset())
+    drawCircle(color = seatColor, radius = r * 0.88f, center = at.offset())
+    drawCircle(color = style.pieceOutline, radius = r * 1.08f, center = at.offset(), style = Stroke(width = r * 0.22f))
     drawCentered(
         measurer = measurer,
         text = "M",
         at = at,
-        fontPx = r * 1.3f,
-        color = style.pieceOutline,
+        fontPx = r * 1.25f,
+        color = seatInkColor(seatColor),
         weight = FontWeight.ExtraBold,
     )
 }
@@ -772,7 +1140,7 @@ private fun DrawScope.drawStaged(vertex: Int?, edge: Int?, seat: Int?, board: Bo
 // Seafarers: ships, the pirate
 // ---------------------------------------------------------------------------
 
-/** A ship on each sea edge that has one: a hull along the edge with a sail amidships, in the owner's colour. */
+/** A ship on each sea edge that has one: a hull along the edge with a 2-tone sail amidships. */
 private fun DrawScope.drawShips(state: CatanState, board: BoardLayout, style: CatanStyle) {
     val sea = state.sea ?: return
     for (edge in sea.ships.indices) {
@@ -783,19 +1151,29 @@ private fun DrawScope.drawShips(state: CatanState, board: BoardLayout, style: Ca
         val to = lerp(a, b, 0.8f)
         val width = board.radius * style.roadWidth * 1.15f
         val colour = style.seats[owner % style.seats.size]
+        val shadow = Offset(board.radius * 0.03f, board.radius * 0.045f)
+        drawLine(Color(0x44000000), from.offset() + shadow, to.offset() + shadow, width * 1.45f, StrokeCap.Round)
         drawLine(style.pieceOutline, from.offset(), to.offset(), width * 1.5f, StrokeCap.Round)
         drawLine(colour, from.offset(), to.offset(), width, StrokeCap.Round)
-        // The sail: a small triangle standing off the hull, on the screen's upper side.
+        // The sail: a two-tone billowing sail with an owner-colour trim stripe.
         val mid = lerp(a, b, 0.5f)
-        val s = board.radius * 0.17f
-        val sail = Path().apply {
-            moveTo(mid.x - s * 0.1f, mid.y - s * 1.9f)
-            lineTo(mid.x + s * 1.1f, mid.y - s * 0.2f)
-            lineTo(mid.x - s * 0.1f, mid.y - s * 0.2f)
+        val s = board.radius * 0.18f
+        val mainSail = Path().apply {
+            moveTo(mid.x - s * 0.15f, mid.y - s * 1.95f)
+            quadraticBezierTo(mid.x + s * 0.7f, mid.y - s * 1.1f, mid.x + s * 1.15f, mid.y - s * 0.2f)
+            lineTo(mid.x - s * 0.15f, mid.y - s * 0.2f)
             close()
         }
-        drawPath(sail, style.shipSail)
-        drawPath(sail, style.pieceOutline, style = Stroke(width = board.radius * 0.03f))
+        val trim = Path().apply {
+            moveTo(mid.x - s * 0.15f, mid.y - s * 0.55f)
+            lineTo(mid.x + s * 0.92f, mid.y - s * 0.55f)
+            lineTo(mid.x + s * 1.15f, mid.y - s * 0.2f)
+            lineTo(mid.x - s * 0.15f, mid.y - s * 0.2f)
+            close()
+        }
+        drawPath(mainSail, style.shipSail)
+        drawPath(trim, colour.copy(alpha = 0.85f))
+        drawPath(mainSail, style.pieceOutline, style = Stroke(width = board.radius * 0.03f))
     }
 }
 
@@ -807,28 +1185,51 @@ private fun DrawScope.drawShipTargets(targets: BoardTargets, board: BoardLayout,
     }
 }
 
-/** The pirate: a black pawn with a flag, drawn beside the middle of its sea hex like the robber. */
+/** The pirate: a black vessel with a Jolly Roger flag beside the middle of its sea hex. */
 private fun DrawScope.drawPirate(state: CatanState, board: BoardLayout, style: CatanStyle) {
     val sea = state.sea ?: return
     val hex = board.hexCenter(sea.pirate)
     val x = hex.x
-    val y = hex.y + board.radius * 0.1f
+    val y = hex.y + board.radius * 0.12f
     val s = board.radius * style.robberSize
+    drawLine(
+        color = style.seaFoam.copy(alpha = 0.45f),
+        start = Offset(x - s * 0.9f, y + s * 0.82f),
+        end = Offset(x + s * 0.9f, y + s * 0.82f),
+        strokeWidth = s * 0.1f,
+        cap = StrokeCap.Round,
+    )
     val hull = Path().apply {
-        moveTo(x - s * 1.0f, y)
-        lineTo(x + s * 1.0f, y)
-        lineTo(x + s * 0.6f, y + s * 0.7f)
-        lineTo(x - s * 0.6f, y + s * 0.7f)
+        moveTo(x - s * 1.05f, y - s * 0.05f)
+        lineTo(x + s * 1.05f, y - s * 0.05f)
+        quadraticBezierTo(x + s * 0.78f, y + s * 0.65f, x + s * 0.5f, y + s * 0.7f)
+        lineTo(x - s * 0.5f, y + s * 0.7f)
+        quadraticBezierTo(x - s * 0.78f, y + s * 0.65f, x - s * 1.05f, y - s * 0.05f)
         close()
     }
     drawPath(hull, style.pirate)
-    drawLine(style.pirate, Offset(x, y), Offset(x, y - s * 1.5f), strokeWidth = s * 0.12f)
+    drawLine(style.pirate, Offset(x, y), Offset(x, y - s * 1.55f), strokeWidth = s * 0.13f)
     val flag = Path().apply {
-        moveTo(x, y - s * 1.5f)
-        lineTo(x + s * 0.9f, y - s * 1.15f)
-        lineTo(x, y - s * 0.8f)
+        moveTo(x, y - s * 1.55f)
+        lineTo(x + s * 0.95f, y - s * 1.2f)
+        lineTo(x, y - s * 0.82f)
         close()
     }
     drawPath(flag, style.pirate)
-    drawPath(hull, Color.White.copy(alpha = 0.7f), style = Stroke(width = s * 0.07f))
+    // Miniature cross emblem on the pirate pennant.
+    drawLine(
+        color = Color.White.copy(alpha = 0.85f),
+        start = Offset(x + s * 0.18f, y - s * 1.32f),
+        end = Offset(x + s * 0.48f, y - s * 1.08f),
+        strokeWidth = s * 0.08f,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = Color.White.copy(alpha = 0.85f),
+        start = Offset(x + s * 0.48f, y - s * 1.32f),
+        end = Offset(x + s * 0.18f, y - s * 1.08f),
+        strokeWidth = s * 0.08f,
+        cap = StrokeCap.Round,
+    )
+    drawPath(hull, Color.White.copy(alpha = 0.72f), style = Stroke(width = s * 0.07f))
 }

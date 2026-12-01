@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui.game.catan
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,15 +35,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.prolibertate.games.R
 
 /*
  * The heads-up display pieces of the landscape Katan screen: the controls the
@@ -61,26 +67,90 @@ fun HudRoundButton(
     diameter: Dp = 56.dp,
     onClick: () -> Unit,
 ) {
-    val container = when {
+    HudRoundButtonShell(
+        modifier = modifier,
+        caption = caption,
+        enabled = enabled,
+        primary = primary,
+        tint = tint,
+        diameter = diameter,
+        onClick = onClick,
+    ) { ink ->
+        Text(glyph, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** A round HUD button rendered with a vector drawable [iconRes]. */
+@Composable
+fun HudRoundButton(
+    @DrawableRes iconRes: Int,
+    modifier: Modifier = Modifier,
+    caption: String? = null,
+    enabled: Boolean = true,
+    primary: Boolean = false,
+    tint: Color = Color.Unspecified,
+    diameter: Dp = 56.dp,
+    onClick: () -> Unit,
+) {
+    HudRoundButtonShell(
+        modifier = modifier,
+        caption = caption,
+        enabled = enabled,
+        primary = primary,
+        tint = tint,
+        diameter = diameter,
+        onClick = onClick,
+    ) { ink ->
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = caption,
+            tint = ink,
+            modifier = Modifier.size(diameter * 0.48f),
+        )
+    }
+}
+
+@Composable
+private fun HudRoundButtonShell(
+    modifier: Modifier,
+    caption: String?,
+    enabled: Boolean,
+    primary: Boolean,
+    tint: Color,
+    diameter: Dp,
+    onClick: () -> Unit,
+    content: @Composable (ink: Color) -> Unit,
+) {
+    val base = when {
         tint != Color.Unspecified -> tint
         primary -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.secondaryContainer
     }
-    val ink = if (primary || tint != Color.Unspecified) Color.White else MaterialTheme.colorScheme.onSecondaryContainer
+    val alpha = if (enabled) 1f else 0.35f
+    val ink = (if (primary || tint != Color.Unspecified) Color.White else MaterialTheme.colorScheme.onSecondaryContainer)
+        .copy(alpha = if (enabled) 1f else 0.6f)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
                 .size(diameter)
                 .clip(CircleShape)
-                .background(container.copy(alpha = if (enabled) 1f else 0.35f))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            lerp(base, Color.White, 0.14f).copy(alpha = alpha),
+                            base.copy(alpha = alpha),
+                            lerp(base, Color.Black, 0.16f).copy(alpha = alpha),
+                        ),
+                    ),
+                )
                 .border(2.dp, Color(0x55000000), CircleShape)
                 .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            Text(glyph, color = ink.copy(alpha = if (enabled) 1f else 0.6f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            content(ink)
         }
         // Always laid out, so the button column never changes height.
-        Text(caption ?: " ", fontSize = 10.sp, maxLines = 1)
+        Text(caption ?: "\u00A0", fontSize = 10.sp, maxLines = 1)
     }
 }
 
@@ -154,18 +224,23 @@ private fun BuildChip(
                 .then(if (enabled) Modifier.clickable { tap(kind) } else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                CatanHudGlyphs.of(kind),
-                fontSize = 22.sp,
-                color = if (armed) Color.White else MaterialTheme.colorScheme.onSecondaryContainer,
+            Icon(
+                painter = painterResource(kind.iconRes()),
+                contentDescription = CatanHudGlyphs.label(kind),
+                tint = (if (armed) Color.White else MaterialTheme.colorScheme.onSecondaryContainer)
+                    .copy(alpha = if (enabled) 1f else 0.45f),
+                modifier = Modifier.size(24.dp),
             )
         }
         Text(CatanHudGlyphs.label(kind), fontSize = 10.sp, maxLines = 1)
     }
 }
 
-/** Glyphs and captions of the build column. Kept apart so the art can be swapped for drawables. */
+/** Vector icons and captions of the build column. */
 object CatanHudGlyphs {
+    @DrawableRes
+    fun iconRes(kind: BuildKind): Int = kind.iconRes()
+
     fun of(kind: BuildKind): String = when (kind) {
         BuildKind.ROAD -> "━"
         BuildKind.SETTLEMENT -> "⌂"
@@ -200,8 +275,8 @@ fun HudConfirmButtons(
     onCancel: () -> Unit,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-        HudRoundButton("✓", caption = CatanText.CONFIRM_BUILD, enabled = staged, tint = Color(0xFF2E7D32), diameter = 48.dp, onClick = onConfirm)
-        HudRoundButton("✕", caption = CatanText.CANCEL_BUILD, enabled = staged, tint = Color(0xFFC62828), diameter = 48.dp, onClick = onCancel)
+        HudRoundButton(R.drawable.ic_catan_hud_confirm, caption = CatanText.CONFIRM_BUILD, enabled = staged, tint = Color(0xFF2E7D32), diameter = 48.dp, onClick = onConfirm)
+        HudRoundButton(R.drawable.ic_catan_hud_cancel, caption = CatanText.CANCEL_BUILD, enabled = staged, tint = Color(0xFFC62828), diameter = 48.dp, onClick = onCancel)
     }
 }
 
@@ -368,11 +443,11 @@ fun CatanHud(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (actions.ck) {
-                    HudRoundButton("⬆", caption = CatanText.IMPROVE, enabled = actions.canImprove, diameter = 44.dp, onClick = onImprove)
-                    HudRoundButton("🂠", caption = CatanText.CARDS_SHORT, enabled = actions.canPlayProgress, diameter = 44.dp, onClick = onProgress)
+                    HudRoundButton(R.drawable.ic_catan_hud_improve, caption = CatanText.IMPROVE, enabled = actions.canImprove, diameter = 44.dp, onClick = onImprove)
+                    HudRoundButton(R.drawable.ic_catan_hud_cards, caption = CatanText.CARDS_SHORT, enabled = actions.canPlayProgress, diameter = 44.dp, onClick = onProgress)
                 } else {
-                    HudRoundButton("＋", caption = CatanText.BUY_SHORT, enabled = actions.canBuyCard, diameter = 44.dp, onClick = onBuyCard)
-                    HudRoundButton("🂠", caption = CatanText.CARDS_SHORT, enabled = actions.canPlayCard, diameter = 44.dp, onClick = onPlayCard)
+                    HudRoundButton(R.drawable.ic_ui_add, caption = CatanText.BUY_SHORT, enabled = actions.canBuyCard, diameter = 44.dp, onClick = onBuyCard)
+                    HudRoundButton(R.drawable.ic_catan_hud_cards, caption = CatanText.CARDS_SHORT, enabled = actions.canPlayCard, diameter = 44.dp, onClick = onPlayCard)
                 }
             }
 
@@ -397,7 +472,7 @@ fun CatanHud(
                         CatanLog(state, Modifier.padding(8.dp).height(150.dp).width(260.dp))
                     }
                 }
-                HudRoundButton("☰", caption = CatanText.LOG_BUTTON, diameter = 40.dp, onClick = onToggleLog)
+                HudRoundButton(R.drawable.ic_catan_hud_log, caption = CatanText.LOG_BUTTON, diameter = 40.dp, onClick = onToggleLog)
             }
 
             // Bottom right: place / cancel a lined-up piece, trade, and the turn button.
@@ -407,7 +482,7 @@ fun CatanHud(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 HudConfirmButtons(staged = staged != null, onConfirm = onConfirm, onCancel = onCancelStaged)
-                HudRoundButton("⇄", caption = CatanText.TRADE, enabled = actions.canTrade, diameter = 48.dp, onClick = onTrade)
+                HudRoundButton(R.drawable.ic_catan_hud_trade, caption = CatanText.TRADE, enabled = actions.canTrade, diameter = 48.dp, onClick = onTrade)
                 PrimaryTurnButton(actions, onRoll, onEndTurn, onEndFreeRoads, onEndSmith, onRepickSetup)
             }
 
@@ -426,17 +501,22 @@ private fun PrimaryTurnButton(
     onEndSmith: () -> Unit,
     onRepickSetup: () -> Unit,
 ) {
-    val (glyph, caption, enabled, click) = when {
-        actions.canRoll -> Quad("🎲", CatanText.ROLL_SHORT, true, onRoll)
-        actions.canEndFreeRoads -> Quad("✔", CatanText.DONE_SHORT, true, onEndFreeRoads)
-        actions.canEndSmith -> Quad("✔", CatanText.DONE_SHORT, true, onEndSmith)
-        actions.canRepickSetup -> Quad("↺", CatanText.CANCEL, true, onRepickSetup)
-        else -> Quad("➜", CatanText.END_SHORT, actions.canEndTurn, onEndTurn)
+    val (iconRes, caption, enabled, click) = when {
+        actions.canRoll -> TurnActionSpec(R.drawable.ic_catan_hud_dice, CatanText.ROLL_SHORT, true, onRoll)
+        actions.canEndFreeRoads -> TurnActionSpec(R.drawable.ic_catan_hud_confirm, CatanText.DONE_SHORT, true, onEndFreeRoads)
+        actions.canEndSmith -> TurnActionSpec(R.drawable.ic_catan_hud_confirm, CatanText.DONE_SHORT, true, onEndSmith)
+        actions.canRepickSetup -> TurnActionSpec(R.drawable.ic_ui_undo, CatanText.CANCEL, true, onRepickSetup)
+        else -> TurnActionSpec(R.drawable.ic_catan_hud_end_turn, CatanText.END_SHORT, actions.canEndTurn, onEndTurn)
     }
-    HudRoundButton(glyph, caption = caption, enabled = enabled, primary = true, diameter = 72.dp, onClick = click)
+    HudRoundButton(iconRes, caption = caption, enabled = enabled, primary = true, diameter = 72.dp, onClick = click)
 }
 
-private data class Quad(val glyph: String, val caption: String, val enabled: Boolean, val click: () -> Unit)
+private data class TurnActionSpec(
+    @DrawableRes val iconRes: Int,
+    val caption: String,
+    val enabled: Boolean,
+    val click: () -> Unit,
+)
 
 /** Everyone's colour, name, points and card count in one thin row across the top. */
 @Composable
@@ -459,8 +539,11 @@ private fun HudPlayerStrip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(
-                    Modifier.size(14.dp).clip(CircleShape).background(style.seats[seat]).border(1.dp, style.pieceOutline, CircleShape),
+                SeatCrestBadge(
+                    seat = seat,
+                    seatColor = style.seats[seat % style.seats.size],
+                    outline = style.pieceOutline,
+                    size = 15.dp,
                 )
                 Text(seats.label(seat), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
                 // Trade, politics, science: the three improvement levels.
@@ -473,7 +556,18 @@ private fun HudPlayerStrip(
                         maxLines = 1,
                     )
                 }
-                Text("${pointsOf(seat)} VP · ${state.resourceCount(seat)}🂠", fontSize = 12.sp, maxLines = 1)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text("${pointsOf(seat)} VP · ${state.resourceCount(seat)}", fontSize = 12.sp, maxLines = 1)
+                    Icon(
+                        painter = painterResource(R.drawable.ic_catan_hud_cards),
+                        contentDescription = "cards",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
             }
         }
     }
