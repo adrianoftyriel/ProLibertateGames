@@ -1,10 +1,14 @@
 package org.prolibertate.games.ui.game
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,7 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -34,12 +41,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import org.prolibertate.games.game.euchre.CallTrump
@@ -55,6 +66,11 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.PrimaryAction
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.PlayingCardView
+import org.prolibertate.games.ui.common.iconRes
+import org.prolibertate.games.ui.theme.CardBlack
+import org.prolibertate.games.ui.theme.CardRed
+import org.prolibertate.games.ui.theme.Parchment
+import org.prolibertate.games.ui.theme.WallaceGold
 
 /**
  * The Euchre table.
@@ -164,18 +180,47 @@ private fun ScoreBar(state: EuchreState, localSeat: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
-            Text("Us ${state.scores[myTeam]} — Them ${state.scores[1 - myTeam]}",
-                fontWeight = FontWeight.Bold)
+            Text(
+                "Us ${state.scores[myTeam]} — Them ${state.scores[1 - myTeam]}",
+                fontWeight = FontWeight.Bold,
+            )
             val tricks = state.tricksWon.filterIndexed { seat, _ -> teamOf(seat) == myTeam }.sum()
             Text("Tricks this hand: $tricks", style = MaterialTheme.typography.bodySmall)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = state.trump?.let { "Trump ${it.symbol}" } ?: "Bidding",
-                fontWeight = FontWeight.Bold,
-            )
-            state.aloneSeat?.let {
-                Text("Seat $it is alone", style = MaterialTheme.typography.bodySmall)
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val trump = state.trump
+            if (trump != null) {
+                val trumpShape = RoundedCornerShape(8.dp)
+                Row(
+                    modifier = Modifier
+                        .clip(trumpShape)
+                        .background(Color(0xFFFFFDF8))
+                        .border(1.dp, Color(0x33000000), trumpShape)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(trump.iconRes()),
+                        contentDescription = trump.name,
+                        tint = if (trump.isRed) CardRed else CardBlack,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Trump",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = CardBlack,
+                    )
+                }
+                trumpCallerSummary(state, localSeat)?.let { caller ->
+                    Text(caller, style = MaterialTheme.typography.bodySmall)
+                }
+            } else {
+                val roundLabel = if (state.phase == EuchrePhase.BID_ROUND_2) "Round 2" else "Round 1"
+                Text("Bidding · $roundLabel", fontWeight = FontWeight.Bold)
+                val dealerWho = euchreSeatLabel(euchreRelativePosition(state.dealer, localSeat))
+                Text("Dealer: $dealerWho", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -186,13 +231,53 @@ private fun ScoreBar(state: EuchreState, localSeat: Int) {
  * Euchre seats are numbered clockwise and partners sit opposite, so 2 is always
  * your partner.
  */
-private fun relativePosition(seat: Int, localSeat: Int): Int = ((seat - localSeat) % 4 + 4) % 4
+internal fun euchreRelativePosition(seat: Int, localSeat: Int): Int = ((seat - localSeat) % 4 + 4) % 4
 
-private fun seatLabel(relative: Int): String = when (relative) {
+internal fun euchreSeatLabel(relative: Int): String = when (relative) {
     0 -> "You"
     1 -> "Left"
     2 -> "Partner"
     else -> "Right"
+}
+
+/** Seats that have passed so far in the active bidding round. */
+internal fun passedSeatsInBidRound(state: EuchreState): Set<Int> {
+    if (state.phase != EuchrePhase.BID_ROUND_1 && state.phase != EuchrePhase.BID_ROUND_2) {
+        return emptySet()
+    }
+    return (0 until state.passes.coerceIn(0, 4))
+        .map { (state.dealer + 1 + it) % 4 }
+        .toSet()
+}
+
+internal enum class SeatBidStatus {
+    PASSED,
+    BIDDING,
+    DISCARDING,
+    CALLED_TRUMP,
+    CALLED_ALONE,
+    SITTING_OUT,
+    NONE,
+}
+
+internal fun seatBidStatus(state: EuchreState, seat: Int): SeatBidStatus {
+    if (state.phase == EuchrePhase.DEALER_DISCARD && state.dealer == seat) {
+        return SeatBidStatus.DISCARDING
+    }
+    if (state.sittingOut == seat) return SeatBidStatus.SITTING_OUT
+    if (state.maker == seat) {
+        return if (state.aloneSeat == seat) SeatBidStatus.CALLED_ALONE else SeatBidStatus.CALLED_TRUMP
+    }
+    val inBidRound = state.phase == EuchrePhase.BID_ROUND_1 || state.phase == EuchrePhase.BID_ROUND_2
+    if (inBidRound && seat in passedSeatsInBidRound(state)) return SeatBidStatus.PASSED
+    if (inBidRound && state.turn == seat) return SeatBidStatus.BIDDING
+    return SeatBidStatus.NONE
+}
+
+internal fun trumpCallerSummary(state: EuchreState, localSeat: Int): String? {
+    val maker = state.maker ?: return null
+    val who = euchreSeatLabel(euchreRelativePosition(maker, localSeat))
+    return if (state.aloneSeat == maker) "Called by $who · Alone" else "Called by $who"
 }
 
 /**
@@ -232,7 +317,7 @@ private fun TrickArea(
     )
 
     // Everything travels towards the winner's edge of the table together.
-    val winnerRelative = state.lastTrickWinner?.let { relativePosition(it, localSeat) } ?: 0
+    val winnerRelative = state.lastTrickWinner?.let { euchreRelativePosition(it, localSeat) } ?: 0
     val (dirX, dirY) = when (winnerRelative) {
         0 -> 0f to 1f
         1 -> -1f to 0f
@@ -252,134 +337,337 @@ private fun TrickArea(
         sweepMillis = motionMillis(CARD_SWEEP_MILLIS),
     )
 
-    Box(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+    Box(modifier = Modifier.fillMaxSize().padding(6.dp)) {
 
         // What each player has taken, face down in front of them. Drawn first
         // so a trick still being gathered passes over the pile it is joining.
         TakenTricks(arrived, localSeat, cardWidth)
 
-        // The turn card sits in the middle of the table during bidding.
-        state.upCard?.let { up ->
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "Turned up",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-                PlayingCardView(card = up, width = cardWidth)
-            }
-        }
-
-        if (state.upCard == null && cardsOnTable.isEmpty() &&
-            state.phase == EuchrePhase.PLAYING
-        ) {
-            Text(
-                text = if (state.turn == localSeat) "Lead a card" else "Waiting…",
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
-
-        // Keyed by seat: one card per seat per trick, so this holds a card's
-        // flight steady while the trick fills up and while the finished trick
-        // is swapped for the copy that gets swept away. Without it the list
-        // position would decide identity and every card would jump back into
-        // the air whenever another one landed.
-        cardsOnTable.forEach { played ->
-            key(played.seat) {
-                val relative = relativePosition(played.seat, localSeat)
-                val alignment = when (relative) {
-                    0 -> Alignment.BottomCenter
-                    1 -> Alignment.CenterStart
-                    2 -> Alignment.TopCenter
-                    else -> Alignment.CenterEnd
-                }
-                // Turned to face the player who played it: the side seats end
-                // up landscape, the partner's card upside down from your side.
-                val facing = when (relative) {
-                    1 -> 90f
-                    2 -> 180f
-                    3 -> -90f
-                    else -> 0f
-                }
-
-                val rest = cardRest(cardSeed(played.card, played.seat))
-                val (fromX, fromY) = seatOrigin(relative)
-                val landing = rememberCardLanding(
-                    key = played.card,
-                    rest = rest,
-                    facingDegrees = facing,
-                    fromX = fromX * cardWidthPx,
-                    fromY = fromY * cardWidthPx,
-                    cardWidthPx = cardWidthPx,
-                    durationMillis = throwMillis,
-                )
-                val leaving = sweepProgress(sweep, rest)
-
+        Box(modifier = Modifier.fillMaxSize().padding(vertical = 26.dp)) {
+            // The turn card sits in the middle of the table during bidding Round 1.
+            state.upCard?.let { up ->
                 Column(
-                    modifier = Modifier
-                        .align(alignment)
-                        .offset {
-                            IntOffset(
-                                x = (landing.offsetX + dirX * travelPx * leaving).roundToInt(),
-                                y = (landing.offsetY + dirY * travelPx * leaving).roundToInt(),
-                            )
-                        }
-                        .graphicsLayer {
-                            // Squared down into the bundle it is joining, and
-                            // still whole until it gets there.
-                            val gathered = landing.scale * gatherScale(leaving)
-                            scaleX = gathered
-                            scaleY = gathered
-                            alpha = landing.alpha * gatherAlpha(leaving)
-                        },
+                    modifier = Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    PlayingCardView(
-                        card = played.card,
-                        width = cardWidth,
-                        elevation = landing.elevation,
-                        // The turn it picks up on the way out is the same turn
-                        // it carried on the way in, so a card leaves the table
-                        // the way it arrived.
-                        modifier = Modifier
-                            .rotate(landing.rotation + rest.spinDegrees * leaving),
+                    Text(
+                        text = "Turned up",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Parchment,
+                    )
+                    PlayingCardView(card = up, width = cardWidth)
+                }
+            }
+
+            // Round 2 indicator showing the turned-down suit that cannot be named.
+            if (state.phase == EuchrePhase.BID_ROUND_2 && state.turnedDown != null) {
+                val turned = state.turnedDown
+                val pillShape = RoundedCornerShape(10.dp)
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .clip(pillShape)
+                        .background(Color(0x88000000))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), pillShape)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = "Round 2 · Turned down",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Parchment,
+                    )
+                    Icon(
+                        painter = painterResource(turned.suit.iconRes()),
+                        contentDescription = turned.suit.name,
+                        tint = if (turned.suit.isRed) Color(0xFFFF8A80) else Parchment,
+                        modifier = Modifier.size(13.dp),
                     )
                     Text(
-                        text = seatLabel(relative),
+                        text = turned.rank.short,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontWeight = FontWeight.Bold,
+                        color = Parchment,
                     )
                 }
             }
-        }
 
-        // Name the winner while their cards are still on the table.
-        if (sweeping && state.lastTrickWinner != null) {
-            Text(
-                text = "${seatLabel(winnerRelative)} takes it",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.align(Alignment.Center).alpha(1f - sweep),
-            )
+            if (state.upCard == null && cardsOnTable.isEmpty() &&
+                state.phase == EuchrePhase.PLAYING
+            ) {
+                Text(
+                    text = if (state.turn == localSeat) "Lead a card" else "Waiting…",
+                    color = Parchment,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+
+            // Keyed by seat: one card per seat per trick, so this holds a card's
+            // flight steady while the trick fills up and while the finished trick
+            // is swapped for the copy that gets swept away. Without it the list
+            // position would decide identity and every card would jump back into
+            // the air whenever another one landed.
+            cardsOnTable.forEach { played ->
+                key(played.seat) {
+                    val relative = euchreRelativePosition(played.seat, localSeat)
+                    val alignment = when (relative) {
+                        0 -> Alignment.BottomCenter
+                        1 -> Alignment.CenterStart
+                        2 -> Alignment.TopCenter
+                        else -> Alignment.CenterEnd
+                    }
+                    // Turned to face the player who played it: the side seats end
+                    // up landscape, the partner's card upside down from your side.
+                    val facing = when (relative) {
+                        1 -> 90f
+                        2 -> 180f
+                        3 -> -90f
+                        else -> 0f
+                    }
+
+                    val rest = cardRest(cardSeed(played.card, played.seat))
+                    val (fromX, fromY) = seatOrigin(relative)
+                    val landing = rememberCardLanding(
+                        key = played.card,
+                        rest = rest,
+                        facingDegrees = facing,
+                        fromX = fromX * cardWidthPx,
+                        fromY = fromY * cardWidthPx,
+                        cardWidthPx = cardWidthPx,
+                        durationMillis = throwMillis,
+                    )
+                    val leaving = sweepProgress(sweep, rest)
+
+                    Box(
+                        modifier = Modifier
+                            .align(alignment)
+                            .offset {
+                                IntOffset(
+                                    x = (landing.offsetX + dirX * travelPx * leaving).roundToInt(),
+                                    y = (landing.offsetY + dirY * travelPx * leaving).roundToInt(),
+                                )
+                            }
+                            .graphicsLayer {
+                                // Squared down into the bundle it is joining, and
+                                // still whole until it gets there.
+                                val gathered = landing.scale * gatherScale(leaving)
+                                scaleX = gathered
+                                scaleY = gathered
+                                alpha = landing.alpha * gatherAlpha(leaving)
+                            },
+                    ) {
+                        PlayingCardView(
+                            card = played.card,
+                            width = cardWidth,
+                            elevation = landing.elevation,
+                            // The turn it picks up on the way out is the same turn
+                            // it carried on the way in, so a card leaves the table
+                            // the way it arrived.
+                            modifier = Modifier
+                                .rotate(landing.rotation + rest.spinDegrees * leaving),
+                        )
+                    }
+                }
+            }
+
+            // Name the winner while their cards are still on the table.
+            if (sweeping && state.lastTrickWinner != null) {
+                Text(
+                    text = "${euchreSeatLabel(winnerRelative)} takes it",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Parchment,
+                    modifier = Modifier.align(Alignment.Center).alpha(1f - sweep),
+                )
+            }
         }
 
         // Who is on the clock, shown where they sit rather than as a seat number.
         if (state.phase == EuchrePhase.PLAYING && state.trick.size < state.activeSeatCount) {
-            val waitingOn = relativePosition(state.turn, localSeat)
+            val waitingOn = euchreRelativePosition(state.turn, localSeat)
             if (waitingOn != 0 && state.trick.none { it.seat == state.turn }) {
                 Text(
-                    text = "${seatLabel(waitingOn)} to play",
+                    text = "${euchreSeatLabel(waitingOn)} to play",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = Parchment,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
         }
+
+        EuchreSeatIndicators(state = state, localSeat = localSeat, cardWidth = cardWidth)
     }
+}
+
+@Composable
+private fun BoxScope.EuchreSeatIndicators(
+    state: EuchreState,
+    localSeat: Int,
+    cardWidth: Dp,
+) {
+    val inBiddingOrDiscard = state.phase == EuchrePhase.BID_ROUND_1 ||
+        state.phase == EuchrePhase.BID_ROUND_2 ||
+        state.phase == EuchrePhase.DEALER_DISCARD
+    val leftOffsetY by animateDpAsState(
+        targetValue = if (inBiddingOrDiscard) 0.dp else -(cardWidth * 0.85f),
+        animationSpec = tween(durationMillis = 200),
+        label = "leftSeatOffsetY",
+    )
+    val rightOffsetY by animateDpAsState(
+        targetValue = if (inBiddingOrDiscard) 0.dp else cardWidth * 0.85f,
+        animationSpec = tween(durationMillis = 200),
+        label = "rightSeatOffsetY",
+    )
+
+    for (seat in 0 until 4) {
+        val relative = euchreRelativePosition(seat, localSeat)
+        val alignment = when (relative) {
+            0 -> Alignment.BottomCenter
+            1 -> Alignment.CenterStart
+            2 -> Alignment.TopCenter
+            else -> Alignment.CenterEnd
+        }
+        val yOffset = when (relative) {
+            1 -> leftOffsetY
+            3 -> rightOffsetY
+            else -> 0.dp
+        }
+        EuchreSeatBadge(
+            state = state,
+            seat = seat,
+            relative = relative,
+            modifier = Modifier
+                .align(alignment)
+                .offset(y = yOffset),
+        )
+    }
+}
+
+@Composable
+private fun EuchreSeatBadge(
+    state: EuchreState,
+    seat: Int,
+    relative: Int,
+    modifier: Modifier = Modifier,
+) {
+    val isActiveTurn = (
+        state.phase == EuchrePhase.BID_ROUND_1 ||
+            state.phase == EuchrePhase.BID_ROUND_2 ||
+            state.phase == EuchrePhase.DEALER_DISCARD ||
+            state.phase == EuchrePhase.PLAYING
+        ) && state.turn == seat
+    val isDealer = seat == state.dealer
+    val status = seatBidStatus(state, seat)
+    val shape = RoundedCornerShape(10.dp)
+
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0x88000000))
+            .border(
+                width = 1.dp,
+                color = if (isActiveTurn) WallaceGold else Color.White.copy(alpha = 0.22f),
+                shape = shape,
+            )
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = euchreSeatLabel(relative),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = Parchment,
+            maxLines = 1,
+        )
+        if (isDealer) {
+            Box(
+                modifier = Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(WallaceGold),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "D",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = CardBlack,
+                    maxLines = 1,
+                )
+            }
+        }
+        // Always show who determined trump when trump has been named.
+        val trump = state.trump
+        if (state.maker == seat && trump != null) {
+            val makerShape = RoundedCornerShape(6.dp)
+            Row(
+                modifier = Modifier
+                    .clip(makerShape)
+                    .background(Color(0xFFFFFDF8))
+                    .border(1.dp, WallaceGold, makerShape)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Icon(
+                    painter = painterResource(trump.iconRes()),
+                    contentDescription = trump.name,
+                    tint = if (trump.isRed) CardRed else CardBlack,
+                    modifier = Modifier.size(11.dp),
+                )
+                Text(
+                    text = if (state.aloneSeat == seat) "Alone" else "Called",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CardBlack,
+                    maxLines = 1,
+                )
+            }
+        }
+        when (status) {
+            SeatBidStatus.PASSED -> SeatStatusTag(
+                label = "Passed",
+                bg = Color(0x66000000),
+                ink = Parchment.copy(alpha = 0.72f),
+            )
+            SeatBidStatus.BIDDING -> SeatStatusTag(
+                label = "Bidding",
+                bg = WallaceGold.copy(alpha = 0.25f),
+                ink = WallaceGold,
+            )
+            SeatBidStatus.DISCARDING -> SeatStatusTag(
+                label = "Discarding",
+                bg = WallaceGold.copy(alpha = 0.25f),
+                ink = WallaceGold,
+            )
+            SeatBidStatus.SITTING_OUT -> SeatStatusTag(
+                label = "Sitting out",
+                bg = Color(0x66000000),
+                ink = Parchment.copy(alpha = 0.72f),
+            )
+            SeatBidStatus.CALLED_TRUMP,
+            SeatBidStatus.CALLED_ALONE,
+            SeatBidStatus.NONE,
+            -> Unit
+        }
+    }
+}
+
+@Composable
+private fun SeatStatusTag(label: String, bg: Color, ink: Color) {
+    Text(
+        text = label,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = ink,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(bg)
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -391,8 +679,8 @@ private fun BiddingControls(
     onMove: (EuchreMove) -> Unit,
 ) {
     if (legal.isEmpty()) {
-        val waitingOn = relativePosition(state.turn, localSeat)
-        Text("Waiting for ${seatLabel(waitingOn).lowercase()} to bid…")
+        val waitingOn = euchreRelativePosition(state.turn, localSeat)
+        Text("Waiting for ${euchreSeatLabel(waitingOn).lowercase()} to bid…")
         return
     }
 
