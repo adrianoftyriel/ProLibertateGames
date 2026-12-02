@@ -61,6 +61,15 @@
     margin: 2.5rem auto;
     padding: 0 1.25rem;
   }
+  .crumb {
+    display: inline-block;
+    margin-bottom: 0.75rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--emerald);
+    text-decoration: none;
+  }
+  .crumb:hover { text-decoration: underline; }
   header {
     display: flex;
     align-items: center;
@@ -177,6 +186,7 @@
 <body>
 <div class="tartan-bar" aria-hidden="true"></div>
 <main>
+  <a class="crumb" href="/">← All Apps</a>
   <header>
     <svg class="crest" viewBox="0 0 64 64" aria-hidden="true">
       <path d="M12,10 L52,10 L52,31 C52,44 39,53 32,57 C25,53 12,44 12,31 Z" fill="#141414" stroke="#f2c518" stroke-width="2.8" stroke-linejoin="round"/>
@@ -210,10 +220,12 @@
   </section>
 </main>
 <script>
+// The site lives under /plg/, so resolve channel paths relative to the page.
+const root = new URL(".", location.href).pathname.replace(/\/$/, "");
 for (const [channel, path] of [["production", "prod"], ["dev", "dev"]]) {
   const box = document.getElementById(channel);
   const head = box.querySelector(".card-head");
-  fetch(`/${path}/latest.json`, { cache: "no-cache" })
+  fetch(`${root}/${path}/latest.json`, { cache: "no-cache" })
     .then(r => r.ok ? r.json() : Promise.reject())
     .then(j => {
       box.replaceChildren(head);
@@ -229,8 +241,8 @@ for (const [channel, path] of [["production", "prod"], ["dev", "dev"]]) {
       small.className = "direct-link";
       small.append("Direct permalink: ");
       const direct = document.createElement("a");
-      direct.href = `/${path}/ProLibertateGames.apk`;
-      direct.textContent = `/${path}/ProLibertateGames.apk`;
+      direct.href = `${root}/${path}/ProLibertateGames.apk`;
+      direct.textContent = `${root}/${path}/ProLibertateGames.apk`;
       small.appendChild(direct);
 
       box.append(row, small);
