@@ -198,10 +198,10 @@ production package instead.
   publishes it as a GitHub Release tagged `v<series>.<run-number>`. The in-app updater
   reads that tag, which is why the APK's `versionCode` is the same run number.
 
-### Hosting: plg.wallacenet.ca
+### Hosting: apps.saskvalleytech.com/plg
 
 Both channels are also deployed to one Cloudflare Pages project (`plg`), served at
-`https://plg.wallacenet.ca`:
+`https://apps.saskvalleytech.com/plg` (`plg.wallacenet.ca` remains active as a legacy alias on the same Pages project):
 
 ```
 /                        landing page (reads both latest.json files)
@@ -216,7 +216,7 @@ because a Pages deploy replaces everything. The two share a concurrency group so
 they cannot race. Needs repo secrets `CLOUDFLARE_API_TOKEN` (Account → Cloudflare
 Pages → Edit) and `CLOUDFLARE_ACCOUNT_ID`. Pages caps files at 25 MiB.
 
-**First deploy:** the site does not exist yet, so the domain answers 403 (Cloudflare error 1014) and the carry-over fetch would abort. Dispatch the workflow once with `first_deploy` ticked, then attach `plg.wallacenet.ca` as a custom domain on the new `plg` Pages project. Later runs need no input.
+**First deploy:** the site does not exist yet, so the domain answers 403 (Cloudflare error 1014) and the carry-over fetch would abort. Dispatch the workflow once with `first_deploy` ticked, then attach `apps.saskvalleytech.com` (path `/plg`) as a custom domain on the new `plg` Pages project. Later runs need no input.
 
 The in-app updater reads these `latest.json` files, and this is the only release
 channel: the workflows no longer create GitHub or Gitea releases. They run on
@@ -230,7 +230,7 @@ lower than one already installed.
 
 ### Installing without the app
 
-The newest production build is always at **https://plg.wallacenet.ca/prod/ProLibertateGames.apk** (dev: `/dev/ProLibertateGames.apk`). The GitHub link below is the frozen pre-migration release:
+The newest production build is always at **https://apps.saskvalleytech.com/plg/prod/ProLibertateGames.apk** (dev: `/dev/ProLibertateGames.apk`). The GitHub link below is the frozen pre-migration release:
 
 **https://github.com/adrianoftyriel/ProLibertateGames/releases/latest/download/ProLibertateGames.apk**
 
