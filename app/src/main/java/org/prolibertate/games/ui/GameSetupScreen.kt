@@ -74,6 +74,9 @@ import org.prolibertate.games.game.catan.CatanOptions
 import org.prolibertate.games.game.catan.CatanExpansion
 import org.prolibertate.games.game.catan.SeaScenario
 import org.prolibertate.games.game.catan.BaseScenario
+import org.prolibertate.games.game.catan.TbScenario
+import org.prolibertate.games.game.catan.TbVariant
+import org.prolibertate.games.ui.game.catan.CatanRulesDialog
 import org.prolibertate.games.game.sequence.SequenceOptions
 import org.prolibertate.games.game.tayu.TayuLevel
 import org.prolibertate.games.game.tayu.TayuOptions
@@ -423,22 +426,35 @@ fun teamForSeat(gameId: String, seat: Int, seatCount: Int): Int = when (gameId) 
 }
 
 /** The targets the setup screen offers for a Katan game with [expansions] on. */
-internal fun catanPointsChoices(expansions: Set<CatanExpansion>): List<Int> = when {
-    // Both: Cities & Knights' long game plus the new-island points.
-    expansions.size > 1 -> listOf(10, 12, 14, 16)
+internal fun catanPointsChoices(
+    expansions: Set<CatanExpansion>,
+    tbScenario: TbScenario = TbScenario.FISHERMEN,
+): List<Int> = when {
+    // Both C&K and Seafarers: long game.
+    CatanExpansion.CITIES_AND_KNIGHTS in expansions && CatanExpansion.SEAFARERS in expansions -> listOf(10, 12, 14, 16)
     // Seafarers adds two points for each new island, so the target is higher.
     CatanExpansion.SEAFARERS in expansions -> listOf(8, 10, 12, 14)
     // Cities & Knights is played to thirteen, which is also why it runs longer.
     CatanExpansion.CITIES_AND_KNIGHTS in expansions -> listOf(8, 10, 13, 15)
+    // Traders & Barbarians scenario targets.
+    CatanExpansion.TRADERS_AND_BARBARIANS in expansions -> when (tbScenario) {
+        TbScenario.CARAVANS, TbScenario.BARBARIAN_ATTACK -> listOf(8, 10, 12, 14)
+        TbScenario.TRADERS_AND_BARBARIANS -> listOf(8, 10, 13, 15)
+        else -> listOf(5, 8, 10, 12)
+    }
     // Five is a short game for trying things out; ten is the published target.
     else -> listOf(5, 8, 10, 12)
 }
 
 /** The published target for a game with [expansions] on. */
-internal fun catanDefaultPoints(expansions: Set<CatanExpansion>): Int = when {
-    expansions.size > 1 -> 14
+internal fun catanDefaultPoints(
+    expansions: Set<CatanExpansion>,
+    tbScenario: TbScenario = TbScenario.FISHERMEN,
+): Int = when {
+    CatanExpansion.CITIES_AND_KNIGHTS in expansions && CatanExpansion.SEAFARERS in expansions -> 14
     CatanExpansion.SEAFARERS in expansions -> 12
     CatanExpansion.CITIES_AND_KNIGHTS in expansions -> 13
+    CatanExpansion.TRADERS_AND_BARBARIANS in expansions -> tbScenario.defaultPoints
     else -> 10
 }
 
@@ -448,17 +464,22 @@ internal fun catanDefaultPoints(expansions: Set<CatanExpansion>): Int = when {
  */
 internal fun catanToggleExpansion(options: CatanOptions, expansion: CatanExpansion, on: Boolean): CatanOptions {
     val expansions = if (on) options.expansions + expansion else options.expansions - expansion
+    val twoPlayerNow = CatanExpansion.TRADERS_AND_BARBARIANS in expansions && TbVariant.TWO_PLAYER in options.tbVariants
+    val nextPlayers = if (twoPlayerNow) 2 else if (options.playerCount == 2) 3 else options.playerCount
+    val nextChoices = catanPointsChoices(expansions, options.tbScenario)
+    val nextDefault = catanDefaultPoints(expansions, options.tbScenario)
+    val oldDefault = catanDefaultPoints(options.expansions, options.tbScenario)
     return options.copy(
+        playerCount = nextPlayers,
         expansions = expansions,
-        pointsToWin = options.pointsToWin.takeIf {
-            it in catanPointsChoices(expansions) && it != catanDefaultPoints(options.expansions)
-        } ?: catanDefaultPoints(expansions),
+        pointsToWin = options.pointsToWin.takeIf { it in nextChoices && it != oldDefault } ?: nextDefault,
     )
 }
 
 private fun catanExpansionName(expansion: CatanExpansion): String = when (expansion) {
     CatanExpansion.CITIES_AND_KNIGHTS -> "Cities & Knights"
     CatanExpansion.SEAFARERS -> "Seafarers"
+    CatanExpansion.TRADERS_AND_BARBARIANS -> "Traders & Barbarians"
 }
 
 private fun catanExpansionBlurb(expansion: CatanExpansion): String = when (expansion) {
@@ -468,10 +489,15 @@ private fun catanExpansionBlurb(expansion: CatanExpansion): String = when (expan
     CatanExpansion.SEAFARERS ->
         "Build ships to reach new islands. Gold fields pay any resource, a pirate guards the sea, " +
             "and the first settlement on each new island scores two extra points."
+    CatanExpansion.TRADERS_AND_BARBARIANS ->
+        "Five scenarios (Fishermen, Rivers, Caravans, Barbarian Attack, Traders & Barbarians) " +
+            "plus four modular variants including Event Cards and Katan for Two."
 }
 
 @Composable
 private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -> Unit) {
+    var showRules by remember { mutableStateOf(false) }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CatanExpansion.entries.forEach { expansion ->
             ToggleRow(
@@ -480,6 +506,48 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
                 checked = expansion in options.expansions,
                 onChange = { onChange(catanToggleExpansion(options, expansion, it)) },
             )
+        }
+        if (options.tradersAndBarbarians) {
+            if (!options.seafarers && !options.citiesAndKnights) {
+                ChipRow(
+                    label = "Scenario",
+                    values = TbScenario.entries,
+                    selected = options.tbScenario,
+                    display = { it.title },
+                    onSelect = { sc ->
+                        val choices = catanPointsChoices(options.expansions, sc)
+                        val def = catanDefaultPoints(options.expansions, sc)
+                        val oldDef = catanDefaultPoints(options.expansions, options.tbScenario)
+                        onChange(
+                            options.copy(
+                                tbScenario = sc,
+                                pointsToWin = options.pointsToWin.takeIf { it in choices && it != oldDef } ?: def,
+                            ),
+                        )
+                    },
+                )
+                Text(options.tbScenario.blurb, style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(
+                    "Combined with ${if (options.seafarers) "Seafarers" else "Cities & Knights"}: Traders & Barbarians runs in Variants-only mode.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            TbVariant.entries.forEach { variant ->
+                // Event Cards do not combine with Cities & Knights (which uses its own event die).
+                if (variant == TbVariant.EVENT_CARDS && options.citiesAndKnights) return@forEach
+                ToggleRow(
+                    title = variant.title,
+                    subtitle = variant.blurb,
+                    checked = variant in options.tbVariants,
+                    onChange = { checked ->
+                        val nextVariants = if (checked) options.tbVariants + variant else options.tbVariants - variant
+                        val twoP = TbVariant.TWO_PLAYER in nextVariants
+                        val nextPlayers = if (twoP) 2 else if (options.playerCount == 2) 3 else options.playerCount
+                        onChange(options.copy(tbVariants = nextVariants, playerCount = nextPlayers))
+                    },
+                )
+            }
         }
         if (options.seafarers) {
             ChipRow(
@@ -490,7 +558,7 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
                 onSelect = { onChange(options.copy(scenario = it)) },
             )
             Text(options.scenario.blurb, style = MaterialTheme.typography.bodySmall)
-        } else {
+        } else if (!options.tradersAndBarbarians || options.tbScenario == TbScenario.NONE) {
             ChipRow(
                 label = "Island",
                 values = BaseScenario.entries,
@@ -500,20 +568,35 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
             )
             Text(options.baseScenario.blurb, style = MaterialTheme.typography.bodySmall)
         }
-        ChipRow(
-            label = "Players",
-            values = listOf(3, 4),
-            selected = options.playerCount,
-            display = { "$it players" },
-            onSelect = { onChange(options.copy(playerCount = it)) },
-        )
+        if (!options.twoPlayer) {
+            ChipRow(
+                label = "Players",
+                values = listOf(3, 4),
+                selected = options.playerCount,
+                display = { "$it players" },
+                onSelect = { onChange(options.copy(playerCount = it)) },
+            )
+        }
         ChipRow(
             label = "Game to",
-            values = catanPointsChoices(options.expansions),
+            values = catanPointsChoices(options.expansions, options.tbScenario),
             selected = options.pointsToWin,
             display = { "$it points" },
             onSelect = { onChange(options.copy(pointsToWin = it)) },
         )
+        ToggleRow(
+            title = "Guided tutorial",
+            subtitle = "Show an introductory walkthrough and contextual tips for this game's rules.",
+            checked = options.tutorial,
+            onChange = { onChange(options.copy(tutorial = it)) },
+        )
+        OutlinedButton(onClick = { showRules = true }) {
+            Text("Rules reference")
+        }
+    }
+
+    if (showRules) {
+        CatanRulesDialog(activeOptions = options, onDismiss = { showRules = false })
     }
 }
 

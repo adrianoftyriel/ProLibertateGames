@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.prolibertate.games.game.catan.AcceptTrade
 import org.prolibertate.games.game.catan.AqueductChore
+import org.prolibertate.games.game.catan.BoostWagonWithGrain
 import org.prolibertate.games.game.catan.BuildWonder
 import org.prolibertate.games.game.catan.BuyDevCard
 import org.prolibertate.games.game.catan.CatanCk
@@ -54,16 +55,22 @@ import org.prolibertate.games.game.catan.DropProgressChore
 import org.prolibertate.games.game.catan.DismissCounters
 import org.prolibertate.games.game.catan.EndFreeRoads
 import org.prolibertate.games.game.catan.EndSmith
+import org.prolibertate.games.game.catan.EndTbKnightPhase
 import org.prolibertate.games.game.catan.EndTurn
+import org.prolibertate.games.game.catan.EndWagonPhase
 import org.prolibertate.games.game.catan.GiveChore
 import org.prolibertate.games.game.catan.GiveGoods
+import org.prolibertate.games.game.catan.MoveBarbarianSeven
 import org.prolibertate.games.game.catan.MoveKnight
 import org.prolibertate.games.game.catan.MoveShip
 import org.prolibertate.games.game.catan.MoveRobber
+import org.prolibertate.games.game.catan.MoveTbKnight
 import org.prolibertate.games.game.catan.PickDeckChore
+import org.prolibertate.games.game.catan.PlaceNeutralSettlement
 import org.prolibertate.games.game.catan.RollDice
 import org.prolibertate.games.game.catan.SetupPlace
 import org.prolibertate.games.game.catan.SpyChore
+import org.prolibertate.games.game.catan.TbVariant
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 
@@ -118,6 +125,15 @@ fun CatanScreen(
     var movingShip by remember { mutableStateOf<Int?>(null) }
     var showImprove by remember { mutableStateOf(false) }
     var showProgress by remember { mutableStateOf(false) }
+    // Traders & Barbarians: knight/barbarian movement, actions hub, rules reference, and tutorial.
+    var movingTbKnight by remember { mutableStateOf<Int?>(null) }
+    var movingBarbarian by remember { mutableStateOf<Int?>(null) }
+    var barbarianVictim by remember { mutableStateOf<TapOutcome.PickBarbarianVictim?>(null) }
+    var showTbActions by remember { mutableStateOf(false) }
+    var showRules by remember { mutableStateOf(false) }
+    var tutorialOverride by remember { mutableStateOf<Boolean?>(null) }
+    var introDismissed by remember { mutableStateOf(false) }
+    var seenTips by remember { mutableStateOf<Set<String>>(emptySet()) }
     // The landscape HUD: a placement waiting for its ✓, the piece being dragged from the
     // build column (and where the finger is, in window pixels), the log popup, and the board.
     var staged by remember { mutableStateOf<CatanMove?>(null) }
@@ -144,20 +160,26 @@ fun CatanScreen(
         if (building != null && building !in CatanInteraction.canBuild(legal)) building = null
         if (staged != null && staged !in legal) staged = null
         if (menuSpot != null && CatanInteraction.spotOptions(legal, menuSpot!!).isEmpty()) menuSpot = null
-        if (setupVertex != null && legal.none { it is SetupPlace && it.vertex == setupVertex }) {
+        if (setupVertex != null && legal.none { (it is SetupPlace && it.vertex == setupVertex) || (it is PlaceNeutralSettlement && it.vertex == setupVertex) }) {
             setupVertex = null
         }
         if (movingKnight != null && legal.none { it is MoveKnight && it.from == movingKnight }) movingKnight = null
         if (movingShip != null && legal.none { it is MoveShip && it.from == movingShip }) movingShip = null
+        if (movingTbKnight != null && legal.none { it is MoveTbKnight && it.knightId == movingTbKnight }) movingTbKnight = null
+        if (movingBarbarian != null && legal.none { it is MoveBarbarianSeven && it.fromEdge == movingBarbarian }) movingBarbarian = null
         armed?.let { card -> if (card.plays.none { it in legal }) armed = null }
         if (legal.isEmpty()) {
             showCards = false
             showTrade = false
             victimChoice = null
+            barbarianVictim = null
             showImprove = false
             showProgress = false
+            showTbActions = false
             knightMenu = null
             movingKnight = null
+            movingTbKnight = null
+            movingBarbarian = null
             armed = null
             staged = null
         }
@@ -176,13 +198,17 @@ fun CatanScreen(
         building = null
         setupVertex = null
         victimChoice = null
+        barbarianVictim = null
         showCards = false
         showTrade = false
         showImprove = false
         showProgress = false
+        showTbActions = false
         knightMenu = null
         movingKnight = null
         movingShip = null
+        movingTbKnight = null
+        movingBarbarian = null
         armed = null
         staged = null
         dragKind = null
@@ -190,13 +216,30 @@ fun CatanScreen(
         menuSpot = null
     }
 
-    val endGameAction: @Composable () -> Unit = {
+    val current = state
+    val tutorialEnabled = tutorialOverride ?: (current?.options?.tutorial == true)
+
+    val topBarActions: @Composable () -> Unit = {
+        if (current != null) {
+            TextButton(
+                onClick = {
+                    val next = !tutorialEnabled
+                    tutorialOverride = next
+                    if (next) {
+                        seenTips = emptySet()
+                        introDismissed = false
+                    }
+                },
+            ) {
+                Text(if (tutorialEnabled) "Guide: On" else CatanText.GUIDE_BUTTON)
+            }
+            TextButton(onClick = { showRules = true }) { Text(CatanText.RULES_BUTTON) }
+        }
         TextButton(onClick = { confirmingEnd = true }) { Text(CatanText.END_GAME) }
     }
 
-    val current = state
     if (current == null) {
-        ScreenScaffold(title = CatanText.TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+        ScreenScaffold(title = CatanText.TITLE, onBack = onExit, actions = topBarActions) { modifier ->
             Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
             abandoned?.let { CatanAbandonedDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) CatanEndGameDialog(onExit) { confirmingEnd = false }
@@ -204,7 +247,11 @@ fun CatanScreen(
         return
     }
 
-    val targets = CatanInteraction.targets(current, legal, building, setupVertex, movingKnight, armed, localSeat, movingShip)
+    val targets = CatanInteraction.targets(
+        current, legal, building, setupVertex, movingKnight, armed, localSeat, movingShip,
+        movingTbKnight = movingTbKnight,
+        movingBarbarian = movingBarbarian,
+    )
     val ownKnights = current.ck?.knights?.filter { it.owner == localSeat }?.map { it.vertex }?.toSet().orEmpty()
     val devHand = CatanInteraction.devHand(current, localSeat, legal)
     val progressHand = CatanInteraction.progressHand(current, localSeat, legal)
@@ -225,6 +272,12 @@ fun CatanScreen(
         canEndTurn = CatanInteraction.canEndTurn(legal),
         canEndFreeRoads = CatanInteraction.canEndFreeRoads(legal),
         canRepickSetup = setupVertex != null,
+        tb = current.isTb,
+        canTbActions = current.isTb && (CatanInteraction.hasTbDialogActions(legal) || playing),
+        canEndTbKnights = CatanInteraction.canEndTbKnights(legal),
+        canEndWagon = CatanInteraction.canEndWagon(legal),
+        canBoostWagon = CatanInteraction.canBoostWagon(legal),
+        useEventCards = current.tb?.variants?.contains(TbVariant.EVENT_CARDS) == true && !current.isCk,
     )
     val rolledHexes = CatanInteraction.rolledHexes(current)
     val prompt = CatanText.prompt(
@@ -232,13 +285,14 @@ fun CatanScreen(
         seats,
         setupVertexChosen = setupVertex != null,
         building = building,
-        movingKnight = movingKnight != null,
+        movingKnight = movingKnight != null || movingTbKnight != null,
         armed = armed?.kind,
-        movingShip = movingShip != null,
+        movingShip = movingShip != null || movingBarbarian != null,
     )
 
     // The context menu only exists in free play with no build mode, move or card in hand.
-    val menuIdle = building == null && setupVertex == null && movingKnight == null && movingShip == null && armed == null
+    val menuIdle = building == null && setupVertex == null && movingKnight == null && movingShip == null &&
+        movingTbKnight == null && movingBarbarian == null && armed == null
     val menuSpots = if (menuIdle) CatanInteraction.menuSpots(legal) else CatanInteraction.MenuSpots()
     val menuOptions = menuSpot?.let { if (menuIdle) CatanInteraction.spotOptions(legal, it) else emptyList() }.orEmpty()
     val pickFromMenu: (CatanInteraction.SpotOption) -> Unit = { option ->
@@ -259,6 +313,9 @@ fun CatanScreen(
             is TapOutcome.PickKnight -> knightMenu = outcome.vertex
             is TapOutcome.PickShip -> movingShip = outcome.edge
             is TapOutcome.PickFirstHex -> armed = armed?.copy(firstHex = outcome.hex)
+            is TapOutcome.PickTbKnight -> movingTbKnight = outcome.knightId
+            is TapOutcome.PickBarbarianEdge -> movingBarbarian = outcome.edge
+            is TapOutcome.PickBarbarianVictim -> barbarianVictim = outcome
             }
         }
     }
@@ -267,9 +324,15 @@ fun CatanScreen(
     val pointsOf: (Int) -> Int = { seat ->
         if (seat == localSeat) CatanRules.victoryPoints(current, seat) else publicPoints[seat]
     }
+    val showTutorialIntro = tutorialEnabled && !introDismissed && current.turnNumber == 0 && !showRules
+    val activeTip = if (tutorialEnabled && !showTutorialIntro && !showRules) {
+        CatanTutorial.contextualTip(current, localSeat, seenTips)
+    } else {
+        null
+    }
 
     CompositionLocalProvider(LocalCatanStyle provides style) {
-        ScreenScaffold(title = CatanText.TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+        ScreenScaffold(title = CatanText.TITLE, onBack = onExit, actions = topBarActions) { modifier ->
             BoxWithConstraints(modifier = modifier) {
                 // Phones (either way up) get the one-button build menu.
                 val compactBuild = !wide || maxWidth < 600.dp
@@ -292,7 +355,16 @@ fun CatanScreen(
                                 ),
                             )
                         },
-                        onEdgeTap = { handle(CatanInteraction.onEdgeTap(it, legal, building, setupVertex, armed, movingShip)) },
+                        onEdgeTap = {
+                            handle(
+                                CatanInteraction.onEdgeTap(
+                                    it, legal, building, setupVertex, armed, movingShip,
+                                    movingTbKnight = movingTbKnight,
+                                    movingBarbarian = movingBarbarian,
+                                    state = current,
+                                ),
+                            )
+                        },
                         onHexTap = { handle(CatanInteraction.onHexTap(it, legal, armed, current.topo)) },
                         modifier = boardModifier,
                         style = style,
@@ -334,6 +406,10 @@ fun CatanScreen(
                             onImprove = { showImprove = true },
                             onProgress = { showProgress = true },
                             onEndSmith = { legal.firstOrNull { m -> m is EndSmith }?.let(submit) },
+                            onTbActions = { showTbActions = true },
+                            onEndTbKnights = { legal.firstOrNull { m -> m is EndTbKnightPhase }?.let(submit) },
+                            onEndWagon = { legal.firstOrNull { m -> m is EndWagonPhase }?.let(submit) },
+                            onBoostWagon = { legal.firstOrNull { m -> m is BoostWagonWithGrain }?.let(submit) },
                         )
                     }
                 }
@@ -375,7 +451,12 @@ fun CatanScreen(
                                     spot.vertex, legal, building, setupVertex,
                                     ownKnights = if (legal.isNotEmpty()) ownKnights else emptySet(),
                                 )
-                                spot?.edge != null -> CatanInteraction.onEdgeTap(spot.edge, legal, building, setupVertex, armed, movingShip)
+                                spot?.edge != null -> CatanInteraction.onEdgeTap(
+                                    spot.edge, legal, building, setupVertex, armed, movingShip,
+                                    movingTbKnight = movingTbKnight,
+                                    movingBarbarian = movingBarbarian,
+                                    state = current,
+                                )
                                 else -> TapOutcome.Ignored
                             }
                             handle(outcome)
@@ -392,12 +473,17 @@ fun CatanScreen(
                         onTrade = { showTrade = true },
                         onImprove = { showImprove = true },
                         onProgress = { showProgress = true },
+                        onTbActions = { showTbActions = true },
+                        onEndTbKnights = { legal.firstOrNull { m -> m is EndTbKnightPhase }?.let(submit) },
+                        onEndWagon = { legal.firstOrNull { m -> m is EndWagonPhase }?.let(submit) },
+                        onBoostWagon = { legal.firstOrNull { m -> m is BoostWagonWithGrain }?.let(submit) },
                         board = { m -> board(m) },
                     )
                 } else {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         players(false)
                         if (current.isCk) CatanBarbarians(current, style = style)
+                        if (current.isTb) CatanTbStrip(current, localSeat, style = style)
                         promptRow()
                         // Pinch to zoom and drag to pan, as in landscape: a wide Seafarers map is small at fit.
                         ZoomPanBox(Modifier.weight(1f).fillMaxWidth()) {
@@ -405,6 +491,16 @@ fun CatanScreen(
                         }
                         handAndActions()
                     }
+                }
+
+                if (activeTip != null && abandoned == null && !confirmingEnd && current.phase != CatanPhase.GAME_OVER) {
+                    CatanTutorialCoachOverlay(
+                        tip = activeTip,
+                        onDismiss = { seenTips = seenTips + activeTip.id },
+                        onOpenRules = { showRules = true },
+                        onDisableTutorial = { tutorialOverride = false },
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
                 }
 
                 // The trade board slides up over the bottom of the island (base game; Cities &
@@ -450,12 +546,16 @@ fun CatanScreen(
                 confirmingEnd = confirmingEnd,
                 resultDismissed = resultDismissed,
                 victimChoice = victimChoice,
+                barbarianVictim = barbarianVictim,
                 showCards = showCards,
                 showTrade = showTrade,
                 devHand = devHand,
                 knightMenu = knightMenu,
                 showImprove = showImprove,
                 showProgress = showProgress,
+                showTbActions = showTbActions,
+                showRules = showRules,
+                showTutorialIntro = showTutorialIntro,
                 progressHand = progressHand,
                 onMoveKnight = { from ->
                     knightMenu = null
@@ -468,12 +568,17 @@ fun CatanScreen(
                 onCancelKnight = { knightMenu = null },
                 onCancelImprove = { showImprove = false },
                 onCancelProgress = { showProgress = false },
+                onCancelTbActions = { showTbActions = false },
+                onDismissRules = { showRules = false },
+                onOpenRules = { showRules = true },
+                onFinishIntro = { introDismissed = true },
                 onExit = onExit,
                 onSubmit = submit,
                 onStay = controller::dismissAbandoned,
                 onKeepPlaying = { confirmingEnd = false },
                 onDismissResult = { resultDismissed = true },
                 onCancelVictim = { victimChoice = null },
+                onCancelBarbarianVictim = { barbarianVictim = null },
                 onCancelCards = { showCards = false },
                 onCancelTrade = { showTrade = false },
             )
@@ -559,32 +664,46 @@ private fun CatanDialogHost(
     confirmingEnd: Boolean,
     resultDismissed: Boolean,
     victimChoice: TapOutcome.PickRobberVictim?,
+    barbarianVictim: TapOutcome.PickBarbarianVictim?,
     showCards: Boolean,
     showTrade: Boolean,
     devHand: List<DevCardInHand>,
     knightMenu: Int?,
     showImprove: Boolean,
     showProgress: Boolean,
+    showTbActions: Boolean,
+    showRules: Boolean,
+    showTutorialIntro: Boolean,
     progressHand: List<ProgressInHand>,
     onMoveKnight: (Int) -> Unit,
     onArmCard: (ArmedCard) -> Unit,
     onCancelKnight: () -> Unit,
     onCancelImprove: () -> Unit,
     onCancelProgress: () -> Unit,
+    onCancelTbActions: () -> Unit,
+    onDismissRules: () -> Unit,
+    onOpenRules: () -> Unit,
+    onFinishIntro: () -> Unit,
     onExit: () -> Unit,
     onSubmit: (CatanMove) -> Unit,
     onStay: () -> Unit,
     onKeepPlaying: () -> Unit,
     onDismissResult: () -> Unit,
     onCancelVictim: () -> Unit,
+    onCancelBarbarianVictim: () -> Unit,
     onCancelCards: () -> Unit,
     onCancelTrade: () -> Unit,
 ) {
     val goodsOffer = state.ck?.goodsOffer
+    val tbSeat = CatanRules.currentSeat(state)
     when {
         abandoned != null -> CatanAbandonedDialog(abandoned, onExit, onStay)
 
         confirmingEnd -> CatanEndGameDialog(onEnd = onExit, onKeepPlaying = onKeepPlaying)
+
+        showRules -> CatanRulesDialog(state.options, onDismissRules)
+
+        showTutorialIntro -> CatanTutorialIntroDialog(state.options, onOpenRules, onFinishIntro)
 
         state.phase == CatanPhase.GAME_OVER ->
             if (!resultDismissed) CatanGameOverDialog(state, seats, onExit, onDismissResult)
@@ -599,6 +718,15 @@ private fun CatanDialogHost(
 
         state.phase == CatanPhase.GOLD && CatanRules.currentSeat(state) == localSeat && legal.isNotEmpty() ->
             CatanGoldDialog(legal, onSubmit)
+
+        state.phase == CatanPhase.TB_CARAVAN_BID && tbSeat == localSeat && legal.isNotEmpty() ->
+            CatanCaravanBidDialog(state, localSeat, seats, legal, onSubmit)
+
+        state.phase == CatanPhase.TB_FORCED_TRADE && tbSeat == localSeat ->
+            CatanForcedTradeDialog(state, localSeat, onSubmit)
+
+        state.phase == CatanPhase.TB_EVENT_CHOICE && tbSeat == localSeat && legal.isNotEmpty() ->
+            CatanEventChoiceDialog(state, seats, legal, onSubmit)
 
         state.phase == CatanPhase.CHORE && CatanRules.currentSeat(state) == localSeat ->
             ChoreDialog(state, localSeat, legal, onSubmit)
@@ -631,6 +759,16 @@ private fun CatanDialogHost(
                 onNoDeal = { onSubmit(DismissCounters) },
             )
 
+        barbarianVictim != null ->
+            CatanBarbarianVictimDialog(
+                fromEdge = barbarianVictim.fromEdge,
+                toEdge = barbarianVictim.toEdge,
+                victims = barbarianVictim.victims,
+                seats = seats,
+                onPick = onSubmit,
+                onCancel = onCancelBarbarianVictim,
+            )
+
         victimChoice != null ->
             CatanVictimDialog(
                 victims = victimChoice.victims,
@@ -655,6 +793,16 @@ private fun CatanDialogHost(
                 onDo = onSubmit,
                 onMove = onMoveKnight,
                 onCancel = onCancelKnight,
+            )
+
+        showTbActions ->
+            CatanTbActionsDialog(
+                state = state,
+                localSeat = localSeat,
+                seats = seats,
+                legal = legal,
+                onDo = onSubmit,
+                onCancel = onCancelTbActions,
             )
 
         showImprove ->

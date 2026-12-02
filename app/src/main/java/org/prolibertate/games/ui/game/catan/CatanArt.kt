@@ -52,6 +52,7 @@ fun BuildKind.iconRes(): Int = when (this) {
     BuildKind.RAID -> R.drawable.ic_catan_build_raid
     BuildKind.DIG -> R.drawable.ic_catan_build_dig
     BuildKind.WONDER -> R.drawable.ic_catan_build_wonder
+    BuildKind.BRIDGE -> R.drawable.ic_catan_build_bridge
 }
 
 @DrawableRes

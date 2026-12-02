@@ -319,6 +319,11 @@ object CatanCk {
 
         CatanPhase.DISCARDING -> emptyList() // replaced by chores in this rule set
 
+        CatanPhase.TB_CARAVAN_BID, CatanPhase.TB_CARAVAN_PLACE, CatanPhase.TB_NEUTRAL_PLACE,
+        CatanPhase.TB_FORCED_TRADE, CatanPhase.TB_WAGON_MOVE, CatanPhase.TB_KNIGHT_MOVE,
+        CatanPhase.TB_EVENT_CHOICE,
+        -> CatanTbRules.legalMoves(state, seat)
+
         CatanPhase.GAME_OVER -> emptyList()
     }
 

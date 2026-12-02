@@ -52,6 +52,8 @@ import org.prolibertate.games.game.catan.CatanState
 import org.prolibertate.games.game.catan.EventFace
 import org.prolibertate.games.game.catan.Good
 import org.prolibertate.games.game.catan.Resource
+import org.prolibertate.games.game.catan.TbScenario
+import org.prolibertate.games.game.catan.TbVariant
 import org.prolibertate.games.game.catan.Track
 import org.prolibertate.games.ui.common.DieFaceView
 import org.prolibertate.games.ui.common.DieTone
@@ -323,11 +325,17 @@ fun CatanPlayerCard(
             )
             return@Column
         }
+        val tb = state.tb
+        val devCount = if (tb?.scenario == TbScenario.BARBARIAN_ATTACK) {
+            tb.tbDevHandCounts.getOrElse(seat) { 0 }
+        } else {
+            state.devHandCounts[seat]
+        }
         if (compact) {
             CardLine("${state.resourceCount(seat)} cards", MaterialTheme.typography.bodySmall)
         } else {
             CardLine(
-                "${state.resourceCount(seat)} cards · ${state.devHandCounts[seat]} dev",
+                "${state.resourceCount(seat)} cards · $devCount dev",
                 MaterialTheme.typography.bodySmall,
             )
             CardLine(
@@ -340,6 +348,7 @@ fun CatanPlayerCard(
             if (state.largestArmyOwner == seat) add(if (compact) "Army" else "Largest army")
             if (state.harbormaster == seat) add(if (compact) "Harbor" else "Harbormaster")
             addAll(seaAwards(state, seat, compact))
+            addAll(tbAwards(state, seat, compact))
         }
         // Always drawn, so the card does not grow when somebody takes an award.
         CardLine(
@@ -515,6 +524,64 @@ fun CatanBarbarians(state: CatanState, modifier: Modifier = Modifier, style: Cat
 /** Steps shown on the barbarian strip: the engine's seven. */
 private const val BARBARIAN_STEPS_DISPLAY = org.prolibertate.games.game.catan.BARBARIAN_STEPS
 
+/** Traders & Barbarians: fixed-height status strip showing scenario and variant state. */
+@Composable
+fun CatanTbStrip(
+    state: CatanState,
+    localSeat: Int,
+    modifier: Modifier = Modifier,
+    style: CatanStyle = LocalCatanStyle.current,
+) {
+    val tb = state.tb ?: return
+    val parts = buildList {
+        tb.lastEvent?.let { add("Event: ${it.type.title} (${it.number})") }
+        when (tb.scenario) {
+            TbScenario.NONE -> Unit
+            TbScenario.FISHERMEN -> {
+                add("Fish pool: ${tb.fishPool.size}")
+                if (tb.oldBootOwner == localSeat) add("Boot: You (+1 VP needed)")
+                else tb.oldBootOwner?.let { add("Boot: Seat ${it + 1}") }
+            }
+            TbScenario.RIVERS -> {
+                add("Your gold: ${tb.gold.getOrElse(localSeat) { 0 }}")
+                tb.wealthiestSettler?.let { add("Wealthiest: S${it + 1}") }
+            }
+            TbScenario.CARAVANS -> {
+                val camels = tb.caravans.sumOf { it.size }
+                add("Camels placed: $camels")
+            }
+            TbScenario.BARBARIAN_ATTACK -> {
+                val totalBarbs = tb.barbariansOnHex.values.sum()
+                add("Barbarians: $totalBarbs · Conquered: ${tb.conqueredHexes.size}")
+                add("Your gold: ${tb.gold.getOrElse(localSeat) { 0 }}")
+            }
+            TbScenario.TRADERS_AND_BARBARIANS -> {
+                val w = tb.wagons.getOrNull(localSeat)
+                if (w != null) {
+                    val dest = w.destination?.let { CatanText.terrain(it) } ?: "Any trade hex"
+                    add("Wagon L${w.level} · ${w.cargo?.title ?: "Empty"} → $dest · Gold: ${tb.gold.getOrElse(localSeat) { 0 }}")
+                }
+            }
+        }
+        if (TbVariant.TWO_PLAYER in tb.variants) {
+            add("Tokens: ${tb.tradeTokens.getOrElse(localSeat) { 0 }}")
+        }
+    }
+    Row(
+        modifier = modifier.fillMaxWidth().height(24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = parts.joinToString("  ·  ").ifEmpty { tb.scenario.title },
+            style = MaterialTheme.typography.labelSmall,
+            color = style.pieceOutline,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
@@ -539,6 +606,13 @@ data class CatanActions(
     val canPlayProgress: Boolean = false,
     val progressCount: Int = 0,
     val canEndSmith: Boolean = false,
+    /** Traders & Barbarians controls. */
+    val tb: Boolean = false,
+    val canTbActions: Boolean = false,
+    val canEndTbKnights: Boolean = false,
+    val canEndWagon: Boolean = false,
+    val canBoostWagon: Boolean = false,
+    val useEventCards: Boolean = false,
 )
 
 /**
@@ -569,6 +643,10 @@ fun CatanActionBar(
     onImprove: () -> Unit = {},
     onProgress: () -> Unit = {},
     onEndSmith: () -> Unit = {},
+    onTbActions: () -> Unit = {},
+    onEndTbKnights: () -> Unit = {},
+    onEndWagon: () -> Unit = {},
+    onBoostWagon: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -576,10 +654,15 @@ fun CatanActionBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (actions.canRoll) Button(onClick = onRoll) { Text(CatanText.ROLL) }
+            if (actions.canRoll) Button(onClick = onRoll) {
+                Text(if (actions.useEventCards) CatanText.DRAW_EVENT else CatanText.ROLL)
+            }
             if (actions.canRepickSetup) OutlinedButton(onClick = onRepickSetup) { Text(CatanText.CANCEL) }
             if (actions.canEndFreeRoads) Button(onClick = onEndFreeRoads) { Text(CatanText.STOP_ROADS) }
             if (actions.canEndSmith) Button(onClick = onEndSmith) { Text(CatanText.STOP_SMITH) }
+            if (actions.canEndTbKnights) Button(onClick = onEndTbKnights) { Text(CatanText.DONE_KNIGHTS) }
+            if (actions.canBoostWagon) OutlinedButton(onClick = onBoostWagon) { Text(CatanText.BOOST_WAGON) }
+            if (actions.canEndWagon) Button(onClick = onEndWagon) { Text(CatanText.DONE_WAGON) }
             if (actions.canEndTurn) Button(onClick = onEndTurn) { Text(CatanText.END_TURN) }
         }
 
@@ -588,7 +671,7 @@ fun CatanActionBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (compact || actions.ck) {
+            if (compact || actions.ck || actions.buildKinds.size > 3) {
                 BuildMenuButton(actions, onBuild)
             } else {
                 BuildButton(BuildKind.ROAD, CatanText.ROAD, CatanText.ROAD_COST, actions, onBuild)
@@ -608,6 +691,11 @@ fun CatanActionBar(
                 }
                 OutlinedButton(onClick = onPlayCard, enabled = actions.canPlayCard) {
                     LabelWithCost(CatanText.PLAY_CARD, CatanText.NO_COST)
+                }
+            }
+            if (actions.tb) {
+                OutlinedButton(onClick = onTbActions, enabled = actions.canTbActions) {
+                    LabelWithCost(CatanText.TB_ACTIONS, CatanText.NO_COST)
                 }
             }
             OutlinedButton(onClick = onTrade, enabled = actions.canTrade) {
@@ -682,6 +770,7 @@ private fun buildLabel(kind: BuildKind): String = when (kind) {
     BuildKind.RAID -> CatanText.RAID
     BuildKind.DIG -> CatanText.DIG
     BuildKind.WONDER -> CatanText.WONDER
+    BuildKind.BRIDGE -> CatanText.BRIDGE
 }
 
 private fun buildCost(kind: BuildKind): String = when (kind) {
@@ -694,6 +783,7 @@ private fun buildCost(kind: BuildKind): String = when (kind) {
     BuildKind.RAID -> CatanText.RAID_COST
     BuildKind.DIG -> CatanText.DIG_COST
     BuildKind.WONDER -> CatanText.WONDER_COST
+    BuildKind.BRIDGE -> CatanText.BRIDGE_COST_TEXT
 }
 
 @Composable
@@ -730,5 +820,41 @@ private fun seaAwards(state: CatanState, seat: Int, compact: Boolean): List<Stri
         if (sea.canalDug.isNotEmpty()) add(if (compact) "${sea.canalDug[seat]}d" else "Dug ${sea.canalDug[seat]}")
         if (sea.wonders.isNotEmpty()) add(if (compact) "W${sea.wonders[seat]}" else "Wonder ${sea.wonders[seat]}/4")
         if (seat in sea.harbourSeats) add(if (compact) "3:1" else "Harbour 3:1")
+    }
+}
+
+/** Traders & Barbarians holdings and awards shown on a player's card. */
+private fun tbAwards(state: CatanState, seat: Int, compact: Boolean): List<String> {
+    val tb = state.tb ?: return emptyList()
+    return buildList {
+        when (tb.scenario) {
+            TbScenario.FISHERMEN -> {
+                val f = tb.fishTotal(seat)
+                if (f > 0) add(if (compact) "${f}f" else "$f fish")
+                if (tb.oldBootOwner == seat) add("Boot")
+            }
+            TbScenario.RIVERS -> {
+                val g = tb.gold.getOrElse(seat) { 0 }
+                add(if (compact) "${g}g" else "$g gold")
+                if (tb.wealthiestSettler == seat) add(if (compact) "+1" else "Wealthiest")
+                if (seat in tb.poorSettlers) add(if (compact) "-2" else "Poor")
+            }
+            TbScenario.BARBARIAN_ATTACK -> {
+                val g = tb.gold.getOrElse(seat) { 0 }
+                val p = tb.prisoners.getOrElse(seat) { 0 }
+                add(if (compact) "${g}g·${p}p" else "$g gold · $p pris")
+            }
+            TbScenario.TRADERS_AND_BARBARIANS -> {
+                val g = tb.gold.getOrElse(seat) { 0 }
+                val w = tb.wagons.getOrNull(seat)
+                add(if (compact) "${g}g" else "$g gold")
+                if (w != null) add("L${w.level}(${w.deliveries})")
+            }
+            else -> Unit
+        }
+        if (TbVariant.TWO_PLAYER in tb.variants) {
+            val t = tb.tradeTokens.getOrElse(seat) { 0 }
+            add(if (compact) "${t}t" else "$t tok")
+        }
     }
 }

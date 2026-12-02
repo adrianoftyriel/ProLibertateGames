@@ -36,6 +36,9 @@ class CatanAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<Ca
     /** Plays the Cities & Knights tables; this class keeps the base game. */
     private val ck = CatanCkAi(this, profiles)
 
+    /** Plays Traders & Barbarians phases and actions. */
+    private val tb = CatanTbAi(this, profiles)
+
     override fun chooseMove(state: CatanState, seat: Int, legal: List<CatanMove>): CatanMove {
         val profile = profiles.of(seat)
         require(legal.isNotEmpty() || state.phase == CatanPhase.PLAYING) {
@@ -53,7 +56,14 @@ class CatanAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<Ca
 
             CatanPhase.DISCARDING -> chooseDiscard(state, seat, legal.filterIsInstance<Discard>(), profile)
 
-            CatanPhase.ROBBER -> chooseRobber(state, seat, legal.filterIsInstance<MoveRobber>(), profile)
+            CatanPhase.ROBBER -> {
+                val robbers = legal.filterIsInstance<MoveRobber>()
+                if (robbers.isEmpty() && state.isTb) {
+                    tb.choosePhaseMove(state, seat, legal)
+                } else {
+                    chooseRobber(state, seat, robbers, profile)
+                }
+            }
 
             CatanPhase.FREE_ROADS -> chooseFreeRoad(state, seat, legal, profile)
 
@@ -62,6 +72,15 @@ class CatanAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<Ca
             CatanPhase.TRADE_COUNTERS -> chooseCounter(state, seat, legal, profile)
 
             CatanPhase.PLAYING -> choosePlaying(state, seat, legal, profile)
+
+            CatanPhase.TB_CARAVAN_BID,
+            CatanPhase.TB_CARAVAN_PLACE,
+            CatanPhase.TB_NEUTRAL_PLACE,
+            CatanPhase.TB_FORCED_TRADE,
+            CatanPhase.TB_WAGON_MOVE,
+            CatanPhase.TB_KNIGHT_MOVE,
+            CatanPhase.TB_EVENT_CHOICE,
+            -> tb.choosePhaseMove(state, seat, legal)
 
             CatanPhase.CHORE, CatanPhase.GAME_OVER -> legal.firstOrNull()
                 ?: error("Nothing to choose in phase ${state.phase}")
@@ -281,6 +300,10 @@ class CatanAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : GameAi<Ca
         legal.filterIsInstance<RaidFortress>().firstOrNull()?.let { return it }
         legal.filterIsInstance<DigCanal>().firstOrNull()?.let { return it }
         legal.filterIsInstance<BuildWonder>().firstOrNull()?.let { return it }
+
+        if (state.isTb && !(easy && profile.slips())) {
+            tb.choosePlayingAction(state, seat, legal)?.let { return it }
+        }
 
         // Seafarers: a ship toward an island nobody has landed on is worth more than a card.
         legal.filterIsInstance<BuildShip>()

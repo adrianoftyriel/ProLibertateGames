@@ -98,6 +98,15 @@ data class CatanStyle(
     val terrainAccent: Map<Terrain, Color> = LightTerrainAccents,
     val tokenRim: Color = Color(0xFFB59B6B),
     val robberHighlight: Color = Color(0xFF546E7A),
+
+    // --- Traders & Barbarians -----------------------------------------------
+    val river: Color = Color(0xFF1E88E5),
+    val bridge: Color = Color(0xFF6D4C41),
+    val camel: Color = Color(0xFFD4A359),
+    val wagon: Color = Color(0xFF5D4037),
+    val neutralSeat: Color = Color(0xFF78909C),
+    val fish: Color = Color(0xFF0288D1),
+    val goldCoin: Color = Color(0xFFFFB300),
 )
 
 private val LightTerrainAccents = mapOf(
@@ -112,6 +121,12 @@ private val LightTerrainAccents = mapOf(
     Terrain.FOG to Color(0xFF8C97A1),
     Terrain.VILLAGE to Color(0xFF6B3E87),
     Terrain.FORTRESS to Color(0xFF262A30),
+    Terrain.LAKE to Color(0xFF1565C0),
+    Terrain.SWAMP to Color(0xFF33691E),
+    Terrain.OASIS to Color(0xFF2E7D32),
+    Terrain.CASTLE to Color(0xFF455A64),
+    Terrain.GLASSWORKS to Color(0xFF00838F),
+    Terrain.QUARRY to Color(0xFF546E7A),
 )
 
 private val LightCommodities = mapOf(
@@ -151,6 +166,13 @@ private val LightStyle = CatanStyle(
         Terrain.VILLAGE to Color(0xFF9B6BB5),
         // A pirate fortress: dark stone.
         Terrain.FORTRESS to Color(0xFF4A4F57),
+        // Traders & Barbarians terrains.
+        Terrain.LAKE to Color(0xFF2980B9),
+        Terrain.SWAMP to Color(0xFF687F4A),
+        Terrain.OASIS to Color(0xFFDFC88E),
+        Terrain.CASTLE to Color(0xFF8D99AE),
+        Terrain.GLASSWORKS to Color(0xFF4DD0E1),
+        Terrain.QUARRY to Color(0xFFB0BEC5),
     ),
     hexEdge = Color(0x55000000),
     token = Color(0xFFF7EFD9),

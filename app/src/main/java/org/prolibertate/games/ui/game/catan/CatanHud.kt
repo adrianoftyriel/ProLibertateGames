@@ -251,6 +251,7 @@ object CatanHudGlyphs {
         BuildKind.RAID -> "⚔"
         BuildKind.DIG -> "⛏"
         BuildKind.WONDER -> "✦"
+        BuildKind.BRIDGE -> "🌉"
     }
 
     fun label(kind: BuildKind): String = when (kind) {
@@ -263,6 +264,7 @@ object CatanHudGlyphs {
         BuildKind.RAID -> CatanText.RAID
         BuildKind.DIG -> CatanText.DIG
         BuildKind.WONDER -> CatanText.WONDER
+        BuildKind.BRIDGE -> CatanText.BRIDGE
     }
 }
 
@@ -390,6 +392,10 @@ fun CatanHud(
     onTrade: () -> Unit,
     onImprove: () -> Unit,
     onProgress: () -> Unit,
+    onTbActions: () -> Unit = {},
+    onEndTbKnights: () -> Unit = {},
+    onEndWagon: () -> Unit = {},
+    onBoostWagon: () -> Unit = {},
     board: @Composable (Modifier) -> Unit,
 ) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -398,6 +404,7 @@ fun CatanHud(
         // of the game as the scores, so they sit with them rather than in a panel
         // this layout does not have room for.
         if (state.isCk) CatanBarbarians(state, Modifier.padding(horizontal = 8.dp), style)
+        if (state.isTb) CatanTbStrip(state, localSeat, Modifier.padding(horizontal = 8.dp), style)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // The island fills the whole area; controls float over its sea margin.
             ZoomPanBox(Modifier.fillMaxSize().padding(start = 64.dp, end = 64.dp, top = 30.dp, bottom = 44.dp)) {
@@ -449,6 +456,12 @@ fun CatanHud(
                     HudRoundButton(R.drawable.ic_ui_add, caption = CatanText.BUY_SHORT, enabled = actions.canBuyCard, diameter = 44.dp, onClick = onBuyCard)
                     HudRoundButton(R.drawable.ic_catan_hud_cards, caption = CatanText.CARDS_SHORT, enabled = actions.canPlayCard, diameter = 44.dp, onClick = onPlayCard)
                 }
+                if (actions.tb) {
+                    HudRoundButton("★", caption = CatanText.TB_ACTIONS_SHORT, enabled = actions.canTbActions, diameter = 44.dp, onClick = onTbActions)
+                }
+                if (actions.canBoostWagon) {
+                    HudRoundButton("+2", caption = "Boost", enabled = true, diameter = 44.dp, onClick = onBoostWagon)
+                }
             }
 
             // Bottom centre: your cards.
@@ -483,7 +496,7 @@ fun CatanHud(
             ) {
                 HudConfirmButtons(staged = staged != null, onConfirm = onConfirm, onCancel = onCancelStaged)
                 HudRoundButton(R.drawable.ic_catan_hud_trade, caption = CatanText.TRADE, enabled = actions.canTrade, diameter = 48.dp, onClick = onTrade)
-                PrimaryTurnButton(actions, onRoll, onEndTurn, onEndFreeRoads, onEndSmith, onRepickSetup)
+                PrimaryTurnButton(actions, onRoll, onEndTurn, onEndFreeRoads, onEndSmith, onEndTbKnights, onEndWagon, onRepickSetup)
             }
 
             if (dragKind != null && dragAt == null) HudPill(CatanText.DRAG_HINT, Modifier.align(Alignment.TopCenter))
@@ -499,12 +512,16 @@ private fun PrimaryTurnButton(
     onEndTurn: () -> Unit,
     onEndFreeRoads: () -> Unit,
     onEndSmith: () -> Unit,
+    onEndTbKnights: () -> Unit,
+    onEndWagon: () -> Unit,
     onRepickSetup: () -> Unit,
 ) {
     val (iconRes, caption, enabled, click) = when {
         actions.canRoll -> TurnActionSpec(R.drawable.ic_catan_hud_dice, CatanText.ROLL_SHORT, true, onRoll)
         actions.canEndFreeRoads -> TurnActionSpec(R.drawable.ic_catan_hud_confirm, CatanText.DONE_SHORT, true, onEndFreeRoads)
         actions.canEndSmith -> TurnActionSpec(R.drawable.ic_catan_hud_confirm, CatanText.DONE_SHORT, true, onEndSmith)
+        actions.canEndTbKnights -> TurnActionSpec(R.drawable.ic_catan_hud_confirm, CatanText.DONE_SHORT, true, onEndTbKnights)
+        actions.canEndWagon -> TurnActionSpec(R.drawable.ic_catan_hud_confirm, CatanText.DONE_SHORT, true, onEndWagon)
         actions.canRepickSetup -> TurnActionSpec(R.drawable.ic_ui_undo, CatanText.CANCEL, true, onRepickSetup)
         else -> TurnActionSpec(R.drawable.ic_catan_hud_end_turn, CatanText.END_SHORT, actions.canEndTurn, onEndTurn)
     }
