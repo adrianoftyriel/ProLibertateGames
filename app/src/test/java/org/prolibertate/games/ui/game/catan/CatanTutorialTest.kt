@@ -3,6 +3,7 @@ package org.prolibertate.games.ui.game.catan
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -95,6 +96,50 @@ class CatanTutorialTest {
         val wagonTip = CatanTutorial.contextualTip(wagonState, state.turn, setOf(tip.id))
         assertNotNull(wagonTip)
         assertFalse(wagonTip!!.body.isBlank())
+    }
+
+    @Test
+    fun `flagship tutorial explains traders, wagon movement, upgrades, barbarians and gold`() {
+        val opts = CatanOptions(
+            playerCount = 3,
+            pointsToWin = 10,
+            expansions = setOf(CatanExpansion.TRADERS_AND_BARBARIANS),
+            tbScenario = TbScenario.TRADERS_AND_BARBARIANS,
+            tutorial = true,
+        )
+        val slides = CatanTutorial.introSlides(opts)
+        val ids = slides.map { it.id }
+        listOf("intro_flagship", "intro_flagship_cargo", "intro_flagship_move", "intro_flagship_upgrade", "intro_flagship_barbarians")
+            .forEach { assertTrue("missing $it", it in ids) }
+        assertEquals(ids.size, ids.toSet().size)
+        val text = slides.joinToString(" ") { it.body }
+        listOf("Castle", "Glassworks", "Quarry", "toll", "Level 5", "2 gold", "7").forEach { assertTrue(it, text.contains(it)) }
+
+        val state = CatanRules.initialState(
+            TableConfig(
+                gameId = GameCatalog.CATAN,
+                seats = (0..2).map { PlayerSlot(it, "P$it", PlayerKind.HUMAN_LOCAL, it) },
+                optionsJson = json.encodeToString(opts),
+                seed = 3L,
+            ),
+        )
+        val wagonState = state.copy(phase = CatanPhase.TB_WAGON_MOVE)
+        val seen = mutableSetOf<String>()
+        while (true) {
+            val tip = CatanTutorial.contextualTip(wagonState, 0, seen) ?: break
+            assertFalse(tip.body.isBlank())
+            seen += tip.id
+        }
+        assertTrue("tip_wagon_move" in seen && "tip_wagon_cargo" in seen)
+
+        val playing = state.copy(phase = CatanPhase.PLAYING, turn = 0)
+        val playTips = generateSequence(emptySet<String>()) { s ->
+            CatanTutorial.contextualTip(playing, 0, s)?.let { s + it.id }
+        }.takeWhile { true }.take(6).last()
+        assertTrue("tip_wagon_upgrade" in playTips)
+
+        val seven = state.copy(phase = CatanPhase.ROBBER, turn = 0)
+        assertEquals("tip_wagon_seven", CatanTutorial.contextualTip(seven, 0, emptySet())?.id)
     }
 
     private fun assertEqualsOrMore(expectedMin: Int, actual: Int) {

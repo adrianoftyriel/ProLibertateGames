@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import org.prolibertate.games.game.catan.CatanOptions
 import org.prolibertate.games.game.catan.CatanPhase
 import org.prolibertate.games.game.catan.CatanState
+import org.prolibertate.games.game.catan.Resource
 import org.prolibertate.games.game.catan.TbScenario
 import org.prolibertate.games.game.catan.TbVariant
 
@@ -81,10 +82,32 @@ object CatanTutorial {
                     title = "Defending the Coasts",
                     body = "Every new settlement or city triggers a landing of 3 barbarians on the coast. Buy scenario cards to deploy knights at the Castle, move them at turn end, and capture prisoners (2 prisoners = 1 VP).",
                 )
-                TbScenario.TRADERS_AND_BARBARIANS -> slides += Slide(
-                    id = "intro_flagship",
-                    title = "Baggage Train & Trade Hexes",
-                    body = "Drive your wagon between the Castle, Glassworks, and Quarry to deliver commodities for +1 VP and gold. Upgrade your Baggage Train to move faster, earn more gold, and drive off barbarians.",
+                TbScenario.TRADERS_AND_BARBARIANS -> slides += listOf(
+                    Slide(
+                        id = "intro_flagship",
+                        title = "Baggage Train & Trade Hexes",
+                        body = "Each player has a wagon that travels the roads. Three trade hexes sit on the board: Castle, Glassworks and Quarry. Touch one with your wagon to load cargo, then haul it to the hex it belongs to.",
+                    ),
+                    Slide(
+                        id = "intro_flagship_cargo",
+                        title = "Cargo & Deliveries",
+                        body = "Glass and Marble go to the Castle, Tools to the Quarry, Sand to the Glassworks. Your sidebar shows \"Wagon L1 · Glass → Castle\". Delivering scores +1 VP plus gold (your level, 1-5), then loads your next mission.",
+                    ),
+                    Slide(
+                        id = "intro_flagship_move",
+                        title = "Wagon Movement",
+                        body = "After you build and trade, the Wagon Movement phase starts. Level 1 gives 4 MP. Your own road costs 1 MP, an opponent's road 1 MP plus 1 gold toll to them, and a roadless path 2 MP. Loading or delivering ends your movement.",
+                    ),
+                    Slide(
+                        id = "intro_flagship_upgrade",
+                        title = "Upgrade Your Train",
+                        body = "Open the T&B button (the ★ on the HUD) to upgrade. Levels 1-5 give 4 to 8 MP, more delivery gold, and better odds of driving off barbarians. Level 5 is worth +1 VP. Costs: 1 Lumber, 1 Ore, 1 Wool (up to Level 3), then 2 Lumber, 1 Ore, 1 Wool.",
+                    ),
+                    Slide(
+                        id = "intro_flagship_barbarians",
+                        title = "Barbarians & Gold",
+                        body = "Barbarians on roads add +2 MP to cross. A 7 lets you move one to a new edge instead of the usual robber. From Level 2 you can try to drive an adjacent one off. Spend gold on tolls, or 2 gold buys 1 resource (twice per turn) from T&B.",
+                    ),
                 )
             }
 
@@ -217,11 +240,65 @@ object CatanTutorial {
                     )
                 }
                 if (tb.scenario == TbScenario.TRADERS_AND_BARBARIANS && state.phase == CatanPhase.TB_WAGON_MOVE) {
+                    val wagon = tb.wagons.getOrNull(localSeat)
                     add(
                         Tip(
                             "tip_wagon_move",
                             "Drive Your Baggage Train",
-                            "Tap an adjacent glowing corner to move your wagon toward its destination. Own roads cost 1 MP; roadless paths cost 2 MP; barbarians add +2 MP.",
+                            "Tap an adjacent glowing corner to move your wagon. Own road: 1 MP. Opponent road: 1 MP + 1 gold toll. No road: 2 MP. Barbarian on the road: +2 MP. Tap Done when finished.",
+                        ),
+                    )
+                    add(
+                        Tip(
+                            "tip_wagon_cargo",
+                            "Cargo & Destinations",
+                            "Touch a trade hex (Castle, Glassworks or Quarry) to load cargo. Glass and Marble go to the Castle, Tools to the Quarry, Sand to the Glassworks. Delivering gives +1 VP and gold, then loads your next mission. Loading or delivering ends your move.",
+                        ),
+                    )
+                    if (wagon != null && !wagon.grainBoostUsed && (state.resources.getOrNull(localSeat)?.get(Resource.GRAIN) ?: 0) > 0) {
+                        add(
+                            Tip(
+                                "tip_wagon_boost",
+                                "Boost With Grain",
+                                "Out of movement points? Tap Boost (+2 MP, 1 grain) once per turn to go further.",
+                            ),
+                        )
+                    }
+                    if (wagon != null && tb.barbariansOnEdge.any { e -> state.topo.VERTEX_EDGES[wagon.vertex].contains(e) }) {
+                        add(
+                            Tip(
+                                "tip_wagon_barbarian",
+                                "Barbarian Ahead",
+                                if (wagon.level >= 2) "A barbarian blocks an adjacent road (+2 MP to cross). At Level 2+ you can try to drive it off once per turn with a die roll."
+                                else "A barbarian blocks an adjacent road (+2 MP to cross). Reach Level 2 to try driving them off.",
+                            ),
+                        )
+                    }
+                }
+                if (tb.scenario == TbScenario.TRADERS_AND_BARBARIANS && state.phase == CatanPhase.PLAYING && state.turn == localSeat) {
+                    add(
+                        Tip(
+                            "tip_wagon_upgrade",
+                            "Upgrade the Baggage Train",
+                            "Tap T&B (★) to upgrade. Level 2-3 cost 1 Lumber, 1 Ore, 1 Wool; Level 4-5 cost 2 Lumber, 1 Ore, 1 Wool. More MP (4 to 8), more delivery gold, easier drive-offs. Level 5 gives +1 VP.",
+                        ),
+                    )
+                    if ((tb.gold.getOrNull(localSeat) ?: 0) >= 1) {
+                        add(
+                            Tip(
+                                "tip_wagon_gold",
+                                "Spend Your Gold",
+                                "Gold pays opponent tolls (1 each) on the wagon road. In T&B, 2 gold buys 1 resource from the bank, up to 2 times per turn.",
+                            ),
+                        )
+                    }
+                }
+                if (tb.scenario == TbScenario.TRADERS_AND_BARBARIANS && state.phase == CatanPhase.ROBBER && state.turn == localSeat) {
+                    add(
+                        Tip(
+                            "tip_wagon_seven",
+                            "Rolled a 7",
+                            "No robber here: tap a barbarian on an edge, then an empty land edge to move it, and steal from a neighbour. Put it on your rivals' roads to slow their wagons.",
                         ),
                     )
                 }
