@@ -140,7 +140,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Publishes the build to https://plg.wallacenet.ca (Cloudflare Pages), which is
+  # Publishes the build to https://apps.saskvalleytech.com/plg (Cloudflare Pages), which is
   # the only release channel: the in-app updater reads latest.json from there.
   #
   # Both workflows deploy into one Pages site, and a deploy replaces the whole
@@ -177,5 +177,5 @@ jobs:
           # Creates the project on first run; fails harmlessly if it exists.
           npx --yes wrangler@3 pages project create plg --production-branch main || true
           # --branch main makes this the production deployment, which is what
-          # plg.wallacenet.ca serves, whichever branch the workflow ran on.
+          # apps.saskvalleytech.com/plg (and the legacy plg.wallacenet.ca alias) serve, whichever branch the workflow ran on.
           npx --yes wrangler@3 pages deploy pages-out --project-name plg --branch main --commit-dirty=true

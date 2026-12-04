@@ -2,7 +2,7 @@
 
 CI runs on **Gitea Actions** at `git.wallacenet.ca/devadmin/ProLibertateGames`
 (workflows in `.github/workflows/`), publishing to Cloudflare Pages
-(`plg.wallacenet.ca`). The workflow below was measured on the dev machine
+(`apps.saskvalleytech.com/plg`; `plg.wallacenet.ca` remains a legacy alias on the same Pages project). The workflow below was measured on the dev machine
 (`~/ProLibertateGames`); it replaces the earlier GitHub-sandbox notes, which no
 longer apply.
 
@@ -42,7 +42,7 @@ Both long-lived branches publish, so a merge is a release, not just an
 integration:
 
 - **`dev`** publishes a `v<series>.N-dev` build to
-  `https://plg.wallacenet.ca/dev/latest.json`, offered by the in-app updater to
+  `https://apps.saskvalleytech.com/plg/dev/latest.json`, offered by the in-app updater to
   anyone on the Dev channel.
 - **`main`** runs `release.yml` and publishes a **production** release for
   everyone on the Production channel. Confirm before merging to `main`.

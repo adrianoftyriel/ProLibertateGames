@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assembles the Cloudflare Pages site for plg.wallacenet.ca into ./pages-out.
+# Assembles the Cloudflare Pages site for apps.saskvalleytech.com/plg into ./pages-out.
 #
 # Usage: stage-pages-site.sh <prod|dev> <tag> <apk-path>
 #
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 channel="$1"; tag="$2"; apk="$3"
-base="${PAGES_BASE_URL:-https://plg.wallacenet.ca}"
+base="${PAGES_BASE_URL:-https://apps.saskvalleytech.com/plg}"
 out="pages-out"
 limit=$((25 * 1024 * 1024)) # Cloudflare Pages: 25 MiB per file
 
