@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
 import org.prolibertate.games.ui.LocalEndGameHandle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -89,13 +92,13 @@ fun PiratesScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesc_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+        ScreenScaffold(title = stringResource(R.string.gamesc_title_pirates), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesc_setting_up)) }
             abandoned?.let { LeftFieldDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) LeaveFieldDialog(onExit) { confirmingEnd = false }
         }
@@ -131,7 +134,7 @@ fun PiratesScreen(
         }
     }
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesc_title_pirates), onBack = onExit, actions = endGameAction) { modifier ->
         BoxWithConstraints(modifier = modifier) {
             val wide = maxWidth > maxHeight
             val side = if (wide) {
@@ -182,8 +185,6 @@ fun PiratesScreen(
         }
     }
 }
-
-private const val TITLE = "Pirates and Bulgars"
 
 @Composable
 private fun Board(
@@ -323,25 +324,33 @@ private fun Status(state: PiratesState, localSeat: Int, midJump: Boolean) {
     Column {
         Text(
             text = state.outcome?.label ?: when {
-                midJump -> "Keep jumping — the capture has to be finished"
-                yours -> "Your move"
-                else -> "Thinking…"
+                midJump -> stringResource(R.string.gamesc_pir_keep_jumping)
+                yours -> stringResource(R.string.gamesc_pir_your_move)
+                else -> stringResource(R.string.gamesc_thinking)
             },
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "You play ${if (localSeat == PIRATE_SEAT) "the pirates" else "the Bulgars"} · " +
-                "${state.stronghold()} of ${STRONGHOLD.size} points held, " +
-                "${state.count(BULGAR_SEAT)} Bulgars left",
+            text = stringResource(
+                R.string.gamesc_pir_status_line,
+                stringResource(
+                    if (localSeat == PIRATE_SEAT) R.string.gamesc_pir_you_play_pirates
+                    else R.string.gamesc_pir_you_play_bulgars,
+                ),
+                stringResource(R.string.gamesc_pir_held, state.stronghold(), STRONGHOLD.size),
+                pluralStringResource(
+                    R.plurals.gamesc_pir_bulgars_left,
+                    state.count(BULGAR_SEAT),
+                    state.count(BULGAR_SEAT),
+                ),
+            ),
             style = MaterialTheme.typography.bodySmall,
         )
         Text(
             text = if (localSeat == PIRATE_SEAT) {
-                "Cut them below ${STRONGHOLD.size} and the assault is finished. " +
-                    "You must take when you can."
+                stringResource(R.string.gamesc_pir_help_pirates, STRONGHOLD.size)
             } else {
-                "Fill the stronghold or pen the pirates in. You cannot take anything, " +
-                    "and you cannot go back."
+                stringResource(R.string.gamesc_pir_help_bulgars)
             },
             style = MaterialTheme.typography.bodySmall,
         )
@@ -351,7 +360,7 @@ private fun Status(state: PiratesState, localSeat: Int, midJump: Boolean) {
 @Composable
 private fun MoveLog(state: PiratesState, modifier: Modifier = Modifier) {
     if (state.moveLog.isEmpty()) {
-        Text("No moves yet.", style = MaterialTheme.typography.bodySmall, modifier = modifier)
+        Text(stringResource(R.string.gamesc_pir_no_moves), style = MaterialTheme.typography.bodySmall, modifier = modifier)
         return
     }
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
@@ -365,20 +374,17 @@ private fun MoveLog(state: PiratesState, modifier: Modifier = Modifier) {
 private fun LeaveFieldDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
+        title = { Text(stringResource(R.string.gamesc_end_title)) },
         text = {
-            Text(
-                "This game ends here and the position is not saved. Anyone else " +
-                    "at the table is told you have left."
-            )
+            Text(stringResource(R.string.gamesc_pir_end_body))
         },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.gamesc_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.gamesc_keep_playing)) } },
     )
 }
 
@@ -386,10 +392,10 @@ private fun LeaveFieldDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun LeftFieldDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
-        text = { Text("$notice There are no more moves to play.") },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the board") } },
+        title = { Text(stringResource(R.string.gamesc_left_title)) },
+        text = { Text(stringResource(R.string.gamesc_pir_left_body, notice)) },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave_game)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.gamesc_look_board)) } },
     )
 }
 
@@ -400,17 +406,21 @@ private fun ResultDialog(state: PiratesState, onExit: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { dismissed = true },
-        title = { Text("Game over") },
+        title = { Text(stringResource(R.string.gamesc_game_over)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(state.outcome?.label.orEmpty(), fontWeight = FontWeight.Bold)
                 Text(
-                    text = "${state.moveLog.size} moves played.",
+                    text = pluralStringResource(
+                        R.plurals.gamesc_pir_moves_played,
+                        state.moveLog.size,
+                        state.moveLog.size,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = { dismissed = true }) { Text("Look at the board") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave_game)) } },
+        dismissButton = { TextButton(onClick = { dismissed = true }) { Text(stringResource(R.string.gamesc_look_board)) } },
     )
 }

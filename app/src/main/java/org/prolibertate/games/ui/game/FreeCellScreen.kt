@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,8 +38,6 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.PlayingCardView
 
-private const val TITLE = "FreeCell"
-
 /**
  * The FreeCell table.
  *
@@ -60,16 +61,16 @@ fun FreeCellScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesb_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+        ScreenScaffold(title = stringResource(R.string.gamesb_title_freecell), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesb_dealing)) }
             abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) {
-                PatienceEndDialog("The deal is left as it stands.", onExit) { confirmingEnd = false }
+                PatienceEndDialog(stringResource(R.string.gamesb_patience_deal_left), onExit) { confirmingEnd = false }
             }
         }
         return
@@ -96,18 +97,22 @@ fun FreeCellScreen(
         }
     }
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesb_title_freecell), onBack = onExit, actions = endGameAction) { modifier ->
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = when {
-                    current.isWon -> "Out, in ${current.moves} moves."
-                    finished -> "Blocked — nothing left to try."
-                    held != null -> "Tap where it goes."
-                    else -> "${current.foundations.sumOf { it.size }} of 52 home, " +
-                        "${current.freeCellCount} cells free."
+                    current.isWon -> pluralStringResource(R.plurals.gamesb_klondike_won, current.moves, current.moves)
+                    finished -> stringResource(R.string.gamesb_blocked)
+                    held != null -> stringResource(R.string.gamesb_tap_destination)
+                    else -> pluralStringResource(
+                        R.plurals.gamesb_freecell_status,
+                        current.freeCellCount,
+                        current.foundations.sumOf { it.size },
+                        current.freeCellCount,
+                    )
                 },
                 fontWeight = FontWeight.Bold,
             )
@@ -178,8 +183,8 @@ fun FreeCellScreen(
 
             if (finished) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onRestart) { Text("Deal again") }
-                    TextButton(onClick = onExit) { Text("Leave") }
+                    Button(onClick = onRestart) { Text(stringResource(R.string.gamesb_deal_again)) }
+                    TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave)) }
                 }
             }
 
@@ -190,7 +195,7 @@ fun FreeCellScreen(
 
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
-            PatienceEndDialog("The deal is left as it stands.", onExit) { confirmingEnd = false }
+            PatienceEndDialog(stringResource(R.string.gamesb_patience_deal_left), onExit) { confirmingEnd = false }
         }
     }
 }

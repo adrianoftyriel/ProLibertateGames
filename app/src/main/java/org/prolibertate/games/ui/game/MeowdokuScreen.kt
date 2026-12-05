@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,8 +63,6 @@ import org.prolibertate.games.ui.theme.CardRed
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val TITLE = "Meowdoku"
-
 /**
  * How long the second tap of a double tap may take to arrive.
  *
@@ -116,13 +116,13 @@ fun MeowdokuScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesc_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+        ScreenScaffold(title = stringResource(R.string.gamesc_title_meowdoku), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesc_setting_up)) }
             abandoned?.let { LeftBoardDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) EndBoardDialog(onExit) { confirmingEnd = false }
         }
@@ -133,18 +133,29 @@ fun MeowdokuScreen(
     val pencils = legal.filterIsInstance<TogglePencil>().map { it.square }.toSet()
     val finished by controller.finished.collectAsState()
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesc_title_meowdoku), onBack = onExit, actions = endGameAction) { modifier ->
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = when {
-                    current.solved -> "Found every cat" +
-                        if (current.wrongCats == 0) ", not one tap wasted." else ", with ${current.wrongCats} wrong taps."
-                    current.lost -> "Out of hearts, with ${current.side - current.catsFound} cats still hiding."
-                    else -> "${current.catsFound} of ${current.side} cats found. " +
-                        "Tap to cross a square, tap it again for a cat."
+                    current.solved ->
+                        if (current.wrongCats == 0) {
+                            stringResource(R.string.gamesc_md_solved_clean)
+                        } else {
+                            pluralStringResource(
+                                R.plurals.gamesc_md_solved_wrong,
+                                current.wrongCats,
+                                current.wrongCats,
+                            )
+                        }
+                    current.lost -> pluralStringResource(
+                        R.plurals.gamesc_md_lost,
+                        current.side - current.catsFound,
+                        current.side - current.catsFound,
+                    )
+                    else -> stringResource(R.string.gamesc_md_progress, current.catsFound, current.side)
                 },
                 fontWeight = FontWeight.Bold,
             )
@@ -176,7 +187,7 @@ fun MeowdokuScreen(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = if (current.hintsLeft == 1) "1 hint" else "${current.hintsLeft} hints",
+                        text = pluralStringResource(R.plurals.gamesc_md_hints, current.hintsLeft, current.hintsLeft),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
@@ -197,14 +208,14 @@ fun MeowdokuScreen(
                 FilterChip(
                     selected = false,
                     onClick = { controller.submit(TakeHint) },
-                    label = { Text("Hint") },
+                    label = { Text(stringResource(R.string.gamesc_md_hint)) },
                 )
             }
 
             if (finished) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onNewPuzzle) { Text("New puzzle") }
-                    TextButton(onClick = onExit) { Text("Leave") }
+                    Button(onClick = onNewPuzzle) { Text(stringResource(R.string.gamesc_md_new_puzzle)) }
+                    TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave)) }
                 }
             }
 
@@ -446,13 +457,13 @@ private fun CellView(
 private fun EndBoardDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
-        text = { Text("The board is left as it stands.") },
+        title = { Text(stringResource(R.string.gamesc_end_title)) },
+        text = { Text(stringResource(R.string.gamesc_end_body_board)) },
         confirmButton = {
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.gamesc_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.gamesc_keep_playing)) } },
     )
 }
 
@@ -460,9 +471,9 @@ private fun EndBoardDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun LeftBoardDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
+        title = { Text(stringResource(R.string.gamesc_left_title)) },
         text = { Text(notice) },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the board") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave_game)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.gamesc_look_board)) } },
     )
 }

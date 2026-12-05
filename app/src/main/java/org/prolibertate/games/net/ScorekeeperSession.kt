@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import org.prolibertate.games.score.ScoreSheet
 import org.prolibertate.games.score.SheetOp
 import org.prolibertate.games.score.SheetReplica
@@ -135,7 +137,7 @@ class ScorekeeperSession(
                 hostName = name,
                 sheet = sheet,
                 endpoint = endpoint.value,
-                message = "Waiting for others to join…",
+                message = AppText.get(R.string.score_s_waiting_others),
             )
         }
         jobs += scope.launch {
@@ -185,7 +187,7 @@ class ScorekeeperSession(
                 val link = linkFor(connection)
                 if (link != null) {
                     link.connection = null
-                    publishHost("${link.name} lost their connection.")
+                    publishHost(AppText.get(R.string.score_s_lost_connection, link.name))
                 } else {
                     val gone = waiting.filterValues { it.second === connection }.keys
                     if (gone.isNotEmpty()) {
@@ -202,8 +204,8 @@ class ScorekeeperSession(
     private fun onHello(connection: Connection, hello: Hello) {
         _state.update { it.copy(hellos = it.hellos + 1) }
         val refusal = when {
-            hello.purpose != PURPOSE_SCOREKEEPER -> "That is a score sheet, not a game."
-            hello.protocol != PROTOCOL_VERSION -> "Different app version — update both devices."
+            hello.purpose != PURPOSE_SCOREKEEPER -> REASON_NOT_SHEET
+            hello.protocol != PROTOCOL_VERSION -> REASON_VERSION
             else -> null
         }
         if (refusal != null) {
@@ -224,12 +226,12 @@ class ScorekeeperSession(
             known.name = hello.displayName
             enqueue(connection, Welcome(hostName, "", accepted = true))
             sendSheet(known)
-            publishHost("${known.name} is back.")
+            publishHost(AppText.get(R.string.score_s_is_back, known.name))
             return
         }
 
         if (admitted.size >= MAX_GUESTS) {
-            enqueue(connection, Welcome(hostName, "", accepted = false, reason = "The sheet is full."))
+            enqueue(connection, Welcome(hostName, "", accepted = false, reason = REASON_FULL))
             enqueueClose(connection)
             return
         }
@@ -237,7 +239,7 @@ class ScorekeeperSession(
         val earlier = waiting[hello.peerId]?.second
         if (earlier != null && earlier !== connection) enqueueClose(earlier)
         waiting[hello.peerId] = hello.displayName to connection
-        publishHost("${hello.displayName} wants to join.")
+        publishHost(AppText.get(R.string.score_s_wants_join, hello.displayName))
     }
 
     /** Host: lets a waiting guest in. */
@@ -247,25 +249,25 @@ class ScorekeeperSession(
         admitted[requestId] = link
         enqueue(connection, Welcome(hostName, "", accepted = true))
         sendSheet(link)
-        publishHost("$name joined.")
+        publishHost(AppText.get(R.string.score_s_joined, name))
     }
 
     /** Host: turns a waiting guest away. */
     fun deny(requestId: String) = synchronized(lock) {
         val (name, connection) = waiting.remove(requestId) ?: return@synchronized
-        enqueue(connection, Welcome(hostName, "", accepted = false, reason = "The host declined."))
+        enqueue(connection, Welcome(hostName, "", accepted = false, reason = REASON_DECLINED))
         enqueueClose(connection)
-        publishHost("Turned $name away.")
+        publishHost(AppText.get(R.string.score_s_turned_away, name))
     }
 
     /** Host: takes a guest who was let in back out. They are asked again if they return. */
     fun remove(guestId: String) = synchronized(lock) {
         val link = admitted.remove(guestId) ?: return@synchronized
         link.connection?.let {
-            enqueue(it, Welcome(hostName, "", accepted = false, reason = "The host removed you."))
+            enqueue(it, Welcome(hostName, "", accepted = false, reason = REASON_REMOVED))
             enqueueClose(it)
         }
-        publishHost("${link.name} was removed.")
+        publishHost(AppText.get(R.string.score_s_was_removed, link.name))
     }
 
     private fun sendSheet(link: HostLink) {
@@ -305,7 +307,7 @@ class ScorekeeperSession(
     /** Starts looking for sheets being shared nearby. */
     fun startDiscovery() {
         stop()
-        _state.value = State(searching = true, message = "Looking for shared sheets…")
+        _state.value = State(searching = true, message = AppText.get(R.string.score_s_looking))
         discoveryJob = scope.launch {
             transport.discover(scope).collect { found ->
                 val sheets = found.filter { it.purpose == HostPurpose.SCOREKEEPER }
@@ -318,7 +320,7 @@ class ScorekeeperSession(
     fun joinAt(typed: String, name: String) {
         val parsed = parseManualAddress(typed)
         if (parsed == null) {
-            _state.update { it.copy(message = "That doesn't look like an address. Try 192.168.43.1") }
+            _state.update { it.copy(message = AppText.get(R.string.score_s_bad_address)) }
             return
         }
         join(
@@ -347,7 +349,7 @@ class ScorekeeperSession(
                 role = Role.GUEST,
                 hostName = host.name,
                 awaiting = true,
-                message = "Connecting to ${host.name}…",
+                message = AppText.get(R.string.score_s_connecting, host.name),
             )
         }
         jobs += scope.launch {
@@ -365,7 +367,7 @@ class ScorekeeperSession(
 
     private suspend fun dial(host: DiscoveredHost): Connection? =
         runCatching { transport.join(host, scope) }.getOrElse { error ->
-            _state.update { it.copy(message = "Couldn't connect: ${error.message}") }
+            _state.update { it.copy(message = AppText.get(R.string.score_s_couldnt_connect, error.message.orEmpty())) }
             null
         }
 
@@ -386,7 +388,7 @@ class ScorekeeperSession(
             link = connection
             heardBack = false
             replica.reset()
-            _state.update { it.copy(message = "Connected. Waiting for ${it.hostName} to answer…") }
+            _state.update { it.copy(message = AppText.get(R.string.score_s_waiting_answer, it.hostName)) }
         }
         val hello = Hello(peerId = deviceId, displayName = joinedName, purpose = PURPOSE_SCOREKEEPER)
         linkJob = scope.launch {
@@ -414,7 +416,7 @@ class ScorekeeperSession(
                             hostName = message.hostName.ifBlank { it.hostName },
                             awaiting = false,
                             connected = true,
-                            message = "Joined ${message.hostName.ifBlank { it.hostName }}.",
+                            message = AppText.get(R.string.score_s_joined_host, message.hostName.ifBlank { it.hostName }),
                         )
                     }
                 } else {
@@ -425,7 +427,7 @@ class ScorekeeperSession(
                             awaiting = false,
                             connected = false,
                             refused = true,
-                            message = message.reason ?: "The host declined.",
+                            message = localizedReason(message.reason),
                         )
                     }
                 }
@@ -443,7 +445,7 @@ class ScorekeeperSession(
                 // must not turn into an attempt to get back in.
                 if (refused) return
                 _state.update {
-                    it.copy(connected = false, message = "Lost the connection to the host.")
+                    it.copy(connected = false, message = AppText.get(R.string.score_s_lost_host))
                 }
                 reconnectLater()
             }
@@ -482,14 +484,14 @@ class ScorekeeperSession(
             repeat(RECONNECT_ATTEMPTS) { attempt ->
                 if (attempt > 0) delay(RECONNECT_BACKOFF_MILLIS * attempt)
                 if (synchronized(lock) { refused || _state.value.role != Role.GUEST }) return
-                _state.update { it.copy(message = "Reconnecting to ${host.name}…") }
+                _state.update { it.copy(message = AppText.get(R.string.score_s_reconnecting, host.name)) }
                 val connection = dial(host)
                 if (connection != null) {
                     attach(connection)
                     return
                 }
             }
-            _state.update { it.copy(message = "Couldn't get back to ${host.name}.") }
+            _state.update { it.copy(message = AppText.get(R.string.score_s_couldnt_get_back, host.name)) }
         } finally {
             reconnecting.set(false)
         }
@@ -522,7 +524,7 @@ class ScorekeeperSession(
                     val live = link
                     if (!_state.value.connected || live == null || !live.isOpen) {
                         _state.update {
-                            it.copy(message = "Not connected to the host. Tap Sync to reconnect.")
+                            it.copy(message = AppText.get(R.string.score_s_tap_sync))
                         }
                         return
                     }
@@ -563,7 +565,27 @@ class ScorekeeperSession(
         _state.value = State()
     }
 
+    /**
+     * Refusal reasons travel in English inside [Welcome] — the wire format is not
+     * localised, so an older host still reads — and are shown here in the
+     * guest's own language. A reason this build does not know is shown as sent.
+     */
+    private fun localizedReason(reason: String?): String = when (reason) {
+        null, REASON_DECLINED -> AppText.get(R.string.score_r_declined)
+        REASON_NOT_SHEET -> AppText.get(R.string.score_r_not_sheet)
+        REASON_VERSION -> AppText.get(R.string.score_r_version)
+        REASON_FULL -> AppText.get(R.string.score_r_full)
+        REASON_REMOVED -> AppText.get(R.string.score_r_removed)
+        else -> reason
+    }
+
     private companion object {
+        // Wire values: do not translate, and do not reword.
+        const val REASON_NOT_SHEET = "That is a score sheet, not a game."
+        const val REASON_VERSION = "Different app version — update both devices."
+        const val REASON_FULL = "The sheet is full."
+        const val REASON_DECLINED = "The host declined."
+        const val REASON_REMOVED = "The host removed you."
         /** A table of friends, not a room. */
         const val MAX_GUESTS = 8
         const val HELLO_RETRY_MILLIS = 2_000L

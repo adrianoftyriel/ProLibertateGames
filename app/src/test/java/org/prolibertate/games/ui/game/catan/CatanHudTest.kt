@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game.catan
 
+import org.junit.Rule
+import org.prolibertate.games.i18n.EnglishStringsRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -10,6 +12,9 @@ import org.prolibertate.games.game.catan.EndTurn
 
 /** The pure half of the landscape HUD: drag-to-build snapping and the staged ✓ / ✗ placement. */
 class CatanHudTest {
+    @get:Rule
+    val strings = EnglishStringsRule()
+
 
     @Test
     fun `a build tap is staged, not sent, but only while a build mode is armed`() {

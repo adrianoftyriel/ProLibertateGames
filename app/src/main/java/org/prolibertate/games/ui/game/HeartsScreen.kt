@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
 import org.prolibertate.games.ui.LocalEndGameHandle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +47,6 @@ import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.PlayingCardView
 import org.prolibertate.games.ui.theme.Parchment
 
-private const val TITLE = "Hearts"
 
 /**
  * The Hearts table.
@@ -71,13 +72,13 @@ fun HeartsScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.cardsa_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+        ScreenScaffold(title = stringResource(R.string.cardsa_title_hearts), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.cardsa_dealing)) }
             abandoned?.let { LeftHeartsDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) EndHeartsDialog(onExit) { confirmingEnd = false }
         }
@@ -89,25 +90,27 @@ fun HeartsScreen(
     val alreadyPassed = current.passSelections.getOrElse(localSeat) { emptyList() }.isNotEmpty()
     val playable = legal.filterIsInstance<PlayCard>().map { it.card }.toSet()
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.cardsa_title_hearts), onBack = onExit, actions = endGameAction) { modifier ->
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = when {
-                    current.phase == HeartsPhase.GAME_OVER -> "Game over — lowest score wins."
-                    current.phase == HeartsPhase.ROUND_OVER -> "Round scored."
-                    passing && alreadyPassed -> "Waiting for the others to choose…"
-                    passing -> "Choose three to pass ${current.passDirection.label}"
-                    playable.isEmpty() -> "Waiting…"
-                    else -> "Your turn"
+                    current.phase == HeartsPhase.GAME_OVER -> stringResource(R.string.cardsa_hearts_game_over)
+                    current.phase == HeartsPhase.ROUND_OVER -> stringResource(R.string.cardsa_hearts_round_scored)
+                    passing && alreadyPassed -> stringResource(R.string.cardsa_wait_others)
+                    passing -> stringResource(
+                        R.string.cardsa_hearts_choose_three,
+                        stringResource(current.passDirection.labelRes),
+                    )
+                    playable.isEmpty() -> stringResource(R.string.cardsa_waiting)
+                    else -> stringResource(R.string.cardsa_your_turn)
                 },
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Every heart costs a point and the queen of spades costs thirteen. " +
-                    "Take none of them.",
+                text = stringResource(R.string.cardsa_hearts_rules),
                 style = MaterialTheme.typography.bodySmall,
             )
 
@@ -121,9 +124,14 @@ fun HeartsScreen(
 
             Text(
                 text = if (passing && !alreadyPassed) {
-                    "Passing ${current.passDirection.label} — ${chosen.size} of $PASS_SIZE chosen"
+                    stringResource(
+                        R.string.cardsa_hearts_passing_progress,
+                        stringResource(current.passDirection.labelRes),
+                        chosen.size,
+                        PASS_SIZE,
+                    )
                 } else {
-                    "Your hand"
+                    stringResource(R.string.cardsa_your_hand)
                 },
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -155,11 +163,11 @@ fun HeartsScreen(
                         controller.submit(PassCards(chosen.toList()))
                         chosen.clear()
                     },
-                ) { Text("Pass these three") }
+                ) { Text(stringResource(R.string.cardsa_hearts_pass_these)) }
             }
 
             if (awaiting) {
-                Button(onClick = controller::confirmAdvance) { Text("Next round") }
+                Button(onClick = controller::confirmAdvance) { Text(stringResource(R.string.cardsa_hearts_next_round)) }
             }
 
             current.log.takeLast(3).forEach {
@@ -190,16 +198,16 @@ private fun TrickView(state: HeartsState) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = if (state.trick.isEmpty() && showing.isNotEmpty()) {
-                "Last trick — taken by seat ${state.leader}"
+                stringResource(R.string.cardsa_hearts_last_trick, state.leader)
             } else {
-                "Trick ${state.trickNumber + 1} of ${state.tricksPerRound}"
+                stringResource(R.string.cardsa_hearts_trick_of, state.trickNumber + 1, state.tricksPerRound)
             },
             style = MaterialTheme.typography.labelLarge,
             color = Parchment,
         )
         if (showing.isEmpty()) {
             Text(
-                text = "Nothing played yet.",
+                text = stringResource(R.string.cardsa_hearts_nothing_played),
                 style = MaterialTheme.typography.bodySmall,
                 color = Parchment.copy(alpha = 0.75f),
             )
@@ -228,7 +236,7 @@ private fun TrickView(state: HeartsState) {
                         PlayingCardView(
                             card = played.card,
                             width = width,
-                            caption = "seat ${played.seat}",
+                            caption = stringResource(R.string.cardsa_hearts_seat_caption, played.seat),
                             elevation = landing.elevation,
                             modifier = Modifier.landed(landing),
                         )
@@ -248,7 +256,7 @@ private fun ScoreRow(state: HeartsState, localSeat: Int) {
         state.scores.forEachIndexed { seat, score ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = if (seat == localSeat) "You" else "Seat $seat",
+                    text = if (seat == localSeat) stringResource(R.string.cardsa_you) else stringResource(R.string.cardsa_seat_n, seat),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (seat == localSeat) FontWeight.Bold else FontWeight.Normal,
                 )
@@ -278,15 +286,15 @@ private fun ScoreRow(state: HeartsState, localSeat: Int) {
 private fun EndHeartsDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
-        text = { Text("The game ends here. Anyone else at the table is told you have left.") },
+        title = { Text(stringResource(R.string.cardsa_hearts_end_title)) },
+        text = { Text(stringResource(R.string.cardsa_end_game_what)) },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.cardsa_hearts_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.cardsa_hearts_keep_playing)) } },
     )
 }
 
@@ -294,9 +302,9 @@ private fun EndHeartsDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun LeftHeartsDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
+        title = { Text(stringResource(R.string.cardsa_hearts_left_title)) },
         text = { Text(notice) },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the table") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.cardsa_hearts_leave)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.cardsa_hearts_look_table)) } },
     )
 }

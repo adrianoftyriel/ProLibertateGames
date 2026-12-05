@@ -1,5 +1,7 @@
 package org.prolibertate.games.game.yahtzee
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.prolibertate.games.game.GameCatalog
@@ -111,7 +113,7 @@ object YahtzeeRules : GameRules<YahtzeeState, YahtzeeMove> {
     private fun applyScore(state: YahtzeeState, seat: Int, move: ScoreIn): YahtzeeState {
         require(state.hasRolled) { "Roll before writing anything in" }
         val card = state.cards[seat]
-        require(!card.isFilled(move.category)) { "${move.category.label} is already written in" }
+        require(!card.isFilled(move.category)) { "${move.category.englishLabel} is already written in" }
 
         val written = scoreOf(move.category, state.dice)
         // A second Yahtzee pays a hundred on top, but only once the box itself
@@ -131,7 +133,7 @@ object YahtzeeRules : GameRules<YahtzeeState, YahtzeeMove> {
         val wrapped = nextTurn == 0
         val round = if (wrapped) state.round + 1 else state.round
         val notes = buildList {
-            add("Seat $seat wrote $written in ${move.category.label}.")
+            add("Seat $seat wrote $written in ${move.category.englishLabel}.")
             if (earnsBonus) add("Seat $seat rolled another Yahtzee: $YAHTZEE_BONUS more.")
             if (cards.all { it.isComplete }) add("Cards full.") else if (wrapped) add("Round ${round + 1}.")
         }
@@ -153,11 +155,16 @@ object YahtzeeRules : GameRules<YahtzeeState, YahtzeeMove> {
         state.isOver -> {
             val totals = state.cards.indices.map { state.totalFor(it) }
             val best = totals.max()
-            "Winner: seat ${totals.indexOf(best)} on $best"
+            AppText.get(R.string.gamesc_yz_summary_winner, totals.indexOf(best), best)
         }
 
-        !state.hasRolled -> "Seat ${state.turn} to throw"
-        else -> "Seat ${state.turn}, ${state.rollsLeft} rolls left"
+        !state.hasRolled -> AppText.get(R.string.gamesc_yz_summary_to_throw, state.turn)
+        else -> AppText.plural(
+            R.plurals.gamesc_yz_summary_rolls_left,
+            state.rollsLeft,
+            state.turn,
+            state.rollsLeft,
+        )
     }
 
     /**

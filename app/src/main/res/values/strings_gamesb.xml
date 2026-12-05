@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gamesb_title_klondike">Klondike</string>
+    <string name="gamesb_title_freecell">FreeCell</string>
+    <string name="gamesb_title_spider">Spider</string>
+    <string name="gamesb_title_pyramid">Pyramid</string>
+    <string name="gamesb_title_backgammon">Backgammon</string>
+    <string name="gamesb_title_checkers">Checkers</string>
+    <string name="gamesb_title_chess">Chess</string>
+    <string name="gamesb_title_morris">Nine Men\'s Morris</string>
+    <string name="gamesb_end_game">End game</string>
+    <string name="gamesb_dealing">Dealing…</string>
+    <string name="gamesb_setting_up">Setting up…</string>
+    <string name="gamesb_thinking">Thinking…</string>
+    <string name="gamesb_your_move">Your move</string>
+    <string name="gamesb_leave_title">End this game?</string>
+    <string name="gamesb_leave_body">This game ends here and the position is not saved. Anyone else at the table is told you have left.</string>
+    <string name="gamesb_end_confirm">End the game</string>
+    <string name="gamesb_keep_playing">Keep playing</string>
+    <string name="gamesb_ended_title">The game has ended</string>
+    <string name="gamesb_ended_body">%1$s There are no more moves to play.</string>
+    <string name="gamesb_leave_game">Leave the game</string>
+    <string name="gamesb_look_board">Look at the board</string>
+    <string name="gamesb_game_over">Game over</string>
+    <string name="gamesb_no_moves_yet">No moves yet.</string>
+    <string name="gamesb_cancel">Cancel</string>
+    <string name="gamesb_draw_repetition">Draw by threefold repetition</string>
+    <string name="gamesb_level_casual">Casual</string>
+    <string name="gamesb_level_club">Club</string>
+    <string name="gamesb_level_strong">Strong</string>
+    <string name="gamesb_white_wins">White wins</string>
+    <string name="gamesb_black_wins">Black wins</string>
+    <string name="gamesb_patience_deal_left">The deal is left as it stands.</string>
+    <string name="gamesb_pyramid_left_as_is">The pyramid is left as it stands.</string>
+    <string name="gamesb_deal_again">Deal again</string>
+    <string name="gamesb_leave">Leave</string>
+    <string name="gamesb_blocked">Blocked — nothing left to try.</string>
+    <string name="gamesb_tap_destination">Tap where it goes.</string>
+    <string name="gamesb_tap_column">Tap the column it goes to.</string>
+    <string name="gamesb_tap_thirteen">Tap the card that makes it thirteen.</string>
+    <string name="gamesb_pyramid_blocked">Blocked — nothing pairs to thirteen.</string>
+    <string name="gamesb_home_count">%1$d of 52 home.</string>
+    <string name="gamesb_spider_runs_away">%1$d of %2$d runs away.</string>
+    <string name="gamesb_pyramid_left">%1$d of %2$d left.</string>
+    <string name="gamesb_bg_come_in">Come in off the bar</string>
+    <string name="gamesb_bg_your_roll">Your roll to play</string>
+    <string name="gamesb_bg_play_white">You play White · %1$d pips against %2$d</string>
+    <string name="gamesb_bg_play_black">You play Black · %1$d pips against %2$d</string>
+    <string name="gamesb_bg_bar">Bar: %1$d</string>
+    <string name="gamesb_bg_off">Off: %1$d / %2$d · them %3$d</string>
+    <string name="gamesb_bg_white_gammon">White wins a gammon — Black bore nothing off</string>
+    <string name="gamesb_bg_white_backgammon">White wins a backgammon — Black was still stranded</string>
+    <string name="gamesb_bg_black_gammon">Black wins a gammon — White bore nothing off</string>
+    <string name="gamesb_bg_black_backgammon">Black wins a backgammon — White was still stranded</string>
+    <string name="gamesb_ck_king">King</string>
+    <string name="gamesb_ck_keep_jumping">Keep jumping — the capture has to be finished</string>
+    <string name="gamesb_ck_play_white">You play White · %1$d left (%2$d crowned) against %3$d</string>
+    <string name="gamesb_ck_play_black">You play Black · %1$d left (%2$d crowned) against %3$d</string>
+    <string name="gamesb_ck_must_capture">A capture must be taken when one is on the board.</string>
+    <string name="gamesb_ck_draw_no_progress">A draw — nothing has been taken or crowned for a long time</string>
+    <string name="gamesb_chess_in_check">You are in check</string>
+    <string name="gamesb_chess_check">Check</string>
+    <string name="gamesb_chess_play_white">You play White · move %1$d</string>
+    <string name="gamesb_chess_play_black">You play Black · move %1$d</string>
+    <string name="gamesb_chess_promote_to">Promote to</string>
+    <string name="gamesb_piece_queen">Queen</string>
+    <string name="gamesb_piece_rook">Rook</string>
+    <string name="gamesb_piece_bishop">Bishop</string>
+    <string name="gamesb_piece_knight">Knight</string>
+    <string name="gamesb_piece_king">King</string>
+    <string name="gamesb_piece_pawn">Pawn</string>
+    <string name="gamesb_last_move">Last move %1$s</string>
+    <string name="gamesb_chess_white_mate">White wins by checkmate</string>
+    <string name="gamesb_chess_black_mate">Black wins by checkmate</string>
+    <string name="gamesb_chess_stalemate">Draw by stalemate</string>
+    <string name="gamesb_chess_fifty">Draw by the fifty-move rule</string>
+    <string name="gamesb_chess_insufficient">Draw — neither side can mate</string>
+    <string name="gamesb_morris_take">A mill — take one of their pieces</string>
+    <string name="gamesb_morris_place">Your turn — place a piece (%1$d left)</string>
+    <string name="gamesb_morris_play_white">You play White · %1$d on the board, %2$d against you</string>
+    <string name="gamesb_morris_play_black">You play Black · %1$d on the board, %2$d against you</string>
+    <string name="gamesb_morris_white_flies">White is down to three and may jump anywhere.</string>
+    <string name="gamesb_morris_black_flies">Black is down to three and may jump anywhere.</string>
+    <string name="gamesb_morris_hand_white">White:</string>
+    <string name="gamesb_morris_hand_black">Black:</string>
+    <string name="gamesb_morris_last_move_to">Last move %1$s to %2$s</string>
+    <string name="gamesb_morris_last_move_to_take">Last move %1$s to %2$s, taking %3$s</string>
+    <string name="gamesb_morris_last_place_take">Last move %1$s, taking %2$s</string>
+    <string name="gamesb_morris_white_reduced">White wins — Black is down to two pieces</string>
+    <string name="gamesb_morris_black_reduced">Black wins — White is down to two pieces</string>
+    <string name="gamesb_morris_white_blocked">White wins — Black has no move left</string>
+    <string name="gamesb_morris_black_blocked">Black wins — White has no move left</string>
+    <string name="gamesb_morris_draw_no_mill">Draw — no mill closed in a long time</string>
+    <plurals name="gamesb_moves_played">
+        <item quantity="one">%1$d move played.</item>
+        <item quantity="other">%1$d moves played.</item>
+    </plurals>
+    <plurals name="gamesb_half_moves_played">
+        <item quantity="one">%1$d half-move played.</item>
+        <item quantity="other">%1$d half-moves played.</item>
+    </plurals>
+    <plurals name="gamesb_klondike_won">
+        <item quantity="one">Out, in %1$d move.</item>
+        <item quantity="other">Out, in %1$d moves.</item>
+    </plurals>
+    <plurals name="gamesb_freecell_status">
+        <item quantity="one">%1$d of 52 home, %2$d cell free.</item>
+        <item quantity="other">%1$d of 52 home, %2$d cells free.</item>
+    </plurals>
+    <plurals name="gamesb_spider_won">
+        <item quantity="one">All eight runs, in %1$d move.</item>
+        <item quantity="other">All eight runs, in %1$d moves.</item>
+    </plurals>
+    <plurals name="gamesb_spider_rows_left">
+        <item quantity="one">%1$d row left</item>
+        <item quantity="other">%1$d rows left</item>
+    </plurals>
+    <plurals name="gamesb_spider_rows_left_fill">
+        <item quantity="one">%1$d row left — fill every column first</item>
+        <item quantity="other">%1$d rows left — fill every column first</item>
+    </plurals>
+    <plurals name="gamesb_pyramid_won">
+        <item quantity="one">Pyramid cleared, in %1$d move.</item>
+        <item quantity="other">Pyramid cleared, in %1$d moves.</item>
+    </plurals>
+    <plurals name="gamesb_pyramid_stock">
+        <item quantity="one">%1$d in the stock, %2$d turn left</item>
+        <item quantity="other">%1$d in the stock, %2$d turns left</item>
+    </plurals>
+    <plurals name="gamesb_bg_worth">
+        <item quantity="one">Worth %1$d point.</item>
+        <item quantity="other">Worth %1$d points.</item>
+    </plurals>
+</resources>

@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game.catan
 
+import org.junit.Rule
+import org.prolibertate.games.i18n.EnglishStringsRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -31,6 +33,9 @@ import org.prolibertate.games.ui.game.catan.CatanFixtures.withHand
 import org.prolibertate.games.ui.game.catan.CatanFixtures.withRoad
 
 class CatanInteractionTest {
+    @get:Rule
+    val strings = EnglishStringsRule()
+
 
     private val rich = hand(
         Resource.LUMBER to 5, Resource.BRICK to 5, Resource.WOOL to 5,

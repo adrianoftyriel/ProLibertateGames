@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -99,7 +100,7 @@ fun LobbyScreen(
         onStart(config, route.hosting, seat)
     }
 
-    val title = if (route.hosting) "Hosting" else "Join a game"
+    val title = stringResource(if (route.hosting) R.string.lobby_title_hosting else R.string.lobby_title_join)
 
     ScreenScaffold(title = title, onBack = onBack) { modifier ->
         // Scrolls rather than filling: a lazy list here took the whole screen
@@ -126,10 +127,12 @@ fun LobbyScreen(
                 )
                 Text(
                     text = if (available.isEmpty()) {
-                        "No Wi-Fi available. Turn it on to play with others."
+                        stringResource(R.string.lobby_no_wifi)
                     } else {
-                        (if (route.hosting) "Visible over " else "Searching over ") +
-                            available.joinToString(" and ") { it.kind.label } + "."
+                        stringResource(
+                            if (route.hosting) R.string.lobby_visible_over else R.string.lobby_searching_over,
+                            available.joinToString(stringResource(R.string.lobby_and_join)) { it.kind.label },
+                        )
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -192,9 +195,9 @@ private fun HostingBody(
                         iconSize = 20.dp,
                     )
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("This phone is at", style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.lobby_this_phone_at), style = MaterialTheme.typography.labelSmall)
                         Text(
-                            text = if (copied) "$where · Copied" else where,
+                            text = if (copied) stringResource(R.string.lobby_address_copied, where) else where,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -204,15 +207,13 @@ private fun HostingBody(
                     }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_ui_copy),
-                            contentDescription = "Copy address",
+                            contentDescription = stringResource(R.string.lobby_copy_address),
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
                 Text(
-                    text = "If the other phone doesn't find the game on its own — which " +
-                        "happens when you're sharing this phone's hotspot — type that " +
-                        "into its Join screen.",
+                    text = stringResource(R.string.lobby_hotspot_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -220,7 +221,7 @@ private fun HostingBody(
         }
     }
 
-    Text("Seats", fontWeight = FontWeight.Bold)
+    Text(stringResource(R.string.lobby_seats), fontWeight = FontWeight.Bold)
     state.seats.forEach { slot ->
         val (roleIcon, badgeBg, badgeFg) = when (slot.kind) {
             PlayerKind.HUMAN_LOCAL -> Triple(
@@ -259,16 +260,16 @@ private fun HostingBody(
                     iconSize = 20.dp,
                 )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Seat ${slot.seat} — ${slot.name}", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.lobby_seat_name, slot.seat, slot.name), fontWeight = FontWeight.SemiBold)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
                             text = when (slot.kind) {
-                                PlayerKind.HUMAN_LOCAL -> "You"
-                                PlayerKind.HUMAN_REMOTE -> "Joined"
-                                PlayerKind.AI -> "Computer"
+                                PlayerKind.HUMAN_LOCAL -> stringResource(R.string.lobby_kind_you)
+                                PlayerKind.HUMAN_REMOTE -> stringResource(R.string.lobby_kind_joined)
+                                PlayerKind.AI -> stringResource(R.string.lobby_kind_computer)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -289,7 +290,7 @@ private fun HostingBody(
                                 )
                             }
                             Text(
-                                text = "Team ${slot.team}",
+                                text = stringResource(R.string.lobby_team, slot.team),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -297,23 +298,24 @@ private fun HostingBody(
                     }
                 }
                 if (slot.kind == PlayerKind.HUMAN_REMOTE) {
+                    val computerName = stringResource(R.string.lobby_computer_n, slot.seat)
                     TextButton(onClick = {
-                        lobby.setSeatKind(slot.seat, PlayerKind.AI, "Computer ${slot.seat}")
-                    }) { Text("Drop") }
+                        lobby.setSeatKind(slot.seat, PlayerKind.AI, computerName)
+                    }) { Text(stringResource(R.string.lobby_drop)) }
                 }
             }
         }
     }
 
     PrimaryAction(
-        text = "Start game",
+        text = stringResource(R.string.lobby_start_game),
         enabled = state.seats.isNotEmpty(),
         iconRes = R.drawable.ic_ui_play,
     ) {
         lobby.startMatch(seed = System.currentTimeMillis())
     }
     Text(
-        text = "Any seat still showing Computer will be played by the AI.",
+        text = stringResource(R.string.lobby_ai_fill_hint),
         style = MaterialTheme.typography.bodySmall,
     )
 }
@@ -347,14 +349,12 @@ private fun JoiningBody(
                         strokeWidth = 2.dp,
                     )
                     Text(
-                        text = "Searching for games nearby…",
+                        text = stringResource(R.string.lobby_searching_nearby),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
                 Text(
-                    text = "Make sure the host has started theirs. Both phones need to be on " +
-                        "the same Wi-Fi — including one phone's hotspot, though over a hotspot " +
-                        "the game often has to be joined by address rather than found.",
+                    text = stringResource(R.string.lobby_searching_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -386,7 +386,7 @@ private fun JoiningBody(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(host.name, fontWeight = FontWeight.Bold)
                         Text(
-                            text = "over ${host.kind.label}",
+                            text = stringResource(R.string.lobby_over_kind, host.kind.label),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -417,10 +417,9 @@ private fun JoiningBody(
 private fun ManualJoin(env: AppEnv, playerName: String) {
     var typed by remember { mutableStateOf("") }
 
-    Text("Join by address", fontWeight = FontWeight.Bold)
+    Text(stringResource(R.string.lobby_join_by_address), fontWeight = FontWeight.Bold)
     Text(
-        text = "The host's screen shows where it is. The port can be left off unless " +
-            "the host is showing a different one.",
+        text = stringResource(R.string.lobby_join_by_address_hint),
         style = MaterialTheme.typography.bodySmall,
     )
     Row(
@@ -439,6 +438,6 @@ private fun ManualJoin(env: AppEnv, playerName: String) {
         Button(
             onClick = { env.lobby.joinAt(typed, playerName, env.peerId) },
             enabled = typed.isNotBlank(),
-        ) { Text("Connect") }
+        ) { Text(stringResource(R.string.lobby_connect)) }
     }
 }

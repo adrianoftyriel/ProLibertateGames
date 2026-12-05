@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
 import org.prolibertate.games.ui.LocalEndGameHandle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -107,13 +110,13 @@ fun TayuScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesc_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = "Ta Yü", onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+        ScreenScaffold(title = stringResource(R.string.gamesc_title_tayu), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesc_setting_up)) }
             // A table that never arrives — a host that went away mid-handshake —
             // still has to be leavable.
             abandoned?.let {
@@ -161,7 +164,7 @@ fun TayuScreen(
     val ready = lined?.takeIf { it in legal }
     val alternatives = tapped?.let { candidatesAt(it).size } ?: 0
 
-    ScreenScaffold(title = "Ta Yü", onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesc_title_tayu), onBack = onExit, actions = endGameAction) { modifier ->
         BoxWithConstraints(modifier = modifier) {
             val wide = maxWidth > maxHeight
             val boardSide = if (wide) {
@@ -505,32 +508,40 @@ private fun StatusPanel(state: TayuState, localSeat: Int) {
     val theirs = if (yours == Axis.NORTH_SOUTH) Axis.EAST_WEST else Axis.NORTH_SOUTH
 
     Column {
-        Text("You run ${yours.label}", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.gamesc_ty_you_run, yours.label), fontWeight = FontWeight.Bold)
         listOf(yours, theirs).forEach { axis ->
             val team = if (axis == Axis.NORTH_SOUTH) 0 else 1
             Text(
-                text = "${axis.label.replaceFirstChar { it.uppercase() }}: " +
-                    "${exits.on(axis.first)} × ${exits.on(axis.second)} = " +
-                    "${exits.product(axis)}",
+                text = stringResource(
+                    R.string.gamesc_ty_axis_score,
+                    axis.label.replaceFirstChar { it.uppercase() },
+                    exits.on(axis.first),
+                    exits.on(axis.second),
+                    exits.product(axis),
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = TeamColours.getOrElse(team) { Color.Gray },
             )
         }
         Text(
             text = when {
-                state.phase == TayuPhase.GAME_OVER -> "The bag is empty."
-                state.turn == localSeat -> "Your turn"
-                else -> "Seat ${state.turn} is playing…"
+                state.phase == TayuPhase.GAME_OVER -> stringResource(R.string.gamesc_ty_bag_empty)
+                state.turn == localSeat -> stringResource(R.string.gamesc_your_turn)
+                else -> stringResource(R.string.gamesc_seat_playing, state.turn)
             },
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            text = "${state.bagCount} tiles left" +
-                if (state.setAside.isEmpty()) {
-                    "."
-                } else {
-                    ", ${state.setAside.size} set aside as unplaceable."
-                },
+            text = if (state.setAside.isEmpty()) {
+                pluralStringResource(R.plurals.gamesc_ty_tiles_left, state.bagCount, state.bagCount)
+            } else {
+                pluralStringResource(
+                    R.plurals.gamesc_ty_tiles_left_aside,
+                    state.bagCount,
+                    state.bagCount,
+                    state.setAside.size,
+                )
+            },
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -548,30 +559,29 @@ private fun DrawnTilePanel(
 ) {
     val drawn = state.drawn
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Drawn from the bag", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.gamesc_ty_drawn_title), style = MaterialTheme.typography.labelLarge)
         if (drawn == null) {
-            Text("Nothing left to draw.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.gamesc_ty_nothing_to_draw), style = MaterialTheme.typography.bodySmall)
             return@Column
         }
 
         TilePreview(mask = drawn, cellSize = 30.dp)
         Text(
             text = when {
-                !yourTurn -> "Waiting for the other player."
-                !ready -> "Tap a highlighted cell to line the tile up there."
-                alternatives > 1 ->
-                    "Tap the same cell again, or turn the tile, to try another way round."
+                !yourTurn -> stringResource(R.string.gamesc_ty_wait_other)
+                !ready -> stringResource(R.string.gamesc_ty_tap_cell)
+                alternatives > 1 -> stringResource(R.string.gamesc_ty_tap_again)
 
-                else -> "Only one way this tile will fit there."
+                else -> stringResource(R.string.gamesc_ty_one_way)
             },
             style = MaterialTheme.typography.bodySmall,
         )
         if (yourTurn) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onTurn, enabled = alternatives > 1) {
-                    Text("Turn the tile")
+                    Text(stringResource(R.string.gamesc_ty_turn_tile))
                 }
-                Button(onClick = onPlace, enabled = ready) { Text("Lay the tile") }
+                Button(onClick = onPlace, enabled = ready) { Text(stringResource(R.string.gamesc_ty_lay_tile)) }
             }
         }
     }
@@ -615,41 +625,60 @@ private fun ResultDialog(state: TayuState, localSeat: Int, onExit: () -> Unit) {
     val exits = TayuRules.exitsOf(state)
     val winner = TayuRules.winnerOf(state)
     val headline = when {
-        winner == null -> "A draw"
-        winner == state.teamOf(localSeat) -> "You win"
-        else -> "${axisOfTeam(winner).label.replaceFirstChar { it.uppercase() }} wins"
+        winner == null -> stringResource(R.string.gamesc_ty_draw)
+        winner == state.teamOf(localSeat) -> stringResource(R.string.gamesc_ty_you_win)
+        else -> stringResource(
+            R.string.gamesc_ty_axis_wins,
+            axisOfTeam(winner).label.replaceFirstChar { it.uppercase() },
+        )
     }
 
     AlertDialog(
         onDismissRequest = { dismissed = true },
-        title = { Text("Game over") },
+        title = { Text(stringResource(R.string.gamesc_game_over)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(headline, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "North and south: ${exits.north} × ${exits.south} = " +
-                        "${exits.product(Axis.NORTH_SOUTH)}",
+                    text = stringResource(
+                        R.string.gamesc_ty_result_ns,
+                        exits.north,
+                        exits.south,
+                        exits.product(Axis.NORTH_SOUTH),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(
-                    text = "East and west: ${exits.east} × ${exits.west} = " +
-                        "${exits.product(Axis.EAST_WEST)}",
+                    text = stringResource(
+                        R.string.gamesc_ty_result_ew,
+                        exits.east,
+                        exits.west,
+                        exits.product(Axis.EAST_WEST),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(
-                    text = "${state.placed.size} tiles laid" +
-                        if (state.setAside.isEmpty()) {
-                            "."
-                        } else {
-                            ", ${state.setAside.size} that would not fit anywhere."
-                        },
+                    text = if (state.setAside.isEmpty()) {
+                        pluralStringResource(
+                            R.plurals.gamesc_ty_laid,
+                            state.placed.size,
+                            state.placed.size,
+                        )
+                    } else {
+                        pluralStringResource(
+                            R.plurals.gamesc_ty_laid_unfit,
+                            state.placed.size,
+                            state.placed.size,
+                            state.setAside.size,
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave_game)) } },
         dismissButton = {
-            TextButton(onClick = { dismissed = true }) { Text("Look at the board") }
+            TextButton(onClick = { dismissed = true }) { Text(stringResource(R.string.gamesc_look_board)) }
         },
     )
 }
@@ -662,20 +691,17 @@ private fun ResultDialog(state: TayuState, localSeat: Int, onExit: () -> Unit) {
 private fun TayuConfirmEndDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
+        title = { Text(stringResource(R.string.gamesc_end_title)) },
         text = {
-            Text(
-                "This game ends here and the board is not saved. Anyone else at the " +
-                    "table is told you have left."
-            )
+            Text(stringResource(R.string.gamesc_ty_end_body))
         },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.gamesc_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.gamesc_keep_playing)) } },
     )
 }
 
@@ -684,9 +710,9 @@ private fun TayuConfirmEndDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun TayuLeftTheTableDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
-        text = { Text("$notice There are no more tiles to lay.") },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the board") } },
+        title = { Text(stringResource(R.string.gamesc_left_title)) },
+        text = { Text(stringResource(R.string.gamesc_ty_left_body, notice)) },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave_game)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.gamesc_look_board)) } },
     )
 }

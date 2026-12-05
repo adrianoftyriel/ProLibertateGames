@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gamesc_title_mastermind">Mastermind</string>
+    <string name="gamesc_title_meowdoku">Meowdoku</string>
+    <string name="gamesc_title_pegsolitaire">Solitaire</string>
+    <string name="gamesc_title_pirates">Pirates et Bulgares</string>
+    <string name="gamesc_title_tayu">Ta Yü</string>
+    <string name="gamesc_title_yahtzee">Yahtzee</string>
+    <string name="gamesc_title_sequence">Sequence</string>
+    <string name="gamesc_end_game">Terminer la partie</string>
+    <string name="gamesc_setting_up">Préparation…</string>
+    <string name="gamesc_thinking">Réflexion en cours…</string>
+    <string name="gamesc_end_title">Terminer cette partie ?</string>
+    <string name="gamesc_end_confirm">Terminer la partie</string>
+    <string name="gamesc_keep_playing">Continuer à jouer</string>
+    <string name="gamesc_left_title">La partie est terminée</string>
+    <string name="gamesc_leave_game">Quitter la partie</string>
+    <string name="gamesc_look_board">Voir le plateau</string>
+    <string name="gamesc_look_card">Voir la feuille</string>
+    <string name="gamesc_game_over">Partie terminée</string>
+    <string name="gamesc_leave">Quitter</string>
+    <string name="gamesc_level_casual">Décontracté</string>
+    <string name="gamesc_level_club">De club</string>
+    <string name="gamesc_level_strong">Fort</string>
+    <string name="gamesc_your_turn">À vous de jouer</string>
+    <string name="gamesc_seat_playing">Le joueur %1$d joue…</string>
+    <string name="gamesc_end_body_table">La partie s’arrête ici. Les autres joueurs de la table sont prévenus que vous êtes parti.</string>
+    <string name="gamesc_end_body_board">Le plateau reste en l’état.</string>
+    <string name="gamesc_mm_set_prompt">Choisissez le code que votre adversaire devra déchiffrer</string>
+    <string name="gamesc_mm_waiting_set">En attente que votre adversaire choisisse le sien…</string>
+    <string name="gamesc_mm_your_guess">Votre proposition — il vous en reste %1$d</string>
+    <string name="gamesc_mm_help_set">Choisissez n’importe quel code autorisé par la table. Votre adversaire ne le verra pas, et vous devrez déchiffrer celui qu’il aura choisi pour vous.</string>
+    <string name="gamesc_mm_help_guess">Un pion foncé est une couleur bien placée, un pion clair une couleur mal placée. À vous de deviner lequel est lequel.</string>
+    <string name="gamesc_mm_they_set">Votre adversaire a choisi le sien.</string>
+    <string name="gamesc_mm_they_not_set">Votre adversaire n’a pas encore choisi le sien.</string>
+    <string name="gamesc_mm_your_guesses">Vos propositions</string>
+    <string name="gamesc_mm_set_this_code">Valider ce code</string>
+    <string name="gamesc_mm_guess">Proposer</string>
+    <string name="gamesc_mm_against_you">Contre vous</string>
+    <string name="gamesc_mm_code_you_set">Le code que vous avez choisi</string>
+    <string name="gamesc_mm_nothing_yet">Rien pour l’instant.</string>
+    <string name="gamesc_mm_left_body">%1$s Il n’y a plus de propositions à faire.</string>
+    <string name="gamesc_mm_code_breaking">Le code que vous deviez déchiffrer</string>
+    <string name="gamesc_mm_outcome_first">Déchiffré en premier par le joueur qui a ouvert</string>
+    <string name="gamesc_mm_outcome_second">Déchiffré en premier par le joueur qui a répondu</string>
+    <string name="gamesc_mm_outcome_draw_both">Match nul — les deux codes ont été déchiffrés en autant de propositions</string>
+    <string name="gamesc_mm_outcome_draw_neither">Match nul — aucun code n’a été déchiffré à temps</string>
+    <string name="gamesc_mm_summary_setting">Choix des codes — %1$d sur 2 choisis</string>
+    <string name="gamesc_mm_summary_guess">Proposition %1$d sur %2$d</string>
+    <string name="gamesc_md_solved_clean">Tous les chats sont trouvés, sans un seul tap perdu.</string>
+    <string name="gamesc_md_progress">%1$d chats trouvés sur %2$d. Touchez pour barrer une case, touchez-la de nouveau pour placer un chat.</string>
+    <string name="gamesc_md_hint">Indice</string>
+    <string name="gamesc_md_new_puzzle">Nouvelle grille</string>
+    <string name="gamesc_md_summary_lost">Perdu avec %1$d chats trouvés sur %2$d</string>
+    <string name="gamesc_peg_tap_hole">Touchez un trou entouré pour y sauter.</string>
+    <string name="gamesc_peg_tap_peg">Touchez un pion qui peut sauter.</string>
+    <string name="gamesc_peg_info">%1$s — %2$s, %3$s</string>
+    <string name="gamesc_peg_play_again">Rejouer</string>
+    <string name="gamesc_peg_board_triangle_15">Triangle de 15</string>
+    <string name="gamesc_peg_board_triangle_21">Triangle de 21</string>
+    <string name="gamesc_peg_board_english">Croix anglaise</string>
+    <string name="gamesc_peg_board_french">Croix française</string>
+    <string name="gamesc_peg_board_diamond_41">Losange de 41</string>
+    <string name="gamesc_peg_goal_one">Ne laisser qu’un pion</string>
+    <string name="gamesc_peg_goal_one_start">Ne laisser qu’un pion, dans le trou de départ</string>
+    <string name="gamesc_peg_summary_progress">%1$s, %2$s</string>
+    <string name="gamesc_pir_keep_jumping">Continuez à sauter — la prise doit être menée à son terme</string>
+    <string name="gamesc_pir_your_move">À vous de jouer</string>
+    <string name="gamesc_pir_you_play_pirates">Vous jouez les pirates</string>
+    <string name="gamesc_pir_you_play_bulgars">Vous jouez les Bulgares</string>
+    <string name="gamesc_pir_held">%1$d points tenus sur %2$d</string>
+    <string name="gamesc_pir_status_line">%1$s · %2$s, %3$s</string>
+    <string name="gamesc_pir_help_pirates">Réduisez-les à moins de %1$d et l’assaut est fini. Vous devez prendre dès que vous le pouvez.</string>
+    <string name="gamesc_pir_help_bulgars">Remplissez la forteresse ou encerclez les pirates. Vous ne pouvez rien prendre, et vous ne pouvez pas reculer.</string>
+    <string name="gamesc_pir_no_moves">Aucun coup pour l’instant.</string>
+    <string name="gamesc_pir_end_body">La partie s’arrête ici et la position n’est pas sauvegardée. Les autres joueurs de la table sont prévenus que vous êtes parti.</string>
+    <string name="gamesc_pir_left_body">%1$s Il n’y a plus de coups à jouer.</string>
+    <string name="gamesc_pir_outcome_storm">Les Bulgares gagnent — la forteresse en est remplie</string>
+    <string name="gamesc_pir_outcome_pen_in">Les Bulgares gagnent — les pirates ne peuvent plus aller nulle part</string>
+    <string name="gamesc_pir_outcome_cut_down">Les pirates gagnent — il reste trop peu de Bulgares pour remplir la forteresse</string>
+    <string name="gamesc_pir_outcome_stalemate">Match nul — aucun camp n’avance depuis longtemps</string>
+    <string name="gamesc_pir_summary_bulgars">Aux Bulgares de jouer · %1$d sur %2$d dans la forteresse, %3$s</string>
+    <string name="gamesc_pir_summary_pirates">Aux pirates de jouer · %1$d sur %2$d dans la forteresse, %3$s</string>
+    <string name="gamesc_seq_jack_wild">JOKER</string>
+    <string name="gamesc_seq_jack_remove">RETIRER</string>
+    <string name="gamesc_seq_dealing">Distribution…</string>
+    <string name="gamesc_seq_back_menu">Retour au menu</string>
+    <string name="gamesc_seq_free_corner">Coin libre</string>
+    <string name="gamesc_seq_you_team">Vous êtes dans l’équipe %1$d</string>
+    <string name="gamesc_seq_team_progress">Équipe %1$d : %2$d / %3$d séquences</string>
+    <string name="gamesc_seq_team_wins">L’équipe %1$d gagne !</string>
+    <string name="gamesc_seq_your_hand">Votre main</string>
+    <string name="gamesc_seq_hint_wild">%1$s est un joker — touchez n’importe quelle case vide.</string>
+    <string name="gamesc_seq_hint_remove">%1$s retire un jeton — touchez celui d’un adversaire, tant qu’il ne fait pas partie d’une séquence terminée.</string>
+    <string name="gamesc_seq_hint_play">Touchez une case en surbrillance pour jouer %1$s.</string>
+    <string name="gamesc_seq_summary_team">Équipe %1$d : %2$d</string>
+    <string name="gamesc_seq_summary_wins">L’équipe %1$d gagne</string>
+    <string name="gamesc_yz_cards_full">Feuilles complètes.</string>
+    <string name="gamesc_yz_seat_throwing">Le joueur %1$d lance les dés…</string>
+    <string name="gamesc_yz_your_turn_throw">À vous — lancez les dés.</string>
+    <string name="gamesc_yz_throw_rest">Relancer le reste</string>
+    <string name="gamesc_yz_throw">Lancer</string>
+    <string name="gamesc_yz_hold">GARDER</string>
+    <string name="gamesc_yz_first_game">Votre première partie enregistrée.</string>
+    <string name="gamesc_yz_personal_best">Un nouveau record personnel !</string>
+    <string name="gamesc_yz_rank">Classé %1$d sur %2$d parties.</string>
+    <string name="gamesc_yz_col_this_game">Cette partie</string>
+    <string name="gamesc_yz_col_before">Avant</string>
+    <string name="gamesc_yz_stat_score">Score</string>
+    <string name="gamesc_yz_avg_best">moy. %1$d, meilleur %2$d</string>
+    <string name="gamesc_yz_stat_upper_bonus">Bonus supérieur</string>
+    <string name="gamesc_yz_yes">Oui</string>
+    <string name="gamesc_yz_no">Non</string>
+    <string name="gamesc_yz_stat_yahtzees">Yahtzees</string>
+    <string name="gamesc_yz_total_n">%1$d au total</string>
+    <string name="gamesc_yz_stat_zeroed">Cases à zéro</string>
+    <string name="gamesc_yz_stat_result">Résultat</string>
+    <string name="gamesc_yz_won">Gagnée</string>
+    <string name="gamesc_yz_lost">Perdue</string>
+    <string name="gamesc_yz_won_rate">gagnées %1$s</string>
+    <string name="gamesc_yz_games_before">Parties avant celle-ci : %1$d</string>
+    <string name="gamesc_yz_zero_title">Noter zéro ?</string>
+    <string name="gamesc_yz_zero_body">Ces dés valent 0 dans %1$s. Noter le zéro ici ?</string>
+    <string name="gamesc_yz_zero_confirm">Noter 0</string>
+    <string name="gamesc_yz_choose_another">En choisir une autre</string>
+    <string name="gamesc_yz_bonus_at_63">Bonus à 63</string>
+    <string name="gamesc_yz_total">Total</string>
+    <string name="gamesc_yz_you">Vous</string>
+    <string name="gamesc_yz_seat_short">J%1$d</string>
+    <string name="gamesc_yz_summary_winner">Vainqueur : joueur %1$d avec %2$d</string>
+    <string name="gamesc_yz_summary_to_throw">Au joueur %1$d de lancer</string>
+    <string name="gamesc_yz_cat_ones">As</string>
+    <string name="gamesc_yz_cat_twos">Deux</string>
+    <string name="gamesc_yz_cat_threes">Trois</string>
+    <string name="gamesc_yz_cat_fours">Quatre</string>
+    <string name="gamesc_yz_cat_fives">Cinq</string>
+    <string name="gamesc_yz_cat_sixes">Six</string>
+    <string name="gamesc_yz_cat_three_kind">Brelan</string>
+    <string name="gamesc_yz_cat_four_kind">Carré</string>
+    <string name="gamesc_yz_cat_full_house">Full</string>
+    <string name="gamesc_yz_cat_small_straight">Petite suite</string>
+    <string name="gamesc_yz_cat_large_straight">Grande suite</string>
+    <string name="gamesc_yz_cat_yahtzee">Yahtzee</string>
+    <string name="gamesc_yz_cat_chance">Chance</string>
+    <string name="gamesc_ty_axis_ns">nord et sud</string>
+    <string name="gamesc_ty_axis_ew">est et ouest</string>
+    <string name="gamesc_ty_you_run">Vous contrôlez %1$s</string>
+    <string name="gamesc_ty_axis_score">%1$s : %2$d × %3$d = %4$d</string>
+    <string name="gamesc_ty_bag_empty">Le sac est vide.</string>
+    <string name="gamesc_ty_drawn_title">Tirée du sac</string>
+    <string name="gamesc_ty_nothing_to_draw">Il n’y a plus rien à piocher.</string>
+    <string name="gamesc_ty_wait_other">En attente de l’autre joueur.</string>
+    <string name="gamesc_ty_tap_cell">Touchez une case en surbrillance pour y placer la tuile.</string>
+    <string name="gamesc_ty_tap_again">Touchez de nouveau la même case, ou tournez la tuile, pour essayer dans l’autre sens.</string>
+    <string name="gamesc_ty_one_way">Cette tuile ne peut se placer là que d’une seule façon.</string>
+    <string name="gamesc_ty_turn_tile">Tourner la tuile</string>
+    <string name="gamesc_ty_lay_tile">Poser la tuile</string>
+    <string name="gamesc_ty_draw">Match nul</string>
+    <string name="gamesc_ty_you_win">Vous gagnez</string>
+    <string name="gamesc_ty_axis_wins">%1$s gagne</string>
+    <string name="gamesc_ty_result_ns">Nord et sud : %1$d × %2$d = %3$d</string>
+    <string name="gamesc_ty_result_ew">Est et ouest : %1$d × %2$d = %3$d</string>
+    <string name="gamesc_ty_end_body">La partie s’arrête ici et le plateau n’est pas sauvegardé. Les autres joueurs de la table sont prévenus que vous êtes parti.</string>
+    <string name="gamesc_ty_left_body">%1$s Il n’y a plus de tuiles à poser.</string>
+    <string name="gamesc_ty_level_gentle">Doux</string>
+    <string name="gamesc_ty_level_full">Pleine puissance</string>
+    <string name="gamesc_ty_summary">Nord–sud %1$d×%2$d = %3$d  Est–ouest %4$d×%5$d = %6$d</string>
+    <plurals name="gamesc_mm_guesses_at_yours">
+        <item quantity="one">%1$d proposition contre votre code jusqu’ici.</item>
+        <item quantity="other">%1$d propositions contre votre code jusqu’ici.</item>
+    </plurals>
+    <plurals name="gamesc_mm_you_broke_in">
+        <item quantity="one">Vous l’avez déchiffré en %1$d proposition.</item>
+        <item quantity="other">Vous l’avez déchiffré en %1$d propositions.</item>
+    </plurals>
+    <plurals name="gamesc_mm_they_broke_in">
+        <item quantity="one">Votre adversaire a déchiffré le vôtre en %1$d proposition.</item>
+        <item quantity="other">Votre adversaire a déchiffré le vôtre en %1$d propositions.</item>
+    </plurals>
+    <plurals name="gamesc_md_solved_wrong">
+        <item quantity="one">Tous les chats sont trouvés, avec %1$d tap raté.</item>
+        <item quantity="other">Tous les chats sont trouvés, avec %1$d taps ratés.</item>
+    </plurals>
+    <plurals name="gamesc_md_lost">
+        <item quantity="one">Plus de cœurs, avec %1$d chat encore caché.</item>
+        <item quantity="other">Plus de cœurs, avec %1$d chats encore cachés.</item>
+    </plurals>
+    <plurals name="gamesc_md_hints">
+        <item quantity="one">%1$d indice</item>
+        <item quantity="other">%1$d indices</item>
+    </plurals>
+    <plurals name="gamesc_md_summary_solved">
+        <item quantity="one">Résolu avec %1$d cœur d’avance</item>
+        <item quantity="other">Résolu avec %1$d cœurs d’avance</item>
+    </plurals>
+    <plurals name="gamesc_md_summary_progress">
+        <item quantity="one">%1$d chats sur %2$d, %3$d cœur restant</item>
+        <item quantity="other">%1$d chats sur %2$d, %3$d cœurs restants</item>
+    </plurals>
+    <plurals name="gamesc_peg_solved">
+        <item quantity="one">Résolu, en %1$d saut.</item>
+        <item quantity="other">Résolu, en %1$d sauts.</item>
+    </plurals>
+    <plurals name="gamesc_peg_stuck">
+        <item quantity="one">Bloqué avec %1$d pion.</item>
+        <item quantity="other">Bloqué avec %1$d pions.</item>
+    </plurals>
+    <plurals name="gamesc_peg_left">
+        <item quantity="one">%1$d pion restant</item>
+        <item quantity="other">%1$d pions restants</item>
+    </plurals>
+    <plurals name="gamesc_peg_jumps_made">
+        <item quantity="one">%1$d saut effectué</item>
+        <item quantity="other">%1$d sauts effectués</item>
+    </plurals>
+    <plurals name="gamesc_peg_summary_pegs">
+        <item quantity="one">%1$d pion</item>
+        <item quantity="other">%1$d pions</item>
+    </plurals>
+    <plurals name="gamesc_peg_summary_jumps">
+        <item quantity="one">%1$d saut possible</item>
+        <item quantity="other">%1$d sauts possibles</item>
+    </plurals>
+    <plurals name="gamesc_peg_summary_solved">
+        <item quantity="one">Résolu en %1$d saut</item>
+        <item quantity="other">Résolu en %1$d sauts</item>
+    </plurals>
+    <plurals name="gamesc_peg_summary_stuck">
+        <item quantity="one">Bloqué avec %1$d pion</item>
+        <item quantity="other">Bloqué avec %1$d pions</item>
+    </plurals>
+    <plurals name="gamesc_pir_bulgars_left">
+        <item quantity="one">%1$d Bulgare restant</item>
+        <item quantity="other">%1$d Bulgares restants</item>
+    </plurals>
+    <plurals name="gamesc_pir_moves_played">
+        <item quantity="one">%1$d coup joué.</item>
+        <item quantity="other">%1$d coups joués.</item>
+    </plurals>
+    <plurals name="gamesc_yz_throws_left">
+        <item quantity="one">Il reste %1$d lancer, ou notez le score.</item>
+        <item quantity="other">Il reste %1$d lancers, ou notez le score.</item>
+    </plurals>
+    <plurals name="gamesc_yz_stats_title">
+        <item quantity="one">Partie terminée : %1$d point</item>
+        <item quantity="other">Partie terminée : %1$d points</item>
+    </plurals>
+    <plurals name="gamesc_yz_summary_rolls_left">
+        <item quantity="one">Joueur %1$d, %2$d lancer restant</item>
+        <item quantity="other">Joueur %1$d, %2$d lancers restants</item>
+    </plurals>
+    <plurals name="gamesc_ty_tiles_left">
+        <item quantity="one">Il reste %1$d tuile.</item>
+        <item quantity="other">Il reste %1$d tuiles.</item>
+    </plurals>
+    <plurals name="gamesc_ty_tiles_left_aside">
+        <item quantity="one">Il reste %1$d tuile ; mises de côté faute de place : %2$d.</item>
+        <item quantity="other">Il reste %1$d tuiles ; mises de côté faute de place : %2$d.</item>
+    </plurals>
+    <plurals name="gamesc_ty_laid">
+        <item quantity="one">%1$d tuile posée.</item>
+        <item quantity="other">%1$d tuiles posées.</item>
+    </plurals>
+    <plurals name="gamesc_ty_laid_unfit">
+        <item quantity="one">%1$d tuile posée ; sans place nulle part : %2$d.</item>
+        <item quantity="other">%1$d tuiles posées ; sans place nulle part : %2$d.</item>
+    </plurals>
+</resources>

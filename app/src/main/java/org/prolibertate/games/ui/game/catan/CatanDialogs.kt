@@ -39,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.prolibertate.games.game.catan.CatanMove
@@ -62,6 +64,11 @@ import org.prolibertate.games.game.catan.TradeOffer
  * in is reported through a lambda and sent by the screen. What is *allowed* is
  * always asked of [CatanInteraction], never decided here.
  */
+
+/** A plural string in the language the app is showing (pluralStringResource is still experimental). */
+@Composable
+internal fun katanbPlural(@androidx.annotation.PluralsRes id: Int, quantity: Int, vararg args: Any): String =
+    LocalContext.current.resources.getQuantityString(id, quantity, *args)
 
 // ---------------------------------------------------------------------------
 // Shared pieces
@@ -119,13 +126,10 @@ fun CatanDiscardDialog(
 
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Discard $quota cards") },
+        title = { Text(katanbPlural(R.plurals.katanb_discard_title, quota, quota)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "A seven was rolled. Choose $quota cards to give up " +
-                        "(${selection.size} of $quota chosen).",
-                )
+                Text(katanbPlural(R.plurals.katanb_discard_intro, quota, quota, selection.size))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -145,7 +149,7 @@ fun CatanDiscardDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { move?.let(onSubmit) }, enabled = move != null) { Text("Discard") }
+            Button(onClick = { move?.let(onSubmit) }, enabled = move != null) { Text(stringResource(R.string.katanb_discard)) }
         },
     )
 }
@@ -177,7 +181,7 @@ fun CatanGoldDialog(
         title = { Text(CatanText.GOLD_TITLE) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Gold! Choose $count resource cards (${selection.size} of $count chosen).")
+                Text(katanbPlural(R.plurals.katanb_gold_intro, count, count, selection.size))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -214,7 +218,7 @@ fun CatanVictimDialog(
     val style = LocalCatanStyle.current
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text("Steal from…") },
+        title = { Text(stringResource(R.string.katanb_steal_from)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 victims.forEach { seat ->
@@ -262,7 +266,7 @@ fun CatanPlayCardDialog(
 
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(card?.let { CatanText.devCard(it.card.type) } ?: "Development cards") },
+        title = { Text(card?.let { CatanText.devCard(it.card.type) } ?: stringResource(R.string.katanb_dev_cards)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -270,12 +274,12 @@ fun CatanPlayCardDialog(
             ) {
                 when {
                     card == null -> {
-                        if (hand.isEmpty()) Text("You have no development cards.")
+                        if (hand.isEmpty()) Text(stringResource(R.string.katanb_no_dev_cards))
                         hand.forEach { entry -> DevCardRow(entry, onPlay) { chosen = it } }
                     }
 
                     card.card.type == DevCardType.MONOPOLY -> {
-                        Text("Name a resource. Every other player hands over all of it.")
+                        Text(stringResource(R.string.katanb_monopoly_prompt))
                         val choices = CatanInteraction.monopolyChoices(card.plays)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -294,7 +298,7 @@ fun CatanPlayCardDialog(
                     }
 
                     card.card.type == DevCardType.YEAR_OF_PLENTY -> {
-                        Text("Take two resource cards from the bank (${picked.size} of 2 chosen).")
+                        Text(stringResource(R.string.katanb_plenty_prompt, picked.size))
                         val available = CatanInteraction.plentyAvailable(card.plays, picked)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -311,7 +315,7 @@ fun CatanPlayCardDialog(
                             }
                         }
                         if (picked.isNotEmpty()) {
-                            TextButton(onClick = { picked = emptyList() }) { Text("Clear") }
+                            TextButton(onClick = { picked = emptyList() }) { Text(stringResource(R.string.katanb_clear)) }
                         }
                     }
                 }
@@ -320,7 +324,7 @@ fun CatanPlayCardDialog(
         confirmButton = {
             if (card != null && card.card.type == DevCardType.YEAR_OF_PLENTY) {
                 val move = CatanInteraction.plentyMove(card.plays, picked)
-                Button(onClick = { move?.let(onPlay) }, enabled = move != null) { Text("Take") }
+                Button(onClick = { move?.let(onPlay) }, enabled = move != null) { Text(stringResource(R.string.katanb_take)) }
             }
         },
         dismissButton = {
@@ -333,7 +337,7 @@ fun CatanPlayCardDialog(
                         picked = emptyList()
                     }
                 },
-            ) { Text(if (card == null) CatanText.CANCEL else "Back") }
+            ) { Text(if (card == null) CatanText.CANCEL else stringResource(R.string.katanb_back)) }
         },
     )
 }
@@ -376,12 +380,12 @@ private fun DevCardRow(
             Text(CatanText.devCardHelp(type), style = MaterialTheme.typography.bodySmall)
         }
         when {
-            type == DevCardType.VICTORY_POINT -> Text("Hidden", style = MaterialTheme.typography.labelSmall)
-            !entry.playable -> Text("Not now", style = MaterialTheme.typography.labelSmall)
+            type == DevCardType.VICTORY_POINT -> Text(stringResource(R.string.katanb_hidden), style = MaterialTheme.typography.labelSmall)
+            !entry.playable -> Text(stringResource(R.string.katanb_not_now), style = MaterialTheme.typography.labelSmall)
             entry.plays.size == 1 && (entry.plays[0] is PlayKnight || entry.plays[0] is PlayRoadBuilding) ->
-                Button(onClick = { onPlay(entry.plays[0]) }) { Text("Play") }
+                Button(onClick = { onPlay(entry.plays[0]) }) { Text(stringResource(R.string.katanb_play)) }
 
-            else -> Button(onClick = { onChoose(entry) }) { Text("Play…") }
+            else -> Button(onClick = { onChoose(entry) }) { Text(stringResource(R.string.katanb_play_more)) }
         }
     }
 }
@@ -432,9 +436,9 @@ fun CatanTradeDialog(
                 if (tab == TradeTab.BANK) {
                     val trades = CatanInteraction.bankTrades(legal)
                     if (trades.isEmpty()) {
-                        Text("You do not hold enough of any one resource to trade with the bank.")
+                        Text(stringResource(R.string.katanb_bank_cannot_trade))
                     } else {
-                        Text("Give:", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.katanb_give_colon), fontWeight = FontWeight.Bold)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -454,7 +458,7 @@ fun CatanTradeDialog(
                         }
                         val chosen = bankGive
                         if (chosen != null && chosen in trades) {
-                            Text("Get one:", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.katanb_get_one), fontWeight = FontWeight.Bold)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -470,7 +474,7 @@ fun CatanTradeDialog(
                         }
                     }
                 } else {
-                    Text("Offer to:", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.katanb_offer_to), fontWeight = FontWeight.Bold)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -565,7 +569,7 @@ fun CatanTradeResponseDialog(
 
     AlertDialog(
         onDismissRequest = {},
-        title = { Text(if (countering) "Counter-offer" else "Trade offer") },
+        title = { Text(stringResource(if (countering) R.string.katanb_counter_offer else R.string.katanb_trade_offer)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
@@ -574,7 +578,7 @@ fun CatanTradeResponseDialog(
                 Text(
                     CatanText.tradeSummary(
                         by = seats.label(offer.by),
-                        to = if (offer.to == null) "the table" else "you",
+                        to = stringResource(if (offer.to == null) R.string.katanb_to_table else R.string.katanb_to_you),
                         give = offer.give,
                         get = offer.get,
                     ),
@@ -594,7 +598,7 @@ fun CatanTradeResponseDialog(
                     )
                 } else if (!canAccept) {
                     Text(
-                        "You cannot accept this: one side no longer holds the cards.",
+                        stringResource(R.string.katanb_cannot_accept),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -634,14 +638,14 @@ fun CatanCounterChoiceDialog(
 ) {
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Counter-offers") },
+        title = { Text(stringResource(R.string.katanb_counter_offers)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (counters.isEmpty()) {
-                    Text("None of the counter-offers can be met any more.")
+                    Text(stringResource(R.string.katanb_counters_unmet))
                 }
                 counters.forEach { counter ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -679,7 +683,7 @@ fun CatanGameOverDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 points.sortedByDescending { it.second }.forEach { (seat, vp) ->
-                    Text("${seats.label(seat)}: $vp points")
+                    Text(katanbPlural(R.plurals.katanb_points_line, vp, seats.label(seat), vp))
                 }
             }
         },
@@ -692,20 +696,17 @@ fun CatanGameOverDialog(
 fun CatanEndGameDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
+        title = { Text(stringResource(R.string.katanb_end_title)) },
         text = {
-            Text(
-                "This game ends here and the position is not saved. Anyone else " +
-                    "at the table is told you have left.",
-            )
+            Text(stringResource(R.string.katanb_end_body))
         },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.katanb_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.katanb_keep_playing)) } },
     )
 }
 
@@ -713,8 +714,8 @@ fun CatanEndGameDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 fun CatanAbandonedDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
-        text = { Text("$notice There are no more moves to play.") },
+        title = { Text(stringResource(R.string.katanb_ended_title)) },
+        text = { Text(stringResource(R.string.katanb_ended_body, notice)) },
         confirmButton = { TextButton(onClick = onExit) { Text(CatanText.LEAVE_GAME) } },
         dismissButton = { TextButton(onClick = onStay) { Text(CatanText.LOOK_AT_BOARD) } },
     )

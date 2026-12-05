@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui
 
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
@@ -201,9 +202,9 @@ fun ScorekeeperScreen(
 
     ScreenScaffold(
         title = when (role) {
-            Role.GUEST -> "Scorekeeper · ${shared.hostName}"
-            Role.HOST -> "Scorekeeper · sharing"
-            Role.NONE -> "Scorekeeper"
+            Role.GUEST -> stringResource(R.string.score_title_guest, shared.hostName)
+            Role.HOST -> stringResource(R.string.score_title_host)
+            Role.NONE -> stringResource(R.string.score_title)
         },
         onBack = { if (role == Role.GUEST || joining) leaveSharing() else onBack() },
         actions = {
@@ -214,7 +215,7 @@ fun ScorekeeperScreen(
                     IconButton(onClick = { joining = true }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_ui_wifi),
-                            contentDescription = "Join shared sheet",
+                            contentDescription = stringResource(R.string.score_cd_join_shared),
                         )
                     }
                     IconButton(onClick = {
@@ -223,13 +224,13 @@ fun ScorekeeperScreen(
                     }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_ui_share),
-                            contentDescription = "Share sheet",
+                            contentDescription = stringResource(R.string.score_cd_share_sheet),
                         )
                     }
                     IconButton(onClick = { confirmNewGame = true }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_ui_delete),
-                            contentDescription = "New game",
+                            contentDescription = stringResource(R.string.score_cd_new_game),
                         )
                     }
                 }
@@ -244,9 +245,9 @@ fun ScorekeeperScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             when {
-                                shared.requests.isNotEmpty() -> "${shared.requests.size} waiting"
+                                shared.requests.isNotEmpty() -> stringResource(R.string.score_host_waiting, shared.requests.size)
                                 shared.guests.isNotEmpty() -> "${shared.guests.size}"
-                                else -> "Sharing"
+                                else -> stringResource(R.string.score_host_sharing)
                             }
                         )
                     }
@@ -254,7 +255,7 @@ fun ScorekeeperScreen(
                         IconButton(onClick = { confirmNewGame = true }) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_ui_delete),
-                                contentDescription = "New game",
+                                contentDescription = stringResource(R.string.score_cd_new_game),
                             )
                         }
                     }
@@ -266,13 +267,13 @@ fun ScorekeeperScreen(
                     IconButton(onClick = { session.sync() }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_ui_sync),
-                            contentDescription = "Sync sheet",
+                            contentDescription = stringResource(R.string.score_cd_sync),
                         )
                     }
                     IconButton(onClick = leaveSharing) {
                         Icon(
                             painter = painterResource(R.drawable.ic_ui_leave),
-                            contentDescription = "Leave shared sheet",
+                            contentDescription = stringResource(R.string.score_cd_leave),
                         )
                     }
                 }
@@ -313,25 +314,22 @@ fun ScorekeeperScreen(
     if (confirmNewGame) {
         AlertDialog(
             onDismissRequest = { confirmNewGame = false },
-            title = { Text("Start a new game?") },
+            title = { Text(stringResource(R.string.score_new_game_title)) },
             text = {
                 Text(
-                    if (role == Role.HOST) {
-                        "The players and every round scored so far are rubbed out, " +
-                            "for everyone on the sheet."
-                    } else {
-                        "The players and every round scored so far are rubbed out."
-                    }
+                    stringResource(
+                        if (role == Role.HOST) R.string.score_new_game_body_host else R.string.score_new_game_body
+                    )
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmNewGame = false
                     change(ClearSheet)
-                }) { Text("Rub it out") }
+                }) { Text(stringResource(R.string.score_new_game_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmNewGame = false }) { Text("Keep scoring") }
+                TextButton(onClick = { confirmNewGame = false }) { Text(stringResource(R.string.score_new_game_cancel)) }
             },
         )
     }
@@ -409,40 +407,38 @@ private fun SetupPane(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Keep score for a game the app does not deal — darts, cribbage, " +
-                "whatever is on the table. A column each, a row per round, and the " +
-                "tally kept for you at the foot.",
+            text = stringResource(R.string.score_setup_intro),
             style = MaterialTheme.typography.bodyMedium,
         )
-        Text("How is it scored?", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.score_setup_how), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = mode == ScoringMode.ROUNDS,
                 onClick = { mode = ScoringMode.ROUNDS },
-                label = { Text("By round") },
+                label = { Text(stringResource(R.string.score_mode_rounds)) },
             )
             FilterChip(
                 selected = mode == ScoringMode.TALLY,
                 onClick = { mode = ScoringMode.TALLY },
-                label = { Text("Tally") },
+                label = { Text(stringResource(R.string.score_mode_tally)) },
             )
             FilterChip(
                 selected = mode == ScoringMode.YAHTZEE,
                 onClick = { mode = ScoringMode.YAHTZEE },
-                label = { Text("Yahtzee") },
+                label = { Text(stringResource(R.string.score_mode_yahtzee)) },
             )
         }
         Text(
-            text = when (mode) {
-                ScoringMode.ROUNDS -> "Everyone's points are written down together, a row per round."
-                ScoringMode.TALLY -> "Anybody can score at any moment: tap +1, or enter any amount, " +
-                    "with no rounds to finish."
-                ScoringMode.YAHTZEE -> "A Yahtzee scorecard for each player, for a game played with " +
-                    "real dice. The bonuses and totals are worked out for you."
-            },
+            text = stringResource(
+                when (mode) {
+                    ScoringMode.ROUNDS -> R.string.score_mode_rounds_desc
+                    ScoringMode.TALLY -> R.string.score_mode_tally_desc
+                    ScoringMode.YAHTZEE -> R.string.score_mode_yahtzee_desc
+                }
+            ),
             style = MaterialTheme.typography.bodySmall,
         )
-        Text("How many are playing?", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.score_setup_how_many), style = MaterialTheme.typography.labelLarge)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -456,14 +452,12 @@ private fun SetupPane(
             }
         }
         Text(
-            text = "You will be asked for each name next, or skip them and tap a " +
-                "column head later. Players can be added, removed or dragged into " +
-                "a different order at any point without losing anybody's score.",
+            text = stringResource(R.string.score_setup_names_hint),
             style = MaterialTheme.typography.bodySmall,
         )
-        PrimaryAction(text = "Next: name the players") { naming = 0 }
+        PrimaryAction(text = stringResource(R.string.score_setup_next)) { naming = 0 }
         OutlinedButton(onClick = onJoin, modifier = Modifier.fillMaxWidth()) {
-            Text("Join a shared sheet nearby")
+            Text(stringResource(R.string.score_setup_join))
         }
     }
 }
@@ -488,18 +482,18 @@ private fun NamePane(
         modifier = modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Player ${seat + 1} of $count", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.score_name_seat, seat + 1, count), style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = name,
             onValueChange = onName,
-            placeholder = { Text("Player ${seat + 1}") },
+            placeholder = { Text(stringResource(R.string.score_player_n, seat + 1)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = if (last) ImeAction.Done else ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { onNext() }, onDone = { onNext() }),
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
         if (suggestions.isNotEmpty()) {
-            Text("Recent names", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.score_recent_names), style = MaterialTheme.typography.labelMedium)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -513,10 +507,10 @@ private fun NamePane(
                 }
             }
         }
-        PrimaryAction(text = if (last) "Start scoring" else "Next") { onNext() }
+        PrimaryAction(text = stringResource(if (last) R.string.score_start_scoring else R.string.score_next)) { onNext() }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onBack) { Text("Back") }
-            TextButton(onClick = { onName(""); onNext() }) { Text(if (last) "Skip and start" else "Skip") }
+            TextButton(onClick = onBack) { Text(stringResource(R.string.score_back)) }
+            TextButton(onClick = { onName(""); onNext() }) { Text(stringResource(if (last) R.string.score_skip_start else R.string.score_skip)) }
         }
     }
 }
@@ -599,7 +593,7 @@ private fun Sheet(
 
     Column(modifier = modifier) {
         Text(
-            text = "Tap a name to rename it, or drag it to move the column.",
+            text = stringResource(R.string.score_sheet_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 6.dp),
@@ -821,7 +815,7 @@ private fun TallySheet(
 
     Column(modifier = modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Tap a name to rename it. Tap an entry below to take it back.",
+            text = stringResource(R.string.score_tally_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -861,7 +855,7 @@ private fun TallySheet(
                         if (isLeader) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_ui_crown),
-                                contentDescription = "Leader",
+                                contentDescription = stringResource(R.string.score_cd_leader),
                                 tint = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier.size(16.dp),
                             )
@@ -898,10 +892,10 @@ private fun TallySheet(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Add a player")
+            Text(stringResource(R.string.score_add_player))
         }
 
-        Text("Entries", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.score_entries), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         if (sheet.rounds.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -924,12 +918,12 @@ private fun TallySheet(
                     )
                     Column {
                         Text(
-                            text = "Nothing scored yet",
+                            text = stringResource(R.string.score_nothing_yet),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "Tap a player's button above to record the first score.",
+                            text = stringResource(R.string.score_nothing_yet_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -973,7 +967,7 @@ private fun TallySheet(
                         )
                         Icon(
                             painter = painterResource(R.drawable.ic_ui_undo),
-                            contentDescription = "Undo entry",
+                            contentDescription = stringResource(R.string.score_cd_undo_entry),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),
                         )
@@ -1039,7 +1033,7 @@ private fun AmountBox(onAmount: (Int) -> Unit) {
                 Box(contentAlignment = Alignment.Center) {
                     if (text.isEmpty()) {
                         Text(
-                            text = "pts",
+                            text = stringResource(R.string.score_pts),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                         )
@@ -1249,7 +1243,7 @@ private fun AddColumnCell(enabled: Boolean, onClick: () -> Unit) {
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_ui_add),
-            contentDescription = "Add player",
+            contentDescription = stringResource(R.string.score_cd_add_player),
             tint = if (enabled) {
                 MaterialTheme.colorScheme.onSurfaceVariant
             } else {
@@ -1395,7 +1389,7 @@ private fun TotalCell(total: Int, isLeader: Boolean = false) {
             if (isLeader) {
                 Icon(
                     painter = painterResource(R.drawable.ic_ui_crown),
-                    contentDescription = "Leader",
+                    contentDescription = stringResource(R.string.score_cd_leader),
                     tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.size(14.dp),
                 )
@@ -1449,7 +1443,7 @@ private fun ActionBar(
                 enabled = canFinish,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(if (correcting) "Save round $roundNumber" else "Finish round $roundNumber")
+                Text(stringResource(if (correcting) R.string.score_save_round else R.string.score_finish_round, roundNumber))
             }
         }
         if (correcting) {
@@ -1457,8 +1451,8 @@ private fun ActionBar(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton(onClick = onCancel) { Text("Cancel") }
-                TextButton(onClick = onDelete) { Text("Delete round $roundNumber") }
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.score_cancel)) }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.score_delete_round, roundNumber)) }
             }
         }
     }
@@ -1485,7 +1479,7 @@ internal fun RenameDialog(
     val suggestions = recentNames.filter { it.trim().lowercase() !in taken }
     AlertDialog(
         onDismissRequest = finish,
-        title = { Text("Name this column") },
+        title = { Text(stringResource(R.string.score_rename_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -1496,7 +1490,7 @@ internal fun RenameDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (suggestions.isNotEmpty()) {
-                    Text("Recent names", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.score_recent_names), style = MaterialTheme.typography.labelMedium)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1514,10 +1508,10 @@ internal fun RenameDialog(
                     onClick = onRemove,
                     // The last two columns stay: a sheet needs somebody on it.
                     enabled = sheet.players.size > ScoreSheet.MIN_PLAYERS,
-                ) { Text("Remove this player and their score") }
+                ) { Text(stringResource(R.string.score_remove_player)) }
             }
         },
-        confirmButton = { TextButton(onClick = finish) { Text("Done") } },
+        confirmButton = { TextButton(onClick = finish) { Text(stringResource(R.string.score_done)) } },
     )
 }
 

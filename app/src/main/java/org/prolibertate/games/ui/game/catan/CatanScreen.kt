@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game.catan
 
+import org.prolibertate.games.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -231,7 +234,7 @@ fun CatanScreen(
                     }
                 },
             ) {
-                Text(if (tutorialEnabled) "Guide: On" else CatanText.GUIDE_BUTTON)
+                Text(if (tutorialEnabled) CatanText.GUIDE_ON else CatanText.GUIDE_BUTTON)
             }
             TextButton(onClick = { showRules = true }) { Text(CatanText.RULES_BUTTON) }
         }
@@ -240,7 +243,7 @@ fun CatanScreen(
 
     if (current == null) {
         ScreenScaffold(title = CatanText.TITLE, onBack = onExit, actions = topBarActions) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+            Box(modifier, contentAlignment = Alignment.Center) { Text(CatanText.SETTING_UP) }
             abandoned?.let { CatanAbandonedDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) CatanEndGameDialog(onExit) { confirmingEnd = false }
         }
@@ -858,11 +861,11 @@ private fun ChoreDialog(
         is DiscardChore -> {
             val quota = minOf(chore.count, CatanCk.goodsCount(state, localSeat))
             CatanGoodsPickDialog(
-                title = "Discard $quota cards",
-                intro = "Choose $quota cards to give up",
+                title = pluralStringResource(R.plurals.katan_discard_title, quota, quota),
+                intro = pluralStringResource(R.plurals.katan_discard_intro, quota, quota),
                 held = CatanCk.goodsOf(state, localSeat),
                 quota = quota,
-                confirmLabel = "Discard",
+                confirmLabel = stringResource(R.string.katan_discard_confirm),
                 selectable = { true },
                 allowed = { check(it, ::DiscardGoods) },
                 onConfirm = { onSubmit(DiscardGoods(it)) },
@@ -873,11 +876,11 @@ private fun ChoreDialog(
             val pool = CatanCk.goodsOf(state, localSeat).filterKeys { !chore.commoditiesOnly || it.isCommodity }
             val quota = minOf(chore.count, pool.values.sum())
             CatanGoodsPickDialog(
-                title = "Hand over $quota ${if (quota == 1) "card" else "cards"}",
-                intro = if (chore.commoditiesOnly) "Choose a commodity to give" else "Choose which cards to give",
+                title = pluralStringResource(R.plurals.katan_give_title, quota, quota),
+                intro = stringResource(if (chore.commoditiesOnly) R.string.katan_give_intro_commodity else R.string.katan_give_intro),
                 held = pool,
                 quota = quota,
-                confirmLabel = "Give",
+                confirmLabel = stringResource(R.string.katan_give_confirm),
                 selectable = { !chore.commoditiesOnly || it.isCommodity },
                 allowed = { check(it, ::GiveGoods) },
                 onConfirm = { onSubmit(GiveGoods(it)) },

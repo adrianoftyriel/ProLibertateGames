@@ -206,7 +206,7 @@ fun CatanTradeReplyBoard(
         } else {
             CatanText.tradeSummary(
                 by = seats.label(offer.by),
-                to = if (offer.to == null) "the table" else "you",
+                to = if (offer.to == null) CatanText.TRADE_TO_TABLE else CatanText.TRADE_TO_YOU,
                 give = offer.give,
                 get = offer.get,
             )

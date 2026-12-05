@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui
 
+import org.prolibertate.games.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +54,25 @@ private val LABEL_WIDTH = 124.dp
 private val CELL_WIDTH = 80.dp
 private val ROW_HEIGHT = 44.dp
 
+@Composable
+private fun categoryLabel(category: YahtzeeCategory): String = stringResource(
+    when (category) {
+        YahtzeeCategory.ONES -> R.string.score_yz_ones
+        YahtzeeCategory.TWOS -> R.string.score_yz_twos
+        YahtzeeCategory.THREES -> R.string.score_yz_threes
+        YahtzeeCategory.FOURS -> R.string.score_yz_fours
+        YahtzeeCategory.FIVES -> R.string.score_yz_fives
+        YahtzeeCategory.SIXES -> R.string.score_yz_sixes
+        YahtzeeCategory.THREE_OF_A_KIND -> R.string.score_yz_three_kind
+        YahtzeeCategory.FOUR_OF_A_KIND -> R.string.score_yz_four_kind
+        YahtzeeCategory.FULL_HOUSE -> R.string.score_yz_full_house
+        YahtzeeCategory.SMALL_STRAIGHT -> R.string.score_yz_small_straight
+        YahtzeeCategory.LARGE_STRAIGHT -> R.string.score_yz_large_straight
+        YahtzeeCategory.YAHTZEE -> R.string.score_yz_yahtzee
+        YahtzeeCategory.CHANCE -> R.string.score_yz_chance
+    }
+)
+
 /** What a box can be worth, for the ones that only take a few values. */
 private fun fixedChoices(category: YahtzeeCategory): List<Int>? = when (category) {
     YahtzeeCategory.FULL_HOUSE -> listOf(0, 25)
@@ -88,7 +109,7 @@ internal fun YahtzeeScoreSheet(
 
     Column(modifier = modifier) {
         Text(
-            text = "Tap a box to write a score in, or a name to rename it.",
+            text = stringResource(R.string.score_yz_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp),
@@ -99,12 +120,12 @@ internal fun YahtzeeScoreSheet(
             }
 
             YahtzeeCategory.entries.forEach { category ->
-                YRow(sheet, across, label = category.label) { player ->
+                YRow(sheet, across, label = categoryLabel(category)) { player ->
                     val value = sheet.card(player.id)[category]
                     Cell(value?.toString() ?: "") { editing = Editing.Box(player, category) }
                 }
                 if (category == YahtzeeCategory.SIXES) {
-                    YRow(sheet, across, label = "Upper bonus", muted = true) { player ->
+                    YRow(sheet, across, label = stringResource(R.string.score_yz_upper_bonus), muted = true) { player ->
                         val card = sheet.card(player.id)
                         Cell(
                             text = if (card.upperBonus > 0) "+$UPPER_BONUS" else "${card.upperSubtotal}/$UPPER_BONUS_AT",
@@ -113,11 +134,11 @@ internal fun YahtzeeScoreSheet(
                     }
                 }
             }
-            YRow(sheet, across, label = "Yahtzee bonus") { player ->
+            YRow(sheet, across, label = stringResource(R.string.score_yz_bonus)) { player ->
                 val count = sheet.card(player.id).bonuses
                 Cell(if (count > 0) "+${count * YAHTZEE_BONUS}" else "") { editing = Editing.Bonuses(player) }
             }
-            YRow(sheet, across, label = "Total", header = true) { player ->
+            YRow(sheet, across, label = stringResource(R.string.score_yz_total), header = true) { player ->
                 val total = sheet.total(player.id)
                 Cell(total.toString(), bold = true, highlight = anyScored && total == best) {}
             }
@@ -126,7 +147,7 @@ internal fun YahtzeeScoreSheet(
 
     when (val e = editing) {
         is Editing.Box -> BoxDialog(
-            title = "${sheet.displayName(e.player)} · ${e.category.label}",
+            title = "${sheet.displayName(e.player)} · ${categoryLabel(e.category)}",
             category = e.category,
             current = sheet.card(e.player.id)[e.category],
             onSet = { onOp(SetYahtzeeBox(e.player.id, e.category, it)); editing = null },
@@ -135,11 +156,11 @@ internal fun YahtzeeScoreSheet(
 
         is Editing.Bonuses -> AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text("${sheet.displayName(e.player)} · extra Yahtzees") },
+            title = { Text(stringResource(R.string.score_yz_extra_title, sheet.displayName(e.player))) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Each Yahtzee after a 50 in the Yahtzee box is worth $YAHTZEE_BONUS.",
+                        stringResource(R.string.score_yz_extra_body, YAHTZEE_BONUS),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     ChipRow(
@@ -150,7 +171,7 @@ internal fun YahtzeeScoreSheet(
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { editing = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.score_yz_close)) } },
         )
 
         null -> Unit
@@ -273,7 +294,7 @@ private fun BoxDialog(
                 OutlinedTextField(
                     value = typed,
                     onValueChange = { typed = it.filter(Char::isDigit).take(2) },
-                    label = { Text("Total of the dice") },
+                    label = { Text(stringResource(R.string.score_yz_dice_total)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -285,13 +306,13 @@ private fun BoxDialog(
                 TextButton(
                     enabled = typed.toIntOrNull() != null,
                     onClick = { onSet(typed.toInt()) },
-                ) { Text("Set") }
+                ) { Text(stringResource(R.string.score_yz_set)) }
             }
         },
         dismissButton = {
             Row {
-                if (current != null) TextButton(onClick = { onSet(null) }) { Text("Clear") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                if (current != null) TextButton(onClick = { onSet(null) }) { Text(stringResource(R.string.score_yz_clear)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.score_cancel)) }
             }
         },
     )

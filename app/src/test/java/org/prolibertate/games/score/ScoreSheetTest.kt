@@ -4,8 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Rule
+import org.prolibertate.games.i18n.EnglishStringsRule
 
 class ScoreSheetTest {
+
+    @get:Rule val strings = EnglishStringsRule()
 
     private fun sheetOf(vararg names: String): ScoreSheet =
         names.foldIndexed(ScoreSheet.of(names.size)) { index, sheet, name ->

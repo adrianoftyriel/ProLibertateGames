@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -76,13 +79,13 @@ fun CribbageScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.cardsa_end_game)) }
     }
     val dialogs: @Composable () -> Unit = {
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
             PatienceEndDialog(
-                what = "The game ends here. Anyone else at the table is told you have left.",
+                what = stringResource(R.string.cardsa_end_game_what),
                 onEnd = onExit,
                 onKeepPlaying = { confirmingEnd = false },
             )
@@ -94,7 +97,7 @@ fun CribbageScreen(
     if (current == null) {
         ScreenScaffold(title = "Cribbage", onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.cardsa_dealing)) }
         }
         return
     }
@@ -215,7 +218,7 @@ private fun PegBoard(state: CribbageState, localSeat: Int) {
                     color = boardInk,
                 )
                 Text(
-                    text = "${state.scores[team]} of ${state.options.pointsToWin}",
+                    text = stringResource(R.string.cardsa_n_of_m, state.scores[team], state.options.pointsToWin),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = boardInk,
@@ -319,7 +322,7 @@ private fun TableArea(state: CribbageState, localSeat: Int, cardWidth: Dp) {
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Starter", style = MaterialTheme.typography.labelSmall, color = ink)
+                Text(stringResource(R.string.cardsa_crib_starter), style = MaterialTheme.typography.labelSmall, color = ink)
                 val starter = state.starter
                 if (starter == null) {
                     CardBackView(width = cardWidth)
@@ -329,7 +332,7 @@ private fun TableArea(state: CribbageState, localSeat: Int, cardWidth: Dp) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "${cribOwner(state, localSeat)} crib",
+                    text = cribLabel(state, localSeat),
                     style = MaterialTheme.typography.labelSmall,
                     color = ink,
                 )
@@ -346,7 +349,7 @@ private fun TableArea(state: CribbageState, localSeat: Int, cardWidth: Dp) {
 
         if (state.phase == CribbagePhase.PLAY || state.played.isNotEmpty()) {
             Text(
-                text = "The count is ${state.count}",
+                text = stringResource(R.string.cardsa_crib_count_is, state.count),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = ink,
@@ -357,7 +360,7 @@ private fun TableArea(state: CribbageState, localSeat: Int, cardWidth: Dp) {
             ) {
                 if (state.series.isEmpty()) {
                     Text(
-                        text = "A fresh count.",
+                        text = stringResource(R.string.cardsa_crib_fresh_count),
                         style = MaterialTheme.typography.labelSmall,
                         color = ink,
                     )
@@ -409,8 +412,11 @@ private fun OpponentCards(state: CribbageState, localSeat: Int, ink: Color) {
             .forEach { seat ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = seatLabel(seat, localSeat) +
-                            if (seat == state.dealer) " (deals)" else "",
+                        text = if (seat == state.dealer) {
+                            stringResource(R.string.cardsa_crib_seat_deals, seatLabel(seat, localSeat))
+                        } else {
+                            seatLabel(seat, localSeat)
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = ink,
                         fontWeight = if (seat == state.turn && !state.saidGo.contains(seat)) {
@@ -439,14 +445,20 @@ private fun StatusLine(state: CribbageState, localSeat: Int) {
         (state.phase == CribbagePhase.DISCARD || state.phase == CribbagePhase.PLAY)
     val headline = when {
         state.phase == CribbagePhase.DISCARD && yours ->
-            "Choose ${state.options.layAwaySize} for ${cribOwner(state, localSeat).lowercase()} crib"
+            if (state.dealer == localSeat) {
+                stringResource(R.string.cardsa_crib_choose_for_yours, state.options.layAwaySize)
+            } else {
+                stringResource(R.string.cardsa_crib_choose_for_seat, state.options.layAwaySize, state.dealer)
+            }
 
         state.phase == CribbagePhase.DISCARD ->
-            "${seatLabel(state.turn, localSeat)} is choosing for the crib…"
+            stringResource(R.string.cardsa_crib_choosing, seatLabel(state.turn, localSeat))
 
-        state.phase == CribbagePhase.PLAY && yours -> "Your turn — the count is ${state.count}"
-        state.phase == CribbagePhase.PLAY -> "${seatLabel(state.turn, localSeat)} to play…"
-        else -> "The show"
+        state.phase == CribbagePhase.PLAY && yours ->
+            stringResource(R.string.cardsa_crib_your_turn_count, state.count)
+        state.phase == CribbagePhase.PLAY ->
+            stringResource(R.string.cardsa_crib_to_play, seatLabel(state.turn, localSeat))
+        else -> stringResource(R.string.cardsa_crib_the_show)
     }
 
     Column {
@@ -473,9 +485,9 @@ private fun LayAwayControls(
     ) {
         Text(
             if (chosen.size == wanted) {
-                "Lay away ${chosen.joinToString(" ") { it.label }}"
+                stringResource(R.string.cardsa_crib_lay_away, chosen.joinToString(" ") { it.label })
             } else {
-                "Pick ${wanted - chosen.size} more"
+                stringResource(R.string.cardsa_crib_pick_more, wanted - chosen.size)
             }
         )
     }
@@ -501,7 +513,11 @@ private fun HandRow(
 
     Column {
         Text(
-            text = if (state.dealer == localSeat) "Your hand — your crib" else "Your hand",
+            text = if (state.dealer == localSeat) {
+                stringResource(R.string.cardsa_crib_hand_your_crib)
+            } else {
+                stringResource(R.string.cardsa_your_hand)
+            },
             style = MaterialTheme.typography.labelLarge,
         )
         Row(
@@ -552,9 +568,13 @@ private fun ShowDialog(
         title = {
             Text(
                 text = when {
-                    over && state.winner == state.options.teamOf(localSeat) -> "You win"
-                    over -> "${sideLabel(state, state.winner ?: 0, localSeat)} wins"
-                    else -> "The show"
+                    over && state.winner == state.options.teamOf(localSeat) ->
+                        stringResource(R.string.cardsa_crib_you_win)
+                    over -> stringResource(
+                        R.string.cardsa_crib_side_wins,
+                        sideLabel(state, state.winner ?: 0, localSeat),
+                    )
+                    else -> stringResource(R.string.cardsa_crib_the_show)
                 }
             )
         },
@@ -568,13 +588,13 @@ private fun ShowDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Starter", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.cardsa_crib_starter), style = MaterialTheme.typography.bodySmall)
                         PlayingCardView(card = it, width = 34.dp)
                     }
                 }
                 if (state.show.isEmpty()) {
                     Text(
-                        text = "Pegged out during the play — the hands were never counted.",
+                        text = stringResource(R.string.cardsa_crib_pegged_out),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -596,7 +616,9 @@ private fun ShowDialog(
                 dismissed = true
                 if (over) onExit() else onContinue()
             }) {
-                Text(if (over) "Back to the menu" else "Deal the next hand")
+                Text(
+                    stringResource(if (over) R.string.cardsa_back_to_menu else R.string.cardsa_crib_deal_next_hand),
+                )
             }
         },
     )
@@ -606,8 +628,8 @@ private fun ShowDialog(
 @Composable
 private fun ShowEntry(entry: ShowScore, localSeat: Int) {
     val who = when {
-        entry.isCrib && entry.seat == localSeat -> "Your crib"
-        entry.isCrib -> "Seat ${entry.seat}'s crib"
+        entry.isCrib && entry.seat == localSeat -> stringResource(R.string.cardsa_crib_crib_yours)
+        entry.isCrib -> stringResource(R.string.cardsa_crib_crib_seat, entry.seat)
         else -> seatLabel(entry.seat, localSeat)
     }
 
@@ -630,18 +652,17 @@ private fun ShowEntry(entry: ShowScore, localSeat: Int) {
         }
         if (!entry.counted) {
             Text(
-                text = "Never counted — the game was already won. Would have been " +
-                    "${entry.total}.",
+                text = stringResource(R.string.cardsa_crib_never_counted, entry.total),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         if (entry.lines.isEmpty()) {
-            Text("Nineteen — nothing at all.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.cardsa_crib_nineteen), style = MaterialTheme.typography.bodySmall)
         }
         entry.lines.forEach { line ->
             Row(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = line.label,
+                    text = cribbageLineLabel(line.label),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -654,16 +675,54 @@ private fun ShowEntry(entry: ShowScore, localSeat: Int) {
 // ---------------------------------------------------------------------------
 
 private fun seatLabel(seat: Int, localSeat: Int): String =
-    if (seat == localSeat) "You" else "Seat $seat"
+    if (seat == localSeat) AppText.get(R.string.cardsa_you) else AppText.get(R.string.cardsa_seat_n, seat)
 
 /** Whose crib this hand is, in the second person where that is the answer. */
-private fun cribOwner(state: CribbageState, localSeat: Int): String =
-    if (state.dealer == localSeat) "Your" else "Seat ${state.dealer}'s"
+private fun cribLabel(state: CribbageState, localSeat: Int): String =
+    if (state.dealer == localSeat) {
+        AppText.get(R.string.cardsa_crib_crib_yours)
+    } else {
+        AppText.get(R.string.cardsa_crib_crib_seat, state.dealer)
+    }
 
 private fun sideLabel(state: CribbageState, team: Int, localSeat: Int): String = when {
     state.options.playerCount == 4 ->
-        if (team == state.options.teamOf(localSeat)) "Your side" else "The other side"
+        AppText.get(
+            if (team == state.options.teamOf(localSeat)) R.string.cardsa_crib_your_side else R.string.cardsa_crib_other_side,
+        )
 
-    team == localSeat -> "You"
-    else -> "Seat $team"
+    team == localSeat -> AppText.get(R.string.cardsa_you)
+    else -> AppText.get(R.string.cardsa_seat_n, team)
+}
+
+private val FIFTEENS = Regex("^(\\d+) fifteens$")
+private val RUN = Regex("^Run of (\\d+)$")
+private val RUNS = Regex("^(\\d+) runs of (\\d+)$")
+private val FLUSH = Regex("^Flush of (\\d+)$")
+private val PAIR = Regex("^Pair of (.+)s$")
+private val PAIR_ROYAL = Regex("^Pair royal of (.+)s$")
+private val DOUBLE_PAIR_ROYAL = Regex("^Double pair royal of (.+)s$")
+
+/**
+ * The score lines are stored in the game state as English text, so the saved
+ * game and the other players' devices do not depend on anyone's language. They
+ * are translated here, at the point of display, by recognising the fixed
+ * shapes the scorer produces. Anything unrecognised is shown as it is.
+ */
+internal fun cribbageLineLabel(label: String): String {
+    when (label) {
+        "Fifteen" -> return AppText.get(R.string.cardsa_crib_line_fifteen)
+        "His nob" -> return AppText.get(R.string.cardsa_crib_line_nob)
+        "Thirty-one" -> return AppText.get(R.string.cardsa_crib_line_thirty_one)
+    }
+    FIFTEENS.matchEntire(label)?.let { return AppText.get(R.string.cardsa_crib_line_fifteens, it.groupValues[1].toInt()) }
+    RUN.matchEntire(label)?.let { return AppText.get(R.string.cardsa_crib_line_run, it.groupValues[1].toInt()) }
+    RUNS.matchEntire(label)?.let {
+        return AppText.get(R.string.cardsa_crib_line_runs, it.groupValues[1].toInt(), it.groupValues[2].toInt())
+    }
+    FLUSH.matchEntire(label)?.let { return AppText.get(R.string.cardsa_crib_line_flush, it.groupValues[1].toInt()) }
+    DOUBLE_PAIR_ROYAL.matchEntire(label)?.let { return AppText.get(R.string.cardsa_crib_line_double_pair_royal, it.groupValues[1]) }
+    PAIR_ROYAL.matchEntire(label)?.let { return AppText.get(R.string.cardsa_crib_line_pair_royal, it.groupValues[1]) }
+    PAIR.matchEntire(label)?.let { return AppText.get(R.string.cardsa_crib_line_pair, it.groupValues[1]) }
+    return label
 }

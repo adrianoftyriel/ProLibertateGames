@@ -1,5 +1,7 @@
 package org.prolibertate.games.net
 
+import org.prolibertate.games.i18n.EnglishStringsRule
+import org.junit.Rule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,6 +29,8 @@ import org.prolibertate.games.game.engine.TableConfig
  * moment it is restarted, and the next hand is never dealt.
  */
 class MatchControllerScoreboardTest {
+    @get:Rule val strings = EnglishStringsRule()
+
 
     private val scopes = mutableListOf<CoroutineScope>()
 

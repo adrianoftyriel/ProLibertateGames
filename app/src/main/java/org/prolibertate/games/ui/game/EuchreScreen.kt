@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -62,6 +63,8 @@ import org.prolibertate.games.game.euchre.OrderUp
 import org.prolibertate.games.game.euchre.Pass
 import org.prolibertate.games.game.euchre.PlayCard
 import org.prolibertate.games.game.euchre.teamOf
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.PrimaryAction
 import org.prolibertate.games.ui.ScreenScaffold
@@ -91,13 +94,13 @@ fun EuchreScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.cardsa_end_game)) }
     }
     val dialogs: @Composable () -> Unit = {
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
             PatienceEndDialog(
-                what = "The game ends here. Anyone else at the table is told you have left.",
+                what = stringResource(R.string.cardsa_end_game_what),
                 onEnd = onExit,
                 onKeepPlaying = { confirmingEnd = false },
             )
@@ -110,7 +113,7 @@ fun EuchreScreen(
     if (current == null) {
         ScreenScaffold(title = "Euchre", onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.cardsa_dealing)) }
         }
         return
     }
@@ -152,8 +155,8 @@ fun EuchreScreen(
                     )
 
                     EuchrePhase.GAME_OVER -> {
-                        Text("Game over.", fontWeight = FontWeight.Bold)
-                        PrimaryAction(text = "Back to the menu") { onExit() }
+                        Text(stringResource(R.string.cardsa_game_over), fontWeight = FontWeight.Bold)
+                        PrimaryAction(text = stringResource(R.string.cardsa_back_to_menu)) { onExit() }
                     }
 
                     else -> Unit
@@ -181,11 +184,11 @@ private fun ScoreBar(state: EuchreState, localSeat: Int) {
     ) {
         Column {
             Text(
-                "Us ${state.scores[myTeam]} — Them ${state.scores[1 - myTeam]}",
+                stringResource(R.string.cardsa_score, state.scores[myTeam], state.scores[1 - myTeam]),
                 fontWeight = FontWeight.Bold,
             )
             val tricks = state.tricksWon.filterIndexed { seat, _ -> teamOf(seat) == myTeam }.sum()
-            Text("Tricks this hand: $tricks", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.cardsa_euchre_tricks_this_hand, tricks), style = MaterialTheme.typography.bodySmall)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val trump = state.trump
@@ -202,12 +205,12 @@ private fun ScoreBar(state: EuchreState, localSeat: Int) {
                 ) {
                     Icon(
                         painter = painterResource(trump.iconRes()),
-                        contentDescription = trump.name,
+                        contentDescription = cardsaSuitName(trump),
                         tint = if (trump.isRed) CardRed else CardBlack,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "Trump",
+                        text = stringResource(R.string.cardsa_trump),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = CardBlack,
@@ -217,10 +220,12 @@ private fun ScoreBar(state: EuchreState, localSeat: Int) {
                     Text(caller, style = MaterialTheme.typography.bodySmall)
                 }
             } else {
-                val roundLabel = if (state.phase == EuchrePhase.BID_ROUND_2) "Round 2" else "Round 1"
-                Text("Bidding · $roundLabel", fontWeight = FontWeight.Bold)
+                val roundLabel = stringResource(
+                    if (state.phase == EuchrePhase.BID_ROUND_2) R.string.cardsa_euchre_round2 else R.string.cardsa_euchre_round1,
+                )
+                Text(stringResource(R.string.cardsa_euchre_bidding_round, roundLabel), fontWeight = FontWeight.Bold)
                 val dealerWho = euchreSeatLabel(euchreRelativePosition(state.dealer, localSeat))
-                Text("Dealer: $dealerWho", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.cardsa_euchre_dealer, dealerWho), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -233,12 +238,14 @@ private fun ScoreBar(state: EuchreState, localSeat: Int) {
  */
 internal fun euchreRelativePosition(seat: Int, localSeat: Int): Int = ((seat - localSeat) % 4 + 4) % 4
 
-internal fun euchreSeatLabel(relative: Int): String = when (relative) {
-    0 -> "You"
-    1 -> "Left"
-    2 -> "Partner"
-    else -> "Right"
-}
+internal fun euchreSeatLabel(relative: Int): String = AppText.get(
+    when (relative) {
+        0 -> R.string.cardsa_you
+        1 -> R.string.cardsa_seat_left
+        2 -> R.string.cardsa_seat_partner
+        else -> R.string.cardsa_seat_right
+    },
+)
 
 /** Seats that have passed so far in the active bidding round. */
 internal fun passedSeatsInBidRound(state: EuchreState): Set<Int> {
@@ -277,7 +284,10 @@ internal fun seatBidStatus(state: EuchreState, seat: Int): SeatBidStatus {
 internal fun trumpCallerSummary(state: EuchreState, localSeat: Int): String? {
     val maker = state.maker ?: return null
     val who = euchreSeatLabel(euchreRelativePosition(maker, localSeat))
-    return if (state.aloneSeat == maker) "Called by $who · Alone" else "Called by $who"
+    return AppText.get(
+        if (state.aloneSeat == maker) R.string.cardsa_euchre_called_by_alone else R.string.cardsa_euchre_called_by,
+        who,
+    )
 }
 
 /**
@@ -352,7 +362,7 @@ private fun TrickArea(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = "Turned up",
+                        text = stringResource(R.string.cardsa_euchre_turned_up),
                         style = MaterialTheme.typography.labelSmall,
                         color = Parchment,
                     )
@@ -375,13 +385,13 @@ private fun TrickArea(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
-                        text = "Round 2 · Turned down",
+                        text = stringResource(R.string.cardsa_euchre_round2_turned_down),
                         style = MaterialTheme.typography.labelSmall,
                         color = Parchment,
                     )
                     Icon(
                         painter = painterResource(turned.suit.iconRes()),
-                        contentDescription = turned.suit.name,
+                        contentDescription = cardsaSuitName(turned.suit),
                         tint = if (turned.suit.isRed) Color(0xFFFF8A80) else Parchment,
                         modifier = Modifier.size(13.dp),
                     )
@@ -398,7 +408,9 @@ private fun TrickArea(
                 state.phase == EuchrePhase.PLAYING
             ) {
                 Text(
-                    text = if (state.turn == localSeat) "Lead a card" else "Waiting…",
+                    text = stringResource(
+                        if (state.turn == localSeat) R.string.cardsa_lead_a_card else R.string.cardsa_waiting,
+                    ),
                     color = Parchment,
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -475,7 +487,7 @@ private fun TrickArea(
             // Name the winner while their cards are still on the table.
             if (sweeping && state.lastTrickWinner != null) {
                 Text(
-                    text = "${euchreSeatLabel(winnerRelative)} takes it",
+                    text = stringResource(R.string.cardsa_takes_it, euchreSeatLabel(winnerRelative)),
                     style = MaterialTheme.typography.labelLarge,
                     color = Parchment,
                     modifier = Modifier.align(Alignment.Center).alpha(1f - sweep),
@@ -488,7 +500,7 @@ private fun TrickArea(
             val waitingOn = euchreRelativePosition(state.turn, localSeat)
             if (waitingOn != 0 && state.trick.none { it.seat == state.turn }) {
                 Text(
-                    text = "${euchreSeatLabel(waitingOn)} to play",
+                    text = stringResource(R.string.cardsa_to_play, euchreSeatLabel(waitingOn)),
                     style = MaterialTheme.typography.labelSmall,
                     color = Parchment,
                     modifier = Modifier.align(Alignment.BottomStart),
@@ -590,7 +602,7 @@ private fun EuchreSeatBadge(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "D",
+                    text = stringResource(R.string.cardsa_euchre_dealer_badge),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = CardBlack,
@@ -613,12 +625,14 @@ private fun EuchreSeatBadge(
             ) {
                 Icon(
                     painter = painterResource(trump.iconRes()),
-                    contentDescription = trump.name,
+                    contentDescription = cardsaSuitName(trump),
                     tint = if (trump.isRed) CardRed else CardBlack,
                     modifier = Modifier.size(11.dp),
                 )
                 Text(
-                    text = if (state.aloneSeat == seat) "Alone" else "Called",
+                    text = stringResource(
+                        if (state.aloneSeat == seat) R.string.cardsa_euchre_alone else R.string.cardsa_euchre_called,
+                    ),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = CardBlack,
@@ -628,22 +642,22 @@ private fun EuchreSeatBadge(
         }
         when (status) {
             SeatBidStatus.PASSED -> SeatStatusTag(
-                label = "Passed",
+                label = stringResource(R.string.cardsa_euchre_passed),
                 bg = Color(0x66000000),
                 ink = Parchment.copy(alpha = 0.72f),
             )
             SeatBidStatus.BIDDING -> SeatStatusTag(
-                label = "Bidding",
+                label = stringResource(R.string.cardsa_euchre_bidding),
                 bg = WallaceGold.copy(alpha = 0.25f),
                 ink = WallaceGold,
             )
             SeatBidStatus.DISCARDING -> SeatStatusTag(
-                label = "Discarding",
+                label = stringResource(R.string.cardsa_euchre_discarding),
                 bg = WallaceGold.copy(alpha = 0.25f),
                 ink = WallaceGold,
             )
             SeatBidStatus.SITTING_OUT -> SeatStatusTag(
-                label = "Sitting out",
+                label = stringResource(R.string.cardsa_euchre_sitting_out),
                 bg = Color(0x66000000),
                 ink = Parchment.copy(alpha = 0.72f),
             )
@@ -680,7 +694,7 @@ private fun BiddingControls(
 ) {
     if (legal.isEmpty()) {
         val waitingOn = euchreRelativePosition(state.turn, localSeat)
-        Text("Waiting for ${euchreSeatLabel(waitingOn).lowercase()} to bid…")
+        Text(stringResource(R.string.cardsa_waiting_for_bid, euchreSeatLabel(waitingOn)))
         return
     }
 
@@ -695,21 +709,18 @@ private fun BiddingControls(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = when {
-                state.phase != EuchrePhase.BID_ROUND_1 -> "Name a suit for trump"
-                youAreDealer -> "Pick up ${upCard?.label.orEmpty()} for trump, or pass?"
-                else -> "Order up ${upCard?.label.orEmpty()} for trump, or pass?"
+                state.phase != EuchrePhase.BID_ROUND_1 -> stringResource(R.string.cardsa_euchre_name_a_suit)
+                youAreDealer -> stringResource(R.string.cardsa_euchre_pick_up_or_pass, upCard?.label.orEmpty())
+                else -> stringResource(R.string.cardsa_euchre_order_up_or_pass, upCard?.label.orEmpty())
             },
             fontWeight = FontWeight.Bold,
         )
         if (state.phase == EuchrePhase.BID_ROUND_1 && upCard != null) {
             Text(
-                text = if (youAreDealer) {
-                    "Taking it makes ${upCard.suit.symbol} trump and puts that card " +
-                        "in your hand — you'll then discard one."
-                } else {
-                    "Ordering it up makes ${upCard.suit.symbol} trump and gives that " +
-                        "card to the dealer."
-                },
+                text = stringResource(
+                    if (youAreDealer) R.string.cardsa_euchre_take_explain else R.string.cardsa_euchre_order_explain,
+                    upCard.suit.symbol,
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -717,9 +728,7 @@ private fun BiddingControls(
         // so say so rather than leaving it looking like a missing button.
         if (!canPass) {
             Text(
-                text = "Everyone has passed, so as dealer you must name a suit — " +
-                    "that's stick the dealer. Turn it off in game setup if you'd " +
-                    "rather the hand be thrown in.",
+                text = stringResource(R.string.cardsa_euchre_stick_the_dealer),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -733,18 +742,21 @@ private fun BiddingControls(
             choices.forEach { move ->
                 val label = when (move) {
                     is OrderUp -> when {
-                        youAreDealer && move.alone -> "Pick it up, alone"
-                        youAreDealer -> "Pick it up"
-                        move.alone -> "Order up alone"
-                        else -> "Order up ${upCard?.suit?.symbol.orEmpty()}"
+                        youAreDealer && move.alone -> stringResource(R.string.cardsa_euchre_pick_it_up_alone)
+                        youAreDealer -> stringResource(R.string.cardsa_euchre_pick_it_up)
+                        move.alone -> stringResource(R.string.cardsa_euchre_order_up_alone)
+                        else -> stringResource(R.string.cardsa_euchre_order_up, upCard?.suit?.symbol.orEmpty())
                     }
 
                     is CallTrump ->
-                        if (move.alone) "${move.suit.symbol} alone" else "Make it ${move.suit.symbol}"
+                        stringResource(
+                            if (move.alone) R.string.cardsa_euchre_suit_alone else R.string.cardsa_euchre_make_it,
+                            move.suit.symbol,
+                        )
 
-                    is Discard -> "Discard ${move.card.label}"
+                    is Discard -> stringResource(R.string.cardsa_euchre_discard_card, move.card.label)
                     is PlayCard -> move.card.label
-                    is Pass -> "Pass"
+                    is Pass -> stringResource(R.string.cardsa_pass)
                 }
                 Button(onClick = { onMove(move) }) { Text(label) }
             }
@@ -757,7 +769,7 @@ private fun BiddingControls(
                 onClick = { onMove(Pass) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Pass")
+                Text(stringResource(R.string.cardsa_pass))
             }
         }
     }
@@ -778,9 +790,9 @@ private fun HandRow(
     Column {
         Text(
             text = when {
-                discardable.isNotEmpty() -> "Discard a card"
-                playable.isNotEmpty() -> "Your turn"
-                else -> "Your hand"
+                discardable.isNotEmpty() -> stringResource(R.string.cardsa_euchre_discard_a_card)
+                playable.isNotEmpty() -> stringResource(R.string.cardsa_your_turn)
+                else -> stringResource(R.string.cardsa_your_hand)
             },
             style = MaterialTheme.typography.labelLarge,
         )

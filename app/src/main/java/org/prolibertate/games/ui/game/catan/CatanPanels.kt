@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game.catan
 
+import org.prolibertate.games.i18n.AppText
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -264,7 +267,7 @@ fun CatanPlayerCard(
             )
             CardLine(seats.label(seat), MaterialTheme.typography.labelLarge, FontWeight.Bold)
         }
-        CardLine("$points VP", MaterialTheme.typography.titleMedium, FontWeight.Bold)
+        CardLine(stringResource(R.string.katan_points_vp, points), MaterialTheme.typography.titleMedium, FontWeight.Bold)
         val ck = state.ck
         if (ck != null) {
             val cards = CatanCk.goodsCount(state, seat)
@@ -274,47 +277,61 @@ fun CatanPlayerCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    CardLine("$cards cards ·", MaterialTheme.typography.bodySmall)
+                    CardLine(
+                        stringResource(R.string.katan_cards_dot, pluralStringResource(R.plurals.katan_cards_count, cards, cards)),
+                        MaterialTheme.typography.bodySmall,
+                    )
                     Icon(
                         painter = painterResource(R.drawable.ic_catan_build_raid),
-                        contentDescription = "strength",
+                        contentDescription = stringResource(R.string.katan_cd_strength),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(12.dp),
                     )
                     CardLine("$strength", MaterialTheme.typography.bodySmall)
                 }
             } else {
-                CardLine("$cards cards · ${ck.progressCounts[seat]} progress", MaterialTheme.typography.bodySmall)
+                CardLine(
+                    stringResource(
+                        R.string.katan_cards_progress,
+                        pluralStringResource(R.plurals.katan_cards_count, cards, cards),
+                        pluralStringResource(R.plurals.katan_progress_count, ck.progressCounts[seat], ck.progressCounts[seat]),
+                    ),
+                    MaterialTheme.typography.bodySmall,
+                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_catan_build_raid),
-                        contentDescription = "knights",
+                        contentDescription = stringResource(R.string.katan_cd_knights),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(12.dp),
                     )
                     CardLine(
-                        "${CatanCk.knightsOf(state, seat).size} · str $strength · " +
-                            "Road ${CatanRules.longestRoadFor(state, seat)}",
+                        stringResource(
+                            R.string.katan_ck_stats,
+                            CatanCk.knightsOf(state, seat).size,
+                            strength,
+                            CatanRules.longestRoadFor(state, seat),
+                        ),
                         MaterialTheme.typography.bodySmall,
                     )
                 }
             }
             // Trade, politics, science: the three improvement levels.
             CardLine(
-                Track.entries.joinToString(" ") { "${it.name.first()}${CatanCk.improvement(state, seat, it)}" },
+                Track.entries.joinToString(" ") { "${CatanText.trackInitial(it)}${CatanCk.improvement(state, seat, it)}" },
                 MaterialTheme.typography.bodySmall,
                 color = Color.Unspecified,
             )
             val ckAwards = buildList {
-                if (state.longestRoadOwner == seat) add(if (compact) "Road" else "Longest road")
+                if (state.longestRoadOwner == seat) add(AppText.get(if (compact) R.string.katan_aw_road_short else R.string.katan_aw_road))
                 ck.metropolises.forEach { (track, at) ->
-                    if (at.seat == seat) add(if (compact) track.name.first().toString() else "${CatanText.track(track)} metropolis")
+                    if (at.seat == seat) add(if (compact) CatanText.trackInitial(track) else CatanText.metropolis(track))
                 }
-                if (ck.merchant?.seat == seat) add("Merchant")
-                if (state.harbormaster == seat) add(if (compact) "Harbor" else "Harbormaster")
+                if (ck.merchant?.seat == seat) add(AppText.get(R.string.katan_aw_merchant))
+                if (state.harbormaster == seat) add(AppText.get(if (compact) R.string.katan_aw_harbor_short else R.string.katan_aw_harbormaster))
                 addAll(seaAwards(state, seat, compact))
             }
             CardLine(
@@ -332,21 +349,25 @@ fun CatanPlayerCard(
             state.devHandCounts[seat]
         }
         if (compact) {
-            CardLine("${state.resourceCount(seat)} cards", MaterialTheme.typography.bodySmall)
+            CardLine(pluralStringResource(R.plurals.katan_cards_count, state.resourceCount(seat), state.resourceCount(seat)), MaterialTheme.typography.bodySmall)
         } else {
             CardLine(
-                "${state.resourceCount(seat)} cards · $devCount dev",
+                stringResource(
+                    R.string.katan_cards_dev,
+                    pluralStringResource(R.plurals.katan_cards_count, state.resourceCount(seat), state.resourceCount(seat)),
+                    devCount,
+                ),
                 MaterialTheme.typography.bodySmall,
             )
             CardLine(
-                "Knights ${state.knightsPlayed[seat]} · Road ${CatanRules.longestRoadFor(state, seat)}",
+                stringResource(R.string.katan_base_stats, state.knightsPlayed[seat], CatanRules.longestRoadFor(state, seat)),
                 MaterialTheme.typography.bodySmall,
             )
         }
         val awards = buildList {
-            if (state.longestRoadOwner == seat) add(if (compact) "Road" else "Longest road")
-            if (state.largestArmyOwner == seat) add(if (compact) "Army" else "Largest army")
-            if (state.harbormaster == seat) add(if (compact) "Harbor" else "Harbormaster")
+            if (state.longestRoadOwner == seat) add(AppText.get(if (compact) R.string.katan_aw_road_short else R.string.katan_aw_road))
+            if (state.largestArmyOwner == seat) add(AppText.get(if (compact) R.string.katan_aw_army_short else R.string.katan_aw_army))
+            if (state.harbormaster == seat) add(AppText.get(if (compact) R.string.katan_aw_harbor_short else R.string.katan_aw_harbormaster))
             addAll(seaAwards(state, seat, compact))
             addAll(tbAwards(state, seat, compact))
         }
@@ -482,7 +503,7 @@ fun CatanBarbarians(state: CatanState, modifier: Modifier = Modifier, style: Cat
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_catan_barbarian_ship),
-            contentDescription = "Barbarians",
+            contentDescription = stringResource(R.string.katan_cd_barbarians),
             tint = style.barbarian,
             modifier = Modifier.size(18.dp),
         )
@@ -511,9 +532,15 @@ fun CatanBarbarians(state: CatanState, modifier: Modifier = Modifier, style: Cat
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(14.dp),
         )
-        val verdict = if (defence >= cities) "holds" else "falls"
+        val line = pluralStringResource(
+            if (defence >= cities) R.plurals.katan_barbarians_holds else R.plurals.katan_barbarians_falls,
+            cities,
+            CatanText.barbarianSteps(ck.barbarians),
+            defence,
+            cities,
+        )
         Text(
-            text = "${CatanText.barbarianSteps(ck.barbarians)} · knights $defence v. $cities cities ($verdict)",
+            text = line,
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -534,37 +561,38 @@ fun CatanTbStrip(
 ) {
     val tb = state.tb ?: return
     val parts = buildList {
-        tb.lastEvent?.let { add("Event: ${it.type.title} (${it.number})") }
+        tb.lastEvent?.let { add(AppText.get(R.string.katan_tb_event, CatanText.eventCardTitle(it.type), it.number)) }
         when (tb.scenario) {
             TbScenario.NONE -> Unit
             TbScenario.FISHERMEN -> {
-                add("Fish pool: ${tb.fishPool.size}")
-                if (tb.oldBootOwner == localSeat) add("Boot: You (+1 VP needed)")
-                else tb.oldBootOwner?.let { add("Boot: Seat ${it + 1}") }
+                add(AppText.get(R.string.katan_tb_fish_pool, tb.fishPool.size))
+                if (tb.oldBootOwner == localSeat) add(AppText.get(R.string.katan_tb_boot_you))
+                else tb.oldBootOwner?.let { add(AppText.get(R.string.katan_tb_boot_seat, it + 1)) }
             }
             TbScenario.RIVERS -> {
-                add("Your gold: ${tb.gold.getOrElse(localSeat) { 0 }}")
-                tb.wealthiestSettler?.let { add("Wealthiest: S${it + 1}") }
+                add(AppText.get(R.string.katan_tb_your_gold, tb.gold.getOrElse(localSeat) { 0 }))
+                tb.wealthiestSettler?.let { add(AppText.get(R.string.katan_tb_wealthiest, it + 1)) }
             }
             TbScenario.CARAVANS -> {
                 val camels = tb.caravans.sumOf { it.size }
-                add("Camels placed: $camels")
+                add(AppText.get(R.string.katan_tb_camels, camels))
             }
             TbScenario.BARBARIAN_ATTACK -> {
                 val totalBarbs = tb.barbariansOnHex.values.sum()
-                add("Barbarians: $totalBarbs · Conquered: ${tb.conqueredHexes.size}")
-                add("Your gold: ${tb.gold.getOrElse(localSeat) { 0 }}")
+                add(AppText.get(R.string.katan_tb_barbarians_line, totalBarbs, tb.conqueredHexes.size))
+                add(AppText.get(R.string.katan_tb_your_gold, tb.gold.getOrElse(localSeat) { 0 }))
             }
             TbScenario.TRADERS_AND_BARBARIANS -> {
                 val w = tb.wagons.getOrNull(localSeat)
                 if (w != null) {
-                    val dest = w.destination?.let { CatanText.terrain(it) } ?: "Any trade hex"
-                    add("Wagon L${w.level} · ${w.cargo?.title ?: "Empty"} → $dest · Gold: ${tb.gold.getOrElse(localSeat) { 0 }}")
+                    val dest = w.destination?.let { CatanText.terrain(it) } ?: AppText.get(R.string.katan_tb_any_trade_hex)
+                    val cargo = w.cargo?.let { CatanText.tbCommodity(it) } ?: AppText.get(R.string.katan_tb_cargo_empty)
+                    add(AppText.get(R.string.katan_tb_wagon_line, w.level, cargo, dest, tb.gold.getOrElse(localSeat) { 0 }))
                 }
             }
         }
         if (TbVariant.TWO_PLAYER in tb.variants) {
-            add("Tokens: ${tb.tradeTokens.getOrElse(localSeat) { 0 }}")
+            add(AppText.get(R.string.katan_tb_tokens, tb.tradeTokens.getOrElse(localSeat) { 0 }))
         }
     }
     Row(
@@ -573,7 +601,7 @@ fun CatanTbStrip(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = parts.joinToString("  ·  ").ifEmpty { tb.scenario.title },
+            text = parts.joinToString("  ·  ").ifEmpty { CatanText.tbScenarioTitle(tb.scenario) },
             style = MaterialTheme.typography.labelSmall,
             color = style.pieceOutline,
             maxLines = 1,
@@ -683,7 +711,7 @@ fun CatanActionBar(
                     LabelWithCost(CatanText.IMPROVE, CatanText.NO_COST)
                 }
                 OutlinedButton(onClick = onProgress, enabled = actions.canPlayProgress) {
-                    LabelWithCost(CatanText.CARDS_BUTTON, "${actions.progressCount} held")
+                    LabelWithCost(CatanText.CARDS_BUTTON, CatanText.progressHeld(actions.progressCount))
                 }
             } else {
                 OutlinedButton(onClick = onBuyCard, enabled = actions.canBuyCard) {
@@ -816,10 +844,10 @@ fun CatanLog(state: CatanState, modifier: Modifier = Modifier) {
 private fun seaAwards(state: CatanState, seat: Int, compact: Boolean): List<String> {
     val sea = state.sea ?: return emptyList()
     return buildList {
-        if (sea.cloth.isNotEmpty()) add(if (compact) "${sea.cloth[seat]}c" else "Cloth ${sea.cloth[seat]}")
-        if (sea.canalDug.isNotEmpty()) add(if (compact) "${sea.canalDug[seat]}d" else "Dug ${sea.canalDug[seat]}")
-        if (sea.wonders.isNotEmpty()) add(if (compact) "W${sea.wonders[seat]}" else "Wonder ${sea.wonders[seat]}/4")
-        if (seat in sea.harbourSeats) add(if (compact) "3:1" else "Harbour 3:1")
+        if (sea.cloth.isNotEmpty()) add(AppText.get(if (compact) R.string.katan_aw_cloth_c else R.string.katan_aw_cloth, sea.cloth[seat]))
+        if (sea.canalDug.isNotEmpty()) add(AppText.get(if (compact) R.string.katan_aw_dug_c else R.string.katan_aw_dug, sea.canalDug[seat]))
+        if (sea.wonders.isNotEmpty()) add(AppText.get(if (compact) R.string.katan_aw_wonder_c else R.string.katan_aw_wonder, sea.wonders[seat]))
+        if (seat in sea.harbourSeats) add(if (compact) "3:1" else AppText.get(R.string.katan_aw_harbour))
     }
 }
 
@@ -830,31 +858,31 @@ private fun tbAwards(state: CatanState, seat: Int, compact: Boolean): List<Strin
         when (tb.scenario) {
             TbScenario.FISHERMEN -> {
                 val f = tb.fishTotal(seat)
-                if (f > 0) add(if (compact) "${f}f" else "$f fish")
-                if (tb.oldBootOwner == seat) add("Boot")
+                if (f > 0) add(if (compact) AppText.get(R.string.katan_aw_fish_c, f) else AppText.plural(R.plurals.katan_aw_fish, f, f))
+                if (tb.oldBootOwner == seat) add(AppText.get(R.string.katan_aw_boot))
             }
             TbScenario.RIVERS -> {
                 val g = tb.gold.getOrElse(seat) { 0 }
-                add(if (compact) "${g}g" else "$g gold")
-                if (tb.wealthiestSettler == seat) add(if (compact) "+1" else "Wealthiest")
-                if (seat in tb.poorSettlers) add(if (compact) "-2" else "Poor")
+                add(AppText.get(if (compact) R.string.katan_aw_gold_c else R.string.katan_aw_gold, g))
+                if (tb.wealthiestSettler == seat) add(if (compact) "+1" else AppText.get(R.string.katan_aw_wealthiest))
+                if (seat in tb.poorSettlers) add(if (compact) "-2" else AppText.get(R.string.katan_aw_poor))
             }
             TbScenario.BARBARIAN_ATTACK -> {
                 val g = tb.gold.getOrElse(seat) { 0 }
                 val p = tb.prisoners.getOrElse(seat) { 0 }
-                add(if (compact) "${g}g·${p}p" else "$g gold · $p pris")
+                add(AppText.get(if (compact) R.string.katan_aw_gold_pris_c else R.string.katan_aw_gold_pris, g, p))
             }
             TbScenario.TRADERS_AND_BARBARIANS -> {
                 val g = tb.gold.getOrElse(seat) { 0 }
                 val w = tb.wagons.getOrNull(seat)
-                add(if (compact) "${g}g" else "$g gold")
-                if (w != null) add("L${w.level}(${w.deliveries})")
+                add(AppText.get(if (compact) R.string.katan_aw_gold_c else R.string.katan_aw_gold, g))
+                if (w != null) add(AppText.get(R.string.katan_aw_wagon, w.level, w.deliveries))
             }
             else -> Unit
         }
         if (TbVariant.TWO_PLAYER in tb.variants) {
             val t = tb.tradeTokens.getOrElse(seat) { 0 }
-            add(if (compact) "${t}t" else "$t tok")
+            add(AppText.get(if (compact) R.string.katan_aw_tokens_c else R.string.katan_aw_tokens, t))
         }
     }
 }

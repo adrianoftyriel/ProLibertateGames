@@ -1,5 +1,9 @@
 package org.prolibertate.games.game
 
+import androidx.annotation.StringRes
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
+
 /**
  * The menus the main screen is built from.
  *
@@ -8,12 +12,18 @@ package org.prolibertate.games.game
  * to the constructor: an enum entry cannot refer to another entry while the
  * class is still initialising, and a lookup afterwards is free.
  */
-enum class GameMenu(val label: String, val blurb: String) {
-    SOLITAIRE("Solitaire", "Played alone, against the deal or the board."),
-    TRICK_TAKING("Trick-taking", "Lead, follow, and count what you took."),
-    CARDS("Card Games", "Anything else played with a pack."),
-    BOARD("Board Games", "Boards, pieces and dice."),
+enum class GameMenu(@StringRes val labelRes: Int, @StringRes val blurbRes: Int) {
+    SOLITAIRE(R.string.catalog_menu_solitaire, R.string.catalog_menu_solitaire_blurb),
+    TRICK_TAKING(R.string.catalog_menu_trick_taking, R.string.catalog_menu_trick_taking_blurb),
+    CARDS(R.string.catalog_menu_cards, R.string.catalog_menu_cards_blurb),
+    BOARD(R.string.catalog_menu_board, R.string.catalog_menu_board_blurb),
     ;
+
+    /** The section's name in the current language. */
+    val label: String get() = AppText.get(labelRes)
+
+    /** One line saying what the section holds, in the current language. */
+    val blurb: String get() = AppText.get(blurbRes)
 
     val parent: GameMenu? get() = when (this) {
         TRICK_TAKING -> CARDS
@@ -27,7 +37,7 @@ enum class GameMenu(val label: String, val blurb: String) {
 
 data class GameDescriptor(
     val id: String,
-    val title: String,
+    @StringRes val titleRes: Int,
     /**
      * Every menu this game could belong to. Klondike really is both a patience
      * and a card game, and Euchre really is both a card game and a trick-taking
@@ -40,7 +50,7 @@ data class GameDescriptor(
     val maxPlayers: Int,
     /** True when players are grouped into partnerships rather than playing solo. */
     val teamBased: Boolean,
-    val blurb: String,
+    @StringRes val blurbRes: Int,
     val available: Boolean,
     /**
      * Playable on a dev build while still hidden from production.
@@ -53,6 +63,12 @@ data class GameDescriptor(
      */
     val devPreview: Boolean = false,
 ) {
+    /** The game's name in the current language. */
+    val title: String get() = AppText.get(titleRes)
+
+    /** A line or two about the game, in the current language. */
+    val blurb: String get() = AppText.get(blurbRes)
+
     /** Whether the menu should let this game be opened in the given kind of build. */
     fun playableIn(devBuild: Boolean): Boolean = available || (devBuild && devPreview)
 
@@ -118,129 +134,123 @@ object GameCatalog {
     val all: List<GameDescriptor> = listOf(
         GameDescriptor(
             id = EUCHRE,
-            title = "Euchre",
+            titleRes = R.string.catalog_euchre_title,
             menus = setOf(GameMenu.CARDS, GameMenu.TRICK_TAKING),
             minPlayers = 4,
             maxPlayers = 4,
             teamBased = true,
-            blurb = "Four players, two partnerships, 24-card deck. Bowers are trump.",
+            blurbRes = R.string.catalog_euchre_blurb,
             available = true,
         ),
         GameDescriptor(
             id = KAISER,
-            title = "Kaiser",
+            titleRes = R.string.catalog_kaiser_title,
             menus = setOf(GameMenu.CARDS, GameMenu.TRICK_TAKING),
             minPlayers = 4,
             maxPlayers = 4,
             teamBased = true,
-            blurb = "Prairie trick-taking with bidding. The 5 of hearts and 3 of spades decide it.",
+            blurbRes = R.string.catalog_kaiser_blurb,
             available = true,
         ),
         GameDescriptor(
             id = PRESIDENT,
-            title = "President",
+            titleRes = R.string.catalog_president_title,
             menus = setOf(GameMenu.CARDS),
             minPlayers = 3,
             maxPlayers = 7,
             teamBased = false,
-            blurb = "Shed your hand first and rule the table. Last one out serves the drinks.",
+            blurbRes = R.string.catalog_president_blurb,
             available = true,
         ),
         GameDescriptor(
             id = GOLF,
-            title = "Golf",
+            titleRes = R.string.catalog_golf_title,
             menus = setOf(GameMenu.CARDS),
             minPlayers = 2,
             maxPlayers = 6,
             teamBased = false,
-            blurb = "Lowest score wins over nine holes. Match pairs to cancel them out.",
+            blurbRes = R.string.catalog_golf_blurb,
             available = true,
         ),
         GameDescriptor(
             id = WIZARD,
-            title = "Wizard",
+            titleRes = R.string.catalog_wizard_title,
             menus = setOf(GameMenu.CARDS, GameMenu.TRICK_TAKING),
             minPlayers = 3,
             maxPlayers = 6,
             teamBased = false,
-            blurb = "Bid your tricks exactly. Wizards always win, jesters always lose.",
+            blurbRes = R.string.catalog_wizard_blurb,
             available = true,
         ),
         GameDescriptor(
             id = CRAZY_EIGHTS,
-            title = "Crazy 8s",
+            titleRes = R.string.catalog_crazy8s_title,
             menus = setOf(GameMenu.CARDS),
             minPlayers = 2,
             maxPlayers = 6,
             teamBased = false,
-            blurb = "Match rank or suit, and eights change everything.",
+            blurbRes = R.string.catalog_crazy8s_blurb,
             available = true,
         ),
         GameDescriptor(
             id = CRIBBAGE,
-            title = "Cribbage",
+            titleRes = R.string.catalog_cribbage_title,
             menus = setOf(GameMenu.CARDS),
             minPlayers = 2,
             maxPlayers = 4,
             // Only at four, where the two pairs share a board between them.
             teamBased = true,
-            blurb = "Fifteen two, fifteen four, and one for his nob. Peg your way " +
-                "twice round the board to 121.",
+            blurbRes = R.string.catalog_cribbage_blurb,
             available = true,
         ),
         GameDescriptor(
             id = HEARTS,
-            title = "Hearts",
+            titleRes = R.string.catalog_hearts_title,
             menus = setOf(GameMenu.CARDS, GameMenu.TRICK_TAKING),
             minPlayers = 4,
             maxPlayers = 4,
             teamBased = false,
-            blurb = "Take no trick worth taking. Every heart costs a point, the queen " +
-                "of spades costs thirteen, and taking all of them costs everybody else.",
+            blurbRes = R.string.catalog_hearts_blurb,
             available = true,
         ),
         GameDescriptor(
             id = KLONDIKE,
-            title = "Klondike",
+            titleRes = R.string.catalog_klondike_title,
             menus = setOf(GameMenu.SOLITAIRE, GameMenu.CARDS),
             minPlayers = 1,
             maxPlayers = 1,
             teamBased = false,
-            blurb = "Patience, as everyone means it. Seven columns down to the aces, " +
-                "and a pack that decides most of it before you start.",
+            blurbRes = R.string.catalog_klondike_blurb,
             available = true,
         ),
         GameDescriptor(
             id = FREECELL,
-            title = "FreeCell",
+            titleRes = R.string.catalog_freecell_title,
             menus = setOf(GameMenu.SOLITAIRE, GameMenu.CARDS),
             minPlayers = 1,
             maxPlayers = 1,
             teamBased = false,
-            blurb = "Every card face up from the start, and four cells to park what is " +
-                "in the way. Nearly every deal can be won by someone good enough.",
+            blurbRes = R.string.catalog_freecell_blurb,
             available = true,
         ),
         GameDescriptor(
             id = SPIDER,
-            title = "Spider",
+            titleRes = R.string.catalog_spider_title,
             menus = setOf(GameMenu.SOLITAIRE, GameMenu.CARDS),
             minPlayers = 1,
             maxPlayers = 1,
             teamBased = false,
-            blurb = "Two packs, ten columns, eight runs to build from king to ace. " +
-                "One suit is a pastime; four is a fight.",
+            blurbRes = R.string.catalog_spider_blurb,
             available = true,
         ),
         GameDescriptor(
             id = PYRAMID,
-            title = "Pyramid",
+            titleRes = R.string.catalog_pyramid_title,
             menus = setOf(GameMenu.SOLITAIRE, GameMenu.CARDS),
             minPlayers = 1,
             maxPlayers = 1,
             teamBased = false,
-            blurb = "Take cards away in pairs that make thirteen, kings alone. " +
-                "Nothing is built and nothing goes home — the pyramid just has to go.",
+            blurbRes = R.string.catalog_pyramid_blurb,
             available = true,
         ),
         GameDescriptor(
@@ -248,131 +258,125 @@ object GameCatalog {
             // Played with two packs, but a board game to anyone who owns it,
             // and cards outrank board in the priority — so listing it as both
             // would quietly file it away from where people look for it.
-            title = "Sequence",
+            titleRes = R.string.catalog_sequence_title,
             menus = setOf(GameMenu.BOARD),
             minPlayers = 2,
             maxPlayers = 12,
             teamBased = true,
-            blurb = "Play a card, claim its square, and build five in a row.",
+            blurbRes = R.string.catalog_sequence_blurb,
             available = true,
         ),
         GameDescriptor(
             id = MASTERMIND,
-            title = "Mastermind",
+            titleRes = R.string.catalog_mastermind_title,
             menus = setOf(GameMenu.BOARD),
             minPlayers = 2,
             maxPlayers = 2,
             teamBased = false,
-            blurb = "Set a code for your opponent and break the one they set for you. " +
-                "Whoever cracks theirs first wins.",
+            blurbRes = R.string.catalog_mastermind_blurb,
             available = true,
         ),
         GameDescriptor(
             id = BACKGAMMON,
-            title = "Backgammon",
+            titleRes = R.string.catalog_backgammon_title,
             menus = setOf(GameMenu.BOARD),
             minPlayers = 2,
             maxPlayers = 2,
             teamBased = false,
-            blurb = "Race your checkers home, and hit your opponent on the way.",
+            blurbRes = R.string.catalog_backgammon_blurb,
             available = true,
         ),
         GameDescriptor(
             id = CHESS,
-            title = "Chess",
+            titleRes = R.string.catalog_chess_title,
             menus = setOf(GameMenu.BOARD),
             minPlayers = 2,
             maxPlayers = 2,
             teamBased = false,
-            blurb = "The old game. Full legal moves, castling, en passant, promotion.",
+            blurbRes = R.string.catalog_chess_blurb,
             available = true,
         ),
         GameDescriptor(
             id = CHECKERS,
-            title = "Checkers",
+            titleRes = R.string.catalog_checkers_title,
             menus = setOf(GameMenu.BOARD),
             minPlayers = 2,
             maxPlayers = 2,
             teamBased = false,
-            blurb = "Forced captures, kings, and the long diagonal.",
+            blurbRes = R.string.catalog_checkers_blurb,
             available = true,
         ),
         GameDescriptor(
             id = MORRIS,
-            title = "Nine Men's Morris",
+            titleRes = R.string.catalog_morris_title,
             menus = setOf(GameMenu.BOARD),
             minPlayers = 2,
             maxPlayers = 2,
             teamBased = false,
-            blurb = "Three in a row takes a piece. Reduce them to two and the game is yours.",
+            blurbRes = R.string.catalog_morris_blurb,
             available = true,
         ),
         GameDescriptor(
             id = PEG_SOLITAIRE,
-            title = "Peg Solitaire",
+            titleRes = R.string.catalog_pegsolitaire_title,
             menus = setOf(GameMenu.SOLITAIRE, GameMenu.BOARD),
             // The first game here played alone. Everything downstream reads the
             // seat count from these two numbers, so one seat is all it takes.
             minPlayers = 1,
             maxPlayers = 1,
             teamBased = false,
-            blurb = "The tee game from the table, and four larger boards. Jump a peg, " +
-                "take the one you passed, and try to finish with one standing.",
+            blurbRes = R.string.catalog_pegsolitaire_blurb,
             available = true,
         ),
         GameDescriptor(
             id = YAHTZEE,
-            title = "Yahtzee",
+            titleRes = R.string.catalog_yahtzee_title,
             menus = setOf(GameMenu.BOARD),
             minPlayers = 1,
             maxPlayers = 6,
             teamBased = false,
-            blurb = "Five dice, three throws, thirteen boxes to fill. Every box can be " +
-                "written in once, so the hard part is what to give up on.",
+            blurbRes = R.string.catalog_yahtzee_blurb,
             available = true,
         ),
         GameDescriptor(
             id = PIRATES,
-            title = "Pirates and Bulgars",
+            titleRes = R.string.catalog_pirates_title,
             menus = setOf(GameMenu.BOARD),
             minPlayers = 2,
             maxPlayers = 2,
             teamBased = false,
-            blurb = "Two pirates hold the stronghold against twenty-four Bulgars. " +
-                "Only one side can take pieces, and it is not the big one.",
+            blurbRes = R.string.catalog_pirates_blurb,
             available = true,
         ),
         GameDescriptor(
             id = TAYU,
-            title = "Ta Yü",
+            titleRes = R.string.catalog_tayu_title,
             menus = setOf(GameMenu.BOARD),
             minPlayers = 2,
             maxPlayers = 4,
             // Two play solo, four play in partnerships across the two axes.
             teamBased = true,
-            blurb = "Lay river tiles out from the centre. Reach both your edges, " +
-                "because your score multiplies them.",
+            blurbRes = R.string.catalog_tayu_blurb,
             available = true,
         ),
         GameDescriptor(
             id = CATAN,
-            title = "Katan",
+            titleRes = R.string.catalog_catan_title,
             menus = setOf(GameMenu.BOARD),
             minPlayers = 3,
             maxPlayers = 4,
             teamBased = false,
-            blurb = "Trade, build, and settle the island, in the base game or Cities & Knights.",
+            blurbRes = R.string.catalog_catan_blurb,
             available = true,
         ),
         GameDescriptor(
             id = MEOWDOKU,
-            title = "Meowdoku",
+            titleRes = R.string.catalog_meowdoku_title,
             menus = setOf(GameMenu.BOARD, GameMenu.SOLITAIRE),
             minPlayers = 1,
             maxPlayers = 1,
             teamBased = false,
-            blurb = "One cat in every row, column and colour, and no two touching. " +
-                "Wrong taps cost a heart; the board only ever accepts a cat that belongs.",
+            blurbRes = R.string.catalog_meowdoku_blurb,
             available = true,
         ),
     )

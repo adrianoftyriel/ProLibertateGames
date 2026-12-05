@@ -1,5 +1,7 @@
 package org.prolibertate.games.game.mastermind
 
+import org.junit.Rule
+import org.prolibertate.games.i18n.EnglishStringsRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -7,6 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MastermindRulesTest {
+    @get:Rule val strings = EnglishStringsRule()
+
 
     private fun start(options: MastermindOptions = MastermindOptions()) =
         MastermindRules.initialState(options)

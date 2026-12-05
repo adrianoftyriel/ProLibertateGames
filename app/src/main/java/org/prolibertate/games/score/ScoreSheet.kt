@@ -1,5 +1,7 @@
 package org.prolibertate.games.score
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import kotlinx.serialization.Serializable
 import org.prolibertate.games.game.yahtzee.YAHTZEE_BONUS
 import org.prolibertate.games.game.yahtzee.YahtzeeCard
@@ -104,7 +106,7 @@ data class ScoreSheet(
         val typed = player.name.trim()
         if (typed.isNotEmpty()) return typed
         val position = players.indexOfFirst { it.id == player.id }
-        return "Player ${if (position >= 0) position + 1 else player.id}"
+        return AppText.get(R.string.score_player_n, if (position >= 0) position + 1 else player.id)
     }
 
     fun total(playerId: Int): Int =

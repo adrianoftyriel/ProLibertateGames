@@ -1,5 +1,7 @@
 package org.prolibertate.games.game.sequence
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.prolibertate.games.game.GameCatalog
@@ -279,10 +281,10 @@ object SequenceRules : GameRules<SequenceState, SequenceMove> {
 
     override fun summary(state: SequenceState): String = when (val winner = state.winner) {
         null -> state.sequencesByTeam
-            .mapIndexed { team, count -> "Team $team: $count" }
+            .mapIndexed { team, count -> AppText.get(R.string.gamesc_seq_summary_team, team, count) }
             .joinToString("  ")
 
-        else -> "Team $winner wins"
+        else -> AppText.get(R.string.gamesc_seq_summary_wins, winner)
     }
 
     override fun viewFor(state: SequenceState, seat: Int): SequenceState = state.copy(

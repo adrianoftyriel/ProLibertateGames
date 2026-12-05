@@ -1,5 +1,7 @@
 package org.prolibertate.games.game.tayu
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.prolibertate.games.game.GameCatalog
@@ -170,7 +172,7 @@ object TayuRules : GameRules<TayuState, TayuMove> {
             log = placed.log + buildString {
                 append("Seat $seat lays a tile at ")
                 append(coordinate(move.row, move.col))
-                if (gained > 0) append(" — ${placed.axisOf(seat).label} now scores")
+                if (gained > 0) append(" — ${placed.axisOf(seat).englishLabel} now scores")
                 append(".")
             },
         )
@@ -244,7 +246,7 @@ object TayuRules : GameRules<TayuState, TayuMove> {
             setAside = setAside,
             turn = turn,
             phase = TayuPhase.GAME_OVER,
-            log = log + "The bag is empty. ${summaryOf(state)}",
+            log = log + "The bag is empty. ${logSummaryOf(state)}",
         )
     }
 
@@ -350,6 +352,20 @@ object TayuRules : GameRules<TayuState, TayuMove> {
     override fun summary(state: TayuState): String = summaryOf(state)
 
     private fun summaryOf(state: TayuState): String {
+        val exits = exitsOf(state)
+        return AppText.get(
+            R.string.gamesc_ty_summary,
+            exits.north,
+            exits.south,
+            exits.product(Axis.NORTH_SOUTH),
+            exits.east,
+            exits.west,
+            exits.product(Axis.EAST_WEST),
+        )
+    }
+
+    /** The same line for the game log, which is saved and shared, so it stays in English. */
+    private fun logSummaryOf(state: TayuState): String {
         val exits = exitsOf(state)
         return "North–south ${exits.north}×${exits.south} = ${exits.product(Axis.NORTH_SOUTH)}  " +
             "East–west ${exits.east}×${exits.west} = ${exits.product(Axis.EAST_WEST)}"

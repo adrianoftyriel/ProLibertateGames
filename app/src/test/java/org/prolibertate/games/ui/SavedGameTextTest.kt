@@ -1,9 +1,13 @@
 package org.prolibertate.games.ui
 
+import org.prolibertate.games.i18n.EnglishStringsRule
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SavedGameTextTest {
+    @get:Rule val strings = EnglishStringsRule()
+
     private val minute = 60_000L
     private val hour = 60 * minute
     private val day = 24 * hour

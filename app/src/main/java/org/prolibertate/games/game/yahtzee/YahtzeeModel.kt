@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.yahtzee
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
+import androidx.annotation.StringRes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -18,21 +21,28 @@ enum class YahtzeeSection { UPPER, LOWER }
  * give up on any of them.
  */
 @Serializable
-enum class YahtzeeCategory(val label: String, val section: YahtzeeSection) {
-    ONES("Ones", YahtzeeSection.UPPER),
-    TWOS("Twos", YahtzeeSection.UPPER),
-    THREES("Threes", YahtzeeSection.UPPER),
-    FOURS("Fours", YahtzeeSection.UPPER),
-    FIVES("Fives", YahtzeeSection.UPPER),
-    SIXES("Sixes", YahtzeeSection.UPPER),
-    THREE_OF_A_KIND("Three of a kind", YahtzeeSection.LOWER),
-    FOUR_OF_A_KIND("Four of a kind", YahtzeeSection.LOWER),
-    FULL_HOUSE("Full house", YahtzeeSection.LOWER),
-    SMALL_STRAIGHT("Small straight", YahtzeeSection.LOWER),
-    LARGE_STRAIGHT("Large straight", YahtzeeSection.LOWER),
-    YAHTZEE("Yahtzee", YahtzeeSection.LOWER),
-    CHANCE("Chance", YahtzeeSection.LOWER),
+enum class YahtzeeCategory(
+    val englishLabel: String,
+    @StringRes private val labelRes: Int,
+    val section: YahtzeeSection,
+) {
+    ONES("Ones", R.string.gamesc_yz_cat_ones, YahtzeeSection.UPPER),
+    TWOS("Twos", R.string.gamesc_yz_cat_twos, YahtzeeSection.UPPER),
+    THREES("Threes", R.string.gamesc_yz_cat_threes, YahtzeeSection.UPPER),
+    FOURS("Fours", R.string.gamesc_yz_cat_fours, YahtzeeSection.UPPER),
+    FIVES("Fives", R.string.gamesc_yz_cat_fives, YahtzeeSection.UPPER),
+    SIXES("Sixes", R.string.gamesc_yz_cat_sixes, YahtzeeSection.UPPER),
+    THREE_OF_A_KIND("Three of a kind", R.string.gamesc_yz_cat_three_kind, YahtzeeSection.LOWER),
+    FOUR_OF_A_KIND("Four of a kind", R.string.gamesc_yz_cat_four_kind, YahtzeeSection.LOWER),
+    FULL_HOUSE("Full house", R.string.gamesc_yz_cat_full_house, YahtzeeSection.LOWER),
+    SMALL_STRAIGHT("Small straight", R.string.gamesc_yz_cat_small_straight, YahtzeeSection.LOWER),
+    LARGE_STRAIGHT("Large straight", R.string.gamesc_yz_cat_large_straight, YahtzeeSection.LOWER),
+    YAHTZEE("Yahtzee", R.string.gamesc_yz_cat_yahtzee, YahtzeeSection.LOWER),
+    CHANCE("Chance", R.string.gamesc_yz_cat_chance, YahtzeeSection.LOWER),
     ;
+
+    /** Shown to the user, in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 
     /** The face this box counts, for the upper six. */
     val face: Int? get() = if (section == YahtzeeSection.UPPER) ordinal + 1 else null
@@ -78,7 +88,7 @@ data class YahtzeeCard(
     val isComplete: Boolean get() = boxes.none { it == null }
 
     fun with(category: YahtzeeCategory, score: Int): YahtzeeCard {
-        require(!isFilled(category)) { "${category.label} is already written in" }
+        require(!isFilled(category)) { "${category.englishLabel} is already written in" }
         return copy(boxes = boxes.toMutableList().also { it[category.ordinal] = score })
     }
 
