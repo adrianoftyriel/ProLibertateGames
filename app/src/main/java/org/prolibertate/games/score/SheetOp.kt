@@ -2,6 +2,7 @@ package org.prolibertate.games.score
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.prolibertate.games.game.yahtzee.YahtzeeCategory
 
 /**
  * One change to a score sheet, as something that can be sent.
@@ -96,4 +97,22 @@ data class EditRound(val index: Int, val deltas: Map<Int, Int>) : SheetOp {
 @SerialName("delete-round")
 data class DeleteRound(val index: Int) : SheetOp {
     override fun applyTo(sheet: ScoreSheet): ScoreSheet = sheet.withoutRound(index)
+}
+
+/** Writes [points] into one box of a player's Yahtzee card; null rubs it out. */
+@Serializable
+@SerialName("yahtzee-box")
+data class SetYahtzeeBox(
+    val playerId: Int,
+    val category: YahtzeeCategory,
+    val points: Int?,
+) : SheetOp {
+    override fun applyTo(sheet: ScoreSheet): ScoreSheet = sheet.withBox(playerId, category, points)
+}
+
+/** Sets how many extra Yahtzees a player has been awarded. */
+@Serializable
+@SerialName("yahtzee-bonuses")
+data class SetYahtzeeBonuses(val playerId: Int, val count: Int) : SheetOp {
+    override fun applyTo(sheet: ScoreSheet): ScoreSheet = sheet.withBonuses(playerId, count)
 }
