@@ -22,8 +22,10 @@ fun LocalizedApp(language: AppLanguage, content: @Composable () -> Unit) {
     val system = LocalConfiguration.current
     val localized = remember(base, system, language) { base.localizedFor(language) }
     val configuration = remember(localized) { localized.resources.configuration }
+    // Installed during composition, before anything below reads it. remember
+    // must return a value, so it hands back the source it installed.
     remember(localized) {
-        AppText.install(ResourcesStringSource(localized.resources, language.locale()))
+        ResourcesStringSource(localized.resources, language.locale()).also(AppText::install)
     }
     CompositionLocalProvider(
         LocalContext provides localized,
