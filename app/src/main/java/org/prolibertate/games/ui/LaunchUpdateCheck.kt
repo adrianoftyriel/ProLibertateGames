@@ -18,10 +18,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import org.prolibertate.games.update.Release
 import org.prolibertate.games.update.launchOffer
 
@@ -70,13 +72,16 @@ fun LaunchUpdateCheck(env: AppEnv, visible: Boolean) {
                 contentDescription = null,
             )
         },
-        title = { Text("Update available") },
+        title = { Text(stringResource(R.string.update_dialog_title)) },
         text = {
             Column {
                 Text(
-                    text = status ?: "${pending.tag} is out on the " +
-                        "${pending.channel.label.lowercase()} channel. You're on " +
-                        "v${env.updater.installedVersionName()}.",
+                    text = status ?: stringResource(
+                        R.string.update_dialog_body,
+                        pending.tag,
+                        pending.channel.label.lowercase(AppText.locale),
+                        env.updater.installedVersionName(),
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (working) {
@@ -96,24 +101,23 @@ fun LaunchUpdateCheck(env: AppEnv, visible: Boolean) {
                             // Android has to be told this app may install one
                             // first. Say so and stand down: they will be looking
                             // at a system screen, not at this.
-                            status = "Allow installs from this app, then check " +
-                                "again in Settings."
+                            status = AppText.get(R.string.update_allow_installs_settings)
                             env.updater.requestInstallPermission()
                         } else {
-                            status = "Downloading ${pending.tag}…"
+                            status = AppText.get(R.string.update_downloading_tag, pending.tag)
                             val error = env.updater.downloadAndInstall(pending)
-                            status = error ?: "Handing over to the installer…"
+                            status = error ?: AppText.get(R.string.update_handing_over)
                         }
                         working = false
                     }
                 },
-            ) { Text("Install") }
+            ) { Text(stringResource(R.string.update_install)) }
         },
         dismissButton = {
             TextButton(
                 enabled = !working,
                 onClick = { dismissed = true },
-            ) { Text("Not now") }
+            ) { Text(stringResource(R.string.update_not_now)) }
         },
     )
 }

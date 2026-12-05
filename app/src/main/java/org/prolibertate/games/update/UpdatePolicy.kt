@@ -1,5 +1,9 @@
 package org.prolibertate.games.update
 
+import androidx.annotation.StringRes
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
+
 /**
  * Which line of builds an APK belongs to.
  *
@@ -13,9 +17,16 @@ package org.prolibertate.games.update
  * `…games.dev` — so both can sit on one device, each updating itself down its
  * own line and leaving the other alone.
  */
-enum class UpdateChannel(val label: String, val blurb: String) {
-    PRODUCTION("Production", "Stable builds released from main"),
-    DEV("Dev", "Preview builds from the dev branch — newer, less tested"),
+enum class UpdateChannel(
+    @StringRes private val labelRes: Int,
+    @StringRes private val blurbRes: Int,
+) {
+    PRODUCTION(R.string.update_channel_production, R.string.update_channel_production_blurb),
+    DEV(R.string.update_channel_dev, R.string.update_channel_dev_blurb);
+
+    /** Shown to the user, in the selected language. */
+    val label: String get() = AppText.get(labelRes)
+    val blurb: String get() = AppText.get(blurbRes)
 }
 
 /** Marks a tag or a version name as belonging to the dev channel. */
@@ -98,12 +109,16 @@ fun verdictFor(
     installedVersionCode: Int,
 ): UpdateVerdict = when {
     latest == null ->
-        UpdateVerdict.Refused("No ${installedChannel.label.lowercase()} build has been published yet.")
+        UpdateVerdict.Refused(AppText.get(R.string.update_refused_none_published, installedChannel.label.lowercase(AppText.locale)))
 
     latest.channel != installedChannel ->
         UpdateVerdict.Refused(
-            "${latest.tag} is a ${latest.channel.label.lowercase()} build, and this is a " +
-                "${installedChannel.label.lowercase()} install. The two update separately."
+            AppText.get(
+                R.string.update_refused_other_channel,
+                latest.tag,
+                latest.channel.label.lowercase(AppText.locale),
+                installedChannel.label.lowercase(AppText.locale),
+            )
         )
 
     latest.versionCode > installedVersionCode -> UpdateVerdict.Install(latest)

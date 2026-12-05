@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -21,6 +23,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -35,11 +38,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.roundToInt
 import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.settings.AppLanguage
 import org.prolibertate.games.settings.Settings
 import org.prolibertate.games.ui.audio.LocalSoundPlayer
 import org.prolibertate.games.ui.audio.SoundCue
@@ -66,16 +74,16 @@ fun SettingsScreen(
     var updateBusy by remember { mutableStateOf(false) }
     var pendingRelease by remember { mutableStateOf<Release?>(null) }
 
-    ScreenScaffold(title = "Settings", onBack = onBack) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.settings_title), onBack = onBack) { modifier ->
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SettingsGroup(title = "Gameplay & Display") {
+            SettingsGroup(title = stringResource(R.string.settings_group_gameplay)) {
                 SettingRow(
                     iconRes = R.drawable.ic_ui_sound,
-                    title = "Sound",
-                    subtitle = "Card and chip effects",
+                    title = stringResource(R.string.settings_sound),
+                    subtitle = stringResource(R.string.settings_sound_subtitle),
                 ) {
                     Switch(
                         checked = settings.soundEnabled,
@@ -91,8 +99,8 @@ fun SettingsScreen(
 
                 SettingRow(
                     iconRes = R.drawable.ic_ui_sun,
-                    title = "Keep screen on in Scorekeeper",
-                    subtitle = "Stops the display sleeping while you keep score",
+                    title = stringResource(R.string.settings_keep_screen_on),
+                    subtitle = stringResource(R.string.settings_keep_screen_on_subtitle),
                 ) {
                     Switch(
                         checked = settings.keepScreenOnInScorekeeper,
@@ -107,9 +115,11 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingHeader(
                         iconRes = R.drawable.ic_ui_speed,
-                        title = "Animation speed",
-                        subtitle = "${"%.1f".format(settings.animationSpeed)}× — " +
-                            "how quickly cards move and the computer takes its turn",
+                        title = stringResource(R.string.settings_animation_speed),
+                        subtitle = stringResource(
+                            R.string.settings_animation_speed_subtitle,
+                            "%.1f".format(AppText.locale, settings.animationSpeed),
+                        ),
                     )
                     Slider(
                         value = settings.animationSpeed,
@@ -127,9 +137,11 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingHeader(
                         iconRes = R.drawable.ic_ui_text_size,
-                        title = "Text size",
-                        subtitle = "${(settings.textScale * 100).roundToInt()}% — " +
-                            "scales text throughout the app, on top of your phone's setting",
+                        title = stringResource(R.string.settings_text_size),
+                        subtitle = stringResource(
+                            R.string.settings_text_size_subtitle,
+                            (settings.textScale * 100).roundToInt(),
+                        ),
                     )
                     Slider(
                         value = settings.textScale,
@@ -143,11 +155,37 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsGroup(title = "Player Profile") {
+            SettingsGroup(title = stringResource(R.string.settings_group_language)) {
+                SettingHeader(
+                    iconRes = R.drawable.ic_ui_language,
+                    title = stringResource(R.string.settings_language),
+                    subtitle = stringResource(R.string.settings_language_subtitle),
+                )
+                Column(modifier = Modifier.selectableGroup()) {
+                    AppLanguage.entries.forEach { option ->
+                        LanguageOption(
+                            label = option.nativeName ?: stringResource(R.string.settings_language_system),
+                            detail = if (option == AppLanguage.SYSTEM) {
+                                // Which language "System default" lands on today,
+                                // in its own name so it is recognisable.
+                                AppLanguage.resolveSystem(Locale.getDefault()).nativeName
+                            } else {
+                                null
+                            },
+                            selected = settings.language == option,
+                            onSelect = {
+                                scope.launch { env.settingsRepository.setLanguage(option) }
+                            },
+                        )
+                    }
+                }
+            }
+
+            SettingsGroup(title = stringResource(R.string.settings_group_profile)) {
                 SettingHeader(
                     iconRes = R.drawable.ic_ui_person,
-                    title = "Your name",
-                    subtitle = "Shown to other players in a lobby",
+                    title = stringResource(R.string.settings_your_name),
+                    subtitle = stringResource(R.string.settings_your_name_subtitle),
                 )
                 OutlinedTextField(
                     value = editedName ?: settings.playerName,
@@ -155,21 +193,23 @@ fun SettingsScreen(
                         editedName = entered
                         scope.launch { env.settingsRepository.setPlayerName(entered) }
                     },
-                    placeholder = { Text(Settings.DEFAULT_PLAYER_NAME) },
+                    placeholder = { Text(stringResource(R.string.default_player_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if ((editedName ?: settings.playerName).isBlank()) {
                     Text(
-                        text = "Leave it empty and you'll show up as " +
-                            "${Settings.DEFAULT_PLAYER_NAME}.",
+                        text = stringResource(
+                            R.string.settings_name_empty_hint,
+                            stringResource(R.string.default_player_name),
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
-            SettingsGroup(title = "Updates") {
+            SettingsGroup(title = stringResource(R.string.settings_group_updates)) {
                 // The channel is not a setting. It is read off the running APK, and
                 // this build updates down its own line and no other — so it is
                 // stated here rather than offered.
@@ -202,19 +242,22 @@ fun SettingsScreen(
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "${channel.blurb}. This build updates from the " +
-                            "${channel.label} channel only.",
+                        text = stringResource(
+                            R.string.settings_channel_blurb,
+                            channel.blurb,
+                            channel.label,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = if (channel == UpdateChannel.DEV) {
-                            "The production app is a separate install with its own updates. " +
-                                "Install it from the releases page if you want both."
-                        } else {
-                            "Dev builds are a separate install with their own updates, from " +
-                                "the releases page."
-                        },
+                        text = stringResource(
+                            if (channel == UpdateChannel.DEV) {
+                                R.string.settings_channel_note_dev
+                            } else {
+                                R.string.settings_channel_note_production
+                            },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -224,8 +267,8 @@ fun SettingsScreen(
 
                 SettingRow(
                     iconRes = R.drawable.ic_ui_update,
-                    title = "Check on launch",
-                    subtitle = "Look for a newer release when the app starts",
+                    title = stringResource(R.string.settings_check_on_launch),
+                    subtitle = stringResource(R.string.settings_check_on_launch_subtitle),
                 ) {
                     Switch(
                         checked = settings.checkForUpdatesOnLaunch,
@@ -236,22 +279,22 @@ fun SettingsScreen(
                 }
 
                 PrimaryAction(
-                    text = "Check for updates now",
+                    text = stringResource(R.string.settings_check_now),
                     enabled = !updateBusy,
                     iconRes = R.drawable.ic_ui_sync,
                 ) {
                     scope.launch {
                         updateBusy = true
-                        updateStatus = "Checking the ${channel.label} channel…"
+                        updateStatus = AppText.get(R.string.settings_checking_channel, channel.label)
                         when (val verdict = env.updater.check()) {
                             is UpdateVerdict.UpToDate -> {
-                                updateStatus = "You're on the latest ${channel.label} build."
+                                updateStatus = AppText.get(R.string.settings_up_to_date, channel.label)
                                 pendingRelease = null
                             }
 
                             is UpdateVerdict.Install -> {
                                 pendingRelease = verdict.release
-                                updateStatus = "Version ${verdict.release.tag} is available."
+                                updateStatus = AppText.get(R.string.settings_version_available, verdict.release.tag)
                             }
 
                             is UpdateVerdict.Refused -> {
@@ -265,20 +308,19 @@ fun SettingsScreen(
 
                 pendingRelease?.let { release ->
                     PrimaryAction(
-                        text = "Download and install ${release.tag}",
+                        text = stringResource(R.string.settings_download_install, release.tag),
                         enabled = !updateBusy,
                         iconRes = R.drawable.ic_ui_update,
                     ) {
                         scope.launch {
                             updateBusy = true
                             if (env.updater.needsInstallPermission()) {
-                                updateStatus =
-                                    "Allow installs from this app, then tap install again."
+                                updateStatus = AppText.get(R.string.settings_allow_installs)
                                 env.updater.requestInstallPermission()
                             } else {
-                                updateStatus = "Downloading…"
+                                updateStatus = AppText.get(R.string.settings_downloading)
                                 val error = env.updater.downloadAndInstall(release)
-                                updateStatus = error ?: "Handing over to the installer…"
+                                updateStatus = error ?: AppText.get(R.string.update_handing_over)
                             }
                             updateBusy = false
                         }
@@ -300,6 +342,33 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LanguageOption(
+    label: String,
+    detail: String?,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        if (detail != null) {
+            Text(
+                text = "($detail)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

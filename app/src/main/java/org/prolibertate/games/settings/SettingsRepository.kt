@@ -1,6 +1,8 @@
 package org.prolibertate.games.settings
 
 import android.content.Context
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -35,13 +37,15 @@ data class Settings(
     val playerName: String = "",
     /** Stops the screen sleeping while the Scorekeeper is open. */
     val keepScreenOnInScorekeeper: Boolean = true,
+    /** The language of the whole app; SYSTEM follows the phone. */
+    val language: AppLanguage = AppLanguage.SYSTEM,
 ) {
     /**
      * The name other players actually see. This is where the default lives, so
      * an empty field is a display concern rather than something written back
      * into what the user is typing.
      */
-    val displayName: String get() = playerName.trim().ifBlank { DEFAULT_PLAYER_NAME }
+    val displayName: String get() = playerName.trim().ifBlank { defaultPlayerName() }
 
     /** Scales a nominal duration by the chosen speed. */
     fun scaled(millis: Long): Long =
@@ -53,6 +57,10 @@ data class Settings(
         const val MIN_TEXT_SCALE = 0.8f
         const val MAX_TEXT_SCALE = 1.6f
         const val DEFAULT_PLAYER_NAME = "Player"
+
+        /** The fallback name, in the app's language once the UI has installed one. */
+        private fun defaultPlayerName(): String =
+            AppText.source?.string(R.string.default_player_name, emptyArray()) ?: DEFAULT_PLAYER_NAME
     }
 }
 
@@ -65,6 +73,7 @@ class SettingsRepository(private val context: Context) {
         val TEXT_SCALE = floatPreferencesKey("text_scale")
         val NAME = stringPreferencesKey("player_name")
         val KEEP_AWAKE_SCOREKEEPER = booleanPreferencesKey("keep_screen_on_scorekeeper")
+        val LANGUAGE = stringPreferencesKey("app_language")
         // There is deliberately no update-channel key. The channel is a
         // property of the installed APK, not a preference — an install that
         // could be pointed at the other channel's builds is exactly the mix-up
@@ -81,6 +90,7 @@ class SettingsRepository(private val context: Context) {
                 .coerceIn(Settings.MIN_TEXT_SCALE, Settings.MAX_TEXT_SCALE),
             playerName = prefs[Keys.NAME] ?: "",
             keepScreenOnInScorekeeper = prefs[Keys.KEEP_AWAKE_SCOREKEEPER] ?: true,
+            language = AppLanguage.fromTag(prefs[Keys.LANGUAGE]),
         )
     }
 
@@ -106,6 +116,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setKeepScreenOnInScorekeeper(enabled: Boolean) {
         context.dataStore.edit { it[Keys.KEEP_AWAKE_SCOREKEEPER] = enabled }
+    }
+
+    suspend fun setLanguage(language: AppLanguage) {
+        context.dataStore.edit { it[Keys.LANGUAGE] = language.tag }
     }
 
     /** Stores the name verbatim. The fallback belongs to [Settings.displayName]. */
