@@ -221,7 +221,7 @@
         <item quantity="other">%1$d cartes</item>
     </plurals>
     <plurals name="cardsa_wizard_how_many">
-        <item quantity="one">Allez-vous remporter le pli ?</item>
+        <item quantity="one">Allez-vous remporter le pli (%1$d en jeu) ?</item>
         <item quantity="other">Combien des %1$d plis allez-vous remporter ?</item>
     </plurals>
 </resources>

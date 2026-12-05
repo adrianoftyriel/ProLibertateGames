@@ -221,7 +221,7 @@
         <item quantity="other">%1$d cartas</item>
     </plurals>
     <plurals name="cardsa_wizard_how_many">
-        <item quantity="one">Vai levar a vaza?</item>
+        <item quantity="one">Vai levar a vaza (%1$d em jogo)?</item>
         <item quantity="other">Quantas das %1$d vazas você vai levar?</item>
     </plurals>
 </resources>
