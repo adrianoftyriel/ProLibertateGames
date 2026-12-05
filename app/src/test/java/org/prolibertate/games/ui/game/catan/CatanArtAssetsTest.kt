@@ -33,9 +33,9 @@ class CatanArtAssetsTest {
         assertEquals(8, goodIcons.distinct().size)
 
         val buildIcons = BuildKind.entries.map { it.iconRes() }
-        assertEquals(9, buildIcons.size)
+        assertEquals(10, buildIcons.size)
         assertTrue(buildIcons.all { it != 0 })
-        assertEquals(9, buildIcons.distinct().size)
+        assertEquals(10, buildIcons.distinct().size)
 
         val devIcons = DevCardType.entries.map { it.iconRes() }
         assertEquals(5, devIcons.size)

@@ -58,16 +58,25 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         val scenario = options.scenario
         val seaBoard = if (sea) SeaBoards.generate(scenario, config.seed) else null
         val topo = if (seaBoard != null) SeaBoards.topology(scenario) else CatanBoard.base
-        val board = seaBoard?.let { CatanBoard.Generated(it.terrains, it.numbers, it.robber, it.ports) }
-            ?: CatanBoard.generate(
+        val baseGenerated = if (seaBoard != null) {
+            CatanBoard.Generated(seaBoard.terrains, seaBoard.numbers, seaBoard.robber, seaBoard.ports)
+        } else {
+            CatanBoard.generate(
                 if (options.baseScenario == BaseScenario.FIRST_ISLAND) CatanBoard.FIRST_ISLAND_SEED else config.seed,
             )
+        }
+        val tbGenerated = if (options.tradersAndBarbarians) {
+            CatanTbBoard.generate(options, config.seed, if (seaBoard == null) baseGenerated else null)
+        } else {
+            null
+        }
+        val board = if (seaBoard == null && tbGenerated != null) tbGenerated.board else baseGenerated
         // A different random stream than the island, so the same seed still
         // produces both a fixed island and a fixed deck.
         val ck = options.citiesAndKnights
-        // Cities & Knights has no development cards: knights and progress
-        // cards take their place.
-        val devDeck = if (ck) {
+        val tbBarbarianAttack = tbGenerated?.tb?.scenario == TbScenario.BARBARIAN_ATTACK
+        // Cities & Knights and Barbarian Attack replace standard development cards.
+        val devDeck = if (ck || tbBarbarianAttack) {
             emptyList()
         } else {
             DEV_DECK
@@ -78,6 +87,10 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         // Seat 0 used to lead every game; a separate stream from the board and
         // the deck keeps the same seed giving the same table.
         val firstSeat = Random(config.seed + 2).nextInt(options.playerCount)
+
+        val tbTag = tbGenerated?.tb?.let { tb ->
+            if (tb.scenario != TbScenario.NONE) " — ${tb.scenario.title}" else " — Traders & Barbarians"
+        }.orEmpty()
 
         return CatanState(
             options = options,
@@ -110,7 +123,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
             rngStep = 0,
             winner = null,
             log = listOf(
-                "Catan${if (ck) " — Cities & Knights" else if (sea) " — Seafarers: ${scenario.title}" else ""} — ${options.playerCount} players, " +
+                "Catan${if (ck) " — Cities & Knights" else if (sea) " — Seafarers: ${scenario.title}" else tbTag} — ${options.playerCount} players, " +
                     "first to ${options.pointsToWin} victory points.",
             ),
             ck = if (ck) CatanCk.initial(options, config.seed) else null,
@@ -134,10 +147,11 @@ object CatanRules : GameRules<CatanState, CatanMove> {
                     wonders = if (scenario == SeaScenario.WONDERS_OF_CATAN) List(options.playerCount) { 0 } else emptyList(),
                 )
             },
+            tb = tbGenerated?.tb,
         )
     }
 
-    override fun currentSeat(state: CatanState): Int? = when (state.phase) {
+    override fun currentSeat(state: CatanState): Int? = CatanTbRules.currentSeat(state) ?: when (state.phase) {
         CatanPhase.GAME_OVER -> null
         CatanPhase.SETUP_FIRST -> (state.firstSeat + state.setupIndex) % state.playerCount
         CatanPhase.SETUP_SECOND ->
@@ -151,6 +165,14 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         CatanPhase.AWAIT_ROLL, CatanPhase.ROBBER,
         CatanPhase.PLAYING, CatanPhase.FREE_ROADS,
         -> state.turn
+        CatanPhase.TB_CARAVAN_BID,
+        CatanPhase.TB_CARAVAN_PLACE,
+        CatanPhase.TB_NEUTRAL_PLACE,
+        CatanPhase.TB_FORCED_TRADE,
+        CatanPhase.TB_WAGON_MOVE,
+        CatanPhase.TB_KNIGHT_MOVE,
+        CatanPhase.TB_EVENT_CHOICE,
+        -> null
     }
 
     // -----------------------------------------------------------------------
@@ -178,10 +200,13 @@ object CatanRules : GameRules<CatanState, CatanMove> {
 
             is CounterTrade -> counterLegal(state, seat, move)
 
-            else -> if (state.isCk) {
-                CatanCk.structurallyLegal(state, seat, move) ?: (move in legalMoves(state, seat))
-            } else {
-                move in legalMoves(state, seat)
+            else -> {
+                val tbLegal = CatanTbRules.isMoveStructurallyLegal(state, seat, move)
+                when {
+                    tbLegal != null -> tbLegal
+                    state.isCk -> CatanCk.structurallyLegal(state, seat, move) ?: (move in legalMoves(state, seat))
+                    else -> move in legalMoves(state, seat)
+                }
             }
         }
     }
@@ -212,12 +237,22 @@ object CatanRules : GameRules<CatanState, CatanMove> {
 
             CatanPhase.TRADE_COUNTERS -> counterChoices(state)
 
+            CatanPhase.TB_CARAVAN_BID,
+            CatanPhase.TB_CARAVAN_PLACE,
+            CatanPhase.TB_NEUTRAL_PLACE,
+            CatanPhase.TB_FORCED_TRADE,
+            CatanPhase.TB_WAGON_MOVE,
+            CatanPhase.TB_KNIGHT_MOVE,
+            CatanPhase.TB_EVENT_CHOICE,
+            -> CatanTbRules.legalMoves(state, seat)
+
             CatanPhase.CHORE, CatanPhase.GAME_OVER -> emptyList()
         }
     }
 
     internal fun setupMoves(state: CatanState): List<SetupPlace> {
         val moves = mutableListOf<SetupPlace>()
+        val tb = state.tb
         for (v in 0 until state.topo.VERTEX_COUNT) {
             if (!vertexOpenForSettlement(state, v)) continue
             // Seafarers: the starting settlements go on a starting island.
@@ -226,6 +261,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
             if (state.topo.VERTEX_HEXES[v].any { state.terrains[it] == Terrain.FOG }) continue
             for (e in state.topo.VERTEX_EDGES[v]) {
                 if (state.roads[e] != NO_PLAYER || !state.topo.edgeLand[e]) continue
+                if (tb != null && (e in tb.bridgeEdges || tb.neutralRoads.getOrNull(e).let { it != null && it != NO_PLAYER })) continue
                 moves += SetupPlace(v, e)
             }
         }
@@ -256,7 +292,8 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         return moves
     }
 
-    private fun robberMoves(state: CatanState, seat: Int): List<MoveRobber> {
+    private fun robberMoves(state: CatanState, seat: Int): List<CatanMove> {
+        if (state.isTb) return CatanTbRules.robberMoves(state, seat)
         val moves = mutableListOf<MoveRobber>()
         for (h in 0 until state.topo.HEX_COUNT) {
             if (h == state.robber || !state.topo.land[h] || state.terrains[h] == Terrain.FOG || state.terrains[h] == Terrain.FORTRESS) continue
@@ -285,13 +322,21 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         if (affordable(state, seat, CITY_COST)) {
             moves += cityVertices(state, seat).map { BuildCity(it) }
         }
-        if (state.devDeck.isNotEmpty() && affordable(state, seat, DEV_COST)) {
+        val canBuyDev = if (state.tb?.scenario == TbScenario.BARBARIAN_ATTACK) {
+            state.tb.tbDevDeck.isNotEmpty()
+        } else {
+            state.devDeck.isNotEmpty()
+        }
+        if (canBuyDev && affordable(state, seat, DEV_COST)) {
             moves += BuyDevCard
         }
         if (state.isSea) {
             if (affordable(state, seat, SeaRules.SHIP_COST)) moves += SeaRules.buildShipMoves(state, seat)
             moves += SeaRules.moveShipMoves(state, seat)
             moves += SeaRules.scenarioMoves(state, seat)
+        }
+        if (state.isTb) {
+            moves += CatanTbRules.playingExtras(state, seat)
         }
 
         if (!state.devCardPlayedThisTurn) {
@@ -349,10 +394,12 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         if (state.roads.count { it == seat } >= MAX_ROADS) {
             emptyList()
         } else {
+            val tb = state.tb
             (0 until state.topo.EDGE_COUNT)
                 .filter {
                     state.roads[it] == NO_PLAYER && state.topo.edgeLand[it] &&
                         state.sea?.ships?.get(it).let { ship -> ship == null || ship == NO_PLAYER } &&
+                        (tb == null || (it !in tb.bridgeEdges && tb.neutralRoads.getOrNull(it).let { nr -> nr == null || nr == NO_PLAYER })) &&
                         roadConnects(state, seat, it)
                 }
                 .map { BuildRoad(it) }
@@ -370,7 +417,11 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         } else {
             (0 until state.topo.VERTEX_COUNT).filter { v ->
                 vertexOpenForSettlement(state, v) &&
-                    state.topo.VERTEX_EDGES[v].any { state.roads[it] == seat || state.sea?.ships?.get(it) == seat }
+                    state.topo.VERTEX_EDGES[v].any {
+                        state.roads[it] == seat ||
+                            state.sea?.ships?.get(it) == seat ||
+                            state.tb?.bridges?.getOrNull(it) == seat
+                    }
             }
         }
 
@@ -424,10 +475,16 @@ object CatanRules : GameRules<CatanState, CatanMove> {
     }
 
     /** An empty vertex with no building on it or one edge away. */
-    internal fun vertexOpenForSettlement(state: CatanState, v: Int): Boolean =
-        state.buildings[v] == null && !hasKnight(state, v) && state.topo.vertexLand[v] &&
+    internal fun vertexOpenForSettlement(state: CatanState, v: Int): Boolean {
+        val tb = state.tb
+        return state.buildings[v] == null &&
+            (tb == null || tb.neutralBuildings.getOrNull(v) == null) &&
+            !hasKnight(state, v) && state.topo.vertexLand[v] &&
             !SeaRules.fortressHolds(state, v) &&
-            state.topo.VERTEX_NEIGHBORS[v].all { state.buildings[it] == null }
+            state.topo.VERTEX_NEIGHBORS[v].all {
+                state.buildings[it] == null && (tb == null || tb.neutralBuildings.getOrNull(it) == null)
+            }
+    }
 
     /**
      * A road on [edge] would join [seat]'s network of roads and buildings.
@@ -444,6 +501,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
 
     /** Whether [seat]'s roads and buildings reach [vertex] so a road may start there. */
     private fun networkReaches(state: CatanState, seat: Int, vertex: Int): Boolean {
+        if (state.isTb) return CatanTbRules.networkReachesTb(state, state.tb!!, seat, vertex)
         val building = state.buildings[vertex]
         // A knight is a wall to everyone but its owner, like a building.
         val knight = state.ck?.knights?.firstOrNull { it.vertex == vertex }
@@ -500,6 +558,29 @@ object CatanRules : GameRules<CatanState, CatanMove> {
             is MaritimeTrade -> applyMaritimeTrade(state, seat, move)
             EndTurn -> applyEndTurn(state, seat)
             EndFreeRoads -> applyEndFreeRoads(state, seat)
+            is SpendFish,
+            is PassOldBoot,
+            is BuildBridge,
+            is TradeGoldForResource,
+            is CaravanBid,
+            is PlaceCamel,
+            is PlaceNeutralRoad,
+            is PlaceNeutralSettlement,
+            UseTradeTokenForcedTrade,
+            is GiveForcedTradeCards,
+            UseTradeTokenRobber,
+            DiscardKnightForTokens,
+            is ResolveEventChoice,
+            is PlayTbDevCard,
+            is MoveTbKnight,
+            EndTbKnightPhase,
+            UpgradeBaggageTrain,
+            is MoveWagon,
+            BoostWagonWithGrain,
+            is DriveOffBarbarian,
+            EndWagonPhase,
+            is MoveBarbarianSeven,
+            -> CatanTbRules.apply(state, seat, move)
             else -> CatanCk.apply(state, seat, move)
         }.let { if (it.isCk) CatanCk.settle(it) else it }
     }
@@ -533,6 +614,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
             }
         }
 
+        s = CatanTbRules.afterSetupPlace(s, seat, move.vertex, move.edge)
         val newIndex = state.setupIndex + 1
         s = refreshHarbormaster(s.copy(setupIndex = newIndex))
         return when {
@@ -550,6 +632,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
 
     private fun applyRoll(state: CatanState, seat: Int, move: RollDice): CatanState {
         if (state.isCk) return CatanCk.applyRoll(state, seat, move)
+        if (state.isTb) return CatanTbRules.applyRoll(state, seat, move)
         val dice = move.forced ?: derivedDice(state)
         val total = dice[0] + dice[1]
         val s = state.copy(lastDice = dice, rngStep = state.rngStep + 1)
@@ -568,7 +651,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
     }
 
     /** Dice derived from the seed and the count of random events so far. */
-    private fun derivedDice(state: CatanState): List<Int> {
+    internal fun derivedDice(state: CatanState): List<Int> {
         val rng = Random(state.seed * 1_000_003L + state.rngStep)
         return listOf(rng.nextInt(6) + 1, rng.nextInt(6) + 1)
     }
@@ -665,7 +748,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
             stolen = " and steals a ${card.name.lowercase()} from seat ${move.victim}"
         }
         return s.copy(
-            phase = CatanPhase.PLAYING,
+            phase = CatanTbRules.phaseAfterRobber(s),
             log = s.log + ("Seat $seat moves the robber to the ${terrainName(state.terrains[hex])}" +
                 " (${move.hex.q},${move.hex.r})$stolen."),
         )
@@ -683,6 +766,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         }
         s = s.copy(log = s.log + "Seat $seat builds a road on ${move.edge}.")
         if (state.sea != null) s = SeaRules.reveal(s, seat, move.edge)
+        s = CatanTbRules.afterBuildRoad(s, seat, move.edge, free)
         return checkWin(s)
     }
 
@@ -764,7 +848,9 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         // A settlement can break another player's road, so the award is
         // recomputed for everyone.
         s = refreshLongestRoad(s)
-        return checkWin(s.copy(log = s.log + "Seat $seat builds a settlement at ${move.vertex}."))
+        s = s.copy(log = s.log + "Seat $seat builds a settlement at ${move.vertex}.")
+        s = CatanTbRules.afterBuildSettlement(s, seat, move.vertex)
+        return checkWin(s)
     }
 
     private fun applyBuildCity(state: CatanState, seat: Int, move: BuildCity): CatanState {
@@ -777,10 +863,14 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         s = s.copy(log = s.log + "Seat $seat raises a city at ${move.vertex}.")
         // A city can be what a waiting metropolis needed.
         if (s.isCk) s = CatanCk.afterCityBuilt(s, seat)
+        s = CatanTbRules.afterBuildCity(s, seat)
         return checkWin(s)
     }
 
     private fun applyBuyDevCard(state: CatanState, seat: Int): CatanState {
+        if (state.tb?.scenario == TbScenario.BARBARIAN_ATTACK) {
+            return CatanTbRules.applyBuyTbDevCard(state, seat)
+        }
         val card = state.devDeck.first().copy(boughtTurn = state.turnNumber)
         val hands = state.devHands.toMutableList().also { it[seat] = it[seat] + card }
         return payCost(state, seat, DEV_COST).copy(
@@ -979,6 +1069,19 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         val settled = checkWin(state)
         if (settled.phase == CatanPhase.GAME_OVER) return settled
 
+        val tb = settled.tb
+        if (tb != null) {
+            if (tb.scenario == TbScenario.BARBARIAN_ATTACK && tb.tbKnights.any { it.owner == seat }) {
+                return settled.copy(phase = CatanPhase.TB_KNIGHT_MOVE)
+            }
+            if (tb.scenario == TbScenario.TRADERS_AND_BARBARIANS) {
+                return CatanTbRules.startWagonPhase(settled, seat)
+            }
+        }
+        return finishTurnTransition(settled)
+    }
+
+    internal fun finishTurnTransition(state: CatanState): CatanState {
         val next = (state.turn + 1) % state.playerCount
         val s = (if (state.isCk) CatanCk.endTurn(state) else state).copy(
             turn = next,
@@ -987,6 +1090,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
             devCardPlayedThisTurn = false,
             pendingTrade = null,
             sea = state.sea?.copy(builtThisTurn = emptyList(), shipMoved = false),
+            tb = CatanTbRules.endTurnReset(state),
         )
         // Someone can cross the target on another player's turn (a broken
         // Longest Road re-awarded to a third player); they win when their
@@ -1017,6 +1121,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
      */
     fun publicVictoryPoints(state: CatanState): List<Int> {
         if (state.isCk) return CatanCk.publicVictoryPoints(state)
+        if (state.isTb) return CatanTbRules.publicVictoryPoints(state)
         val points = IntArray(state.playerCount)
         state.buildings.forEach { building ->
             if (building != null) {
@@ -1040,7 +1145,8 @@ object CatanRules : GameRules<CatanState, CatanMove> {
 
     /** Whether this table plays the Harbormaster (never in a Seafarers game, which has its own maps). */
     internal fun harbormasterGame(state: CatanState): Boolean =
-        state.options.baseScenario == BaseScenario.HARBORMASTER && !state.isSea
+        (state.options.baseScenario == BaseScenario.HARBORMASTER ||
+            state.tb?.variants?.contains(TbVariant.HARBORMASTER) == true) && !state.isSea
 
     /** Harbour points: a settlement on a harbour counts 1, a city 2, for each harbour it touches. */
     fun harbourPoints(state: CatanState, seat: Int): Int {
@@ -1078,14 +1184,15 @@ object CatanRules : GameRules<CatanState, CatanMove> {
 
     fun victoryPoints(state: CatanState, seat: Int): Int =
         publicVictoryPoints(state)[seat] +
-            state.devHands[seat].count { it.type == DevCardType.VICTORY_POINT }
+            state.devHands[seat].count { it.type == DevCardType.VICTORY_POINT } +
+            CatanTbRules.secretVictoryPoints(state, seat)
 
     internal fun checkWin(settled: CatanState): CatanState {
         if (settled.phase == CatanPhase.GAME_OVER) return settled
         val state = refreshHarbormaster(settled)
         val seat = state.turn
         val points = victoryPoints(state, seat)
-        if (points < state.options.pointsToWin) return state
+        if (points < CatanTbRules.pointsRequiredToWin(state, seat)) return state
         return state.copy(
             phase = CatanPhase.GAME_OVER,
             winner = seat,
@@ -1133,6 +1240,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
      */
     fun longestRoadFor(state: CatanState, seat: Int): Int {
         if (state.isSea) return SeaRules.longestRouteFor(state, seat)
+        if (state.isTb) return CatanTbRules.longestRoadFor(state, seat)
         var best = 0
         val blocked = BooleanArray(state.topo.VERTEX_COUNT)
         for (v in 0 until state.topo.VERTEX_COUNT) {
@@ -1204,7 +1312,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
     internal fun affordable(state: CatanState, seat: Int, cost: Map<Resource, Int>): Boolean =
         cost.all { (resource, need) -> (state.resources[seat][resource] ?: 0) >= need }
 
-    private fun payCost(state: CatanState, seat: Int, cost: Map<Resource, Int>): CatanState =
+    internal fun payCost(state: CatanState, seat: Int, cost: Map<Resource, Int>): CatanState =
         state.copy(resources = withCounts(state.resources, seat, cost, -1))
 
     private fun countOf(cards: List<Resource>): Map<Resource, Int> =
@@ -1223,7 +1331,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
     }
 
     /** Hands with each card of [cards] added to (or removed from) [seat]'s. */
-    private fun withCards(
+    internal fun withCards(
         resources: List<Map<Resource, Int>>,
         seat: Int,
         cards: List<Resource>,
@@ -1277,14 +1385,17 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         else -> "Seat $winner wins"
     }
 
-    override fun viewFor(state: CatanState, seat: Int): CatanState = CatanCk.viewFor(
-        state.copy(
-            // Hidden information stays with the holder and the host.
-            devDeck = emptyList(),
-            sea = state.sea?.copy(fogDeck = emptyList(), treasures = emptyList()),
-            devHands = state.devHands.mapIndexed { index, hand ->
-                if (index == seat) hand else emptyList()
-            },
+    override fun viewFor(state: CatanState, seat: Int): CatanState = CatanTbRules.viewFor(
+        CatanCk.viewFor(
+            state.copy(
+                // Hidden information stays with the holder and the host.
+                devDeck = emptyList(),
+                sea = state.sea?.copy(fogDeck = emptyList(), treasures = emptyList()),
+                devHands = state.devHands.mapIndexed { index, hand ->
+                    if (index == seat) hand else emptyList()
+                },
+            ),
+            seat,
         ),
         seat,
     )
@@ -1301,7 +1412,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
     // Wording
     // -----------------------------------------------------------------------
 
-    private fun describe(counts: Map<Resource, Int>): String =
+    internal fun describe(counts: Map<Resource, Int>): String =
         counts.entries.joinToString(" + ") { (resource, n) -> "$n ${resource.name.lowercase()}" }
 
     private fun terrainName(terrain: Terrain): String =

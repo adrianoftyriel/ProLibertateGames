@@ -1,6 +1,9 @@
 package org.prolibertate.games.score
 
 import kotlinx.serialization.Serializable
+import org.prolibertate.games.game.yahtzee.YAHTZEE_BONUS
+import org.prolibertate.games.game.yahtzee.YahtzeeCard
+import org.prolibertate.games.game.yahtzee.YahtzeeCategory
 
 /**
  * One person on the score sheet.
@@ -40,7 +43,39 @@ data class ScoreRound(val deltas: Map<Int, Int> = emptyMap()) {
  * same for either, and only the way the sheet is drawn differs.
  */
 @Serializable
-enum class ScoringMode { ROUNDS, TALLY }
+enum class ScoringMode {
+    ROUNDS,
+    TALLY,
+
+    /**
+     * A Yahtzee scorecard per player. There are no rounds: each player's
+     * thirteen boxes live in [ScoreSheet.cards] and [ScoreSheet.total] reads
+     * them, bonuses included, so everything that ranks players still works.
+     */
+    YAHTZEE,
+}
+
+/**
+ * One player's paper Yahtzee card. A box left null has not been written in,
+ * which is different from a 0 that was; [bonuses] counts extra Yahtzees, each
+ * worth a hundred.
+ */
+@Serializable
+data class YahtzeeSheetCard(
+    val boxes: List<Int?> = List(YahtzeeCategory.entries.size) { null },
+    val bonuses: Int = 0,
+) {
+    operator fun get(category: YahtzeeCategory): Int? = boxes.getOrNull(category.ordinal)
+
+    private val scored: YahtzeeCard get() = YahtzeeCard(boxes)
+
+    val upperSubtotal: Int get() = scored.upperSubtotal
+    val upperBonus: Int get() = scored.upperBonus
+    val total: Int get() = scored.total + bonuses * YAHTZEE_BONUS
+
+    fun with(category: YahtzeeCategory, points: Int?): YahtzeeSheetCard =
+        copy(boxes = boxes.toMutableList().also { it[category.ordinal] = points })
+}
 
 /**
  * A pencil-and-paper score sheet: some players, and a row of points per round.
@@ -58,6 +93,8 @@ data class ScoreSheet(
     val nextPlayerId: Int = 1,
     /** Chosen when the sheet is started and fixed until it is rubbed out. */
     val mode: ScoringMode = ScoringMode.ROUNDS,
+    /** Only used by [ScoringMode.YAHTZEE], keyed by [ScorePlayer.id]. */
+    val cards: Map<Int, YahtzeeSheetCard> = emptyMap(),
 ) {
     /** A sheet with nobody on it has not been set up yet. */
     val started: Boolean get() = players.isNotEmpty()
@@ -70,7 +107,21 @@ data class ScoreSheet(
         return "Player ${if (position >= 0) position + 1 else player.id}"
     }
 
-    fun total(playerId: Int): Int = rounds.sumOf { it.delta(playerId) }
+    fun total(playerId: Int): Int =
+        if (mode == ScoringMode.YAHTZEE) card(playerId).total else rounds.sumOf { it.delta(playerId) }
+
+    fun card(playerId: Int): YahtzeeSheetCard = cards[playerId] ?: YahtzeeSheetCard()
+
+    /** Writes [points] into a box, or rubs it out when null. Unknown players are ignored. */
+    fun withBox(playerId: Int, category: YahtzeeCategory, points: Int?): ScoreSheet {
+        if (players.none { it.id == playerId }) return this
+        return copy(cards = cards + (playerId to card(playerId).with(category, points)))
+    }
+
+    fun withBonuses(playerId: Int, count: Int): ScoreSheet {
+        if (players.none { it.id == playerId }) return this
+        return copy(cards = cards + (playerId to card(playerId).copy(bonuses = count.coerceIn(0, MAX_BONUSES))))
+    }
 
     fun totals(): Map<Int, Int> = players.associate { it.id to total(it.id) }
 
@@ -142,13 +193,17 @@ data class ScoreSheet(
     /** Drops points recorded against anybody no longer at the table. */
     private fun pruned(): ScoreSheet {
         val ids = players.map { it.id }.toSet()
-        return copy(rounds = rounds.map { round -> ScoreRound(round.deltas.filterKeys { it in ids }) })
+        return copy(
+            rounds = rounds.map { round -> ScoreRound(round.deltas.filterKeys { it in ids }) },
+            cards = cards.filterKeys { it in ids },
+        )
     }
 
     companion object {
         const val MIN_PLAYERS = 2
         const val MAX_PLAYERS = 12
         const val DEFAULT_PLAYERS = 4
+        const val MAX_BONUSES = 9
 
         /** A fresh sheet seated for [count] players, none of them named yet. */
         fun of(count: Int, mode: ScoringMode = ScoringMode.ROUNDS): ScoreSheet =

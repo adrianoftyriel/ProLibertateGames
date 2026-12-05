@@ -3,15 +3,36 @@ package org.prolibertate.games.ui.game.catan
 import org.prolibertate.games.game.catan.AcceptCounter
 import org.prolibertate.games.game.catan.AcceptTrade
 import org.prolibertate.games.game.catan.ActivateKnight
+import org.prolibertate.games.game.catan.BoostWagonWithGrain
+import org.prolibertate.games.game.catan.BuildBridge
 import org.prolibertate.games.game.catan.BuildCity
 import org.prolibertate.games.game.catan.BuildRoad
 import org.prolibertate.games.game.catan.BuildShip
 import org.prolibertate.games.game.catan.BuildWonder
 import org.prolibertate.games.game.catan.DigCanal
+import org.prolibertate.games.game.catan.DiscardKnightForTokens
+import org.prolibertate.games.game.catan.DriveOffBarbarian
+import org.prolibertate.games.game.catan.EndTbKnightPhase
+import org.prolibertate.games.game.catan.EndWagonPhase
+import org.prolibertate.games.game.catan.MoveBarbarianSeven
 import org.prolibertate.games.game.catan.MovePirate
+import org.prolibertate.games.game.catan.MoveTbKnight
+import org.prolibertate.games.game.catan.MoveWagon
+import org.prolibertate.games.game.catan.PassOldBoot
+import org.prolibertate.games.game.catan.PlaceCamel
+import org.prolibertate.games.game.catan.PlaceNeutralRoad
+import org.prolibertate.games.game.catan.PlaceNeutralSettlement
+import org.prolibertate.games.game.catan.PlayTbDevCard
 import org.prolibertate.games.game.catan.RaidFortress
 import org.prolibertate.games.game.catan.MoveShip
+import org.prolibertate.games.game.catan.SpendFish
+import org.prolibertate.games.game.catan.TbDevCard
+import org.prolibertate.games.game.catan.TbScenario
 import org.prolibertate.games.game.catan.Topology
+import org.prolibertate.games.game.catan.TradeGoldForResource
+import org.prolibertate.games.game.catan.UpgradeBaggageTrain
+import org.prolibertate.games.game.catan.UseTradeTokenForcedTrade
+import org.prolibertate.games.game.catan.UseTradeTokenRobber
 import org.prolibertate.games.game.catan.BuildSettlement
 import org.prolibertate.games.game.catan.BuildWall
 import org.prolibertate.games.game.catan.BuyDevCard
@@ -79,7 +100,10 @@ enum class BuildKind {
     DIG,
 
     /** Wonders of Catan: the next stage of the wonder, which needs no tap on the board. */
-    WONDER;
+    WONDER,
+
+    /** Rivers of Katan: a bridge across a river crossing. */
+    BRIDGE;
 
     companion object {
         val BASE: List<BuildKind> = listOf(ROAD, SETTLEMENT, CITY)
@@ -91,12 +115,13 @@ enum class BuildKind {
         fun of(state: CatanState): List<BuildKind> {
             val sea = state.sea
             val extras = buildList {
+                if (state.tb?.scenario == TbScenario.RIVERS) add(BRIDGE)
                 if (sea != null && sea.fortress.isNotEmpty()) add(RAID)
                 if (sea != null && sea.canalUnits.isNotEmpty()) add(DIG)
                 if (sea != null && sea.wonders.isNotEmpty()) add(WONDER)
             }
             val usual = when {
-                state.isCk -> entries.filter { it != SHIP || state.isSea } - listOf(RAID, DIG, WONDER)
+                state.isCk -> entries.filter { it != SHIP || state.isSea } - listOf(RAID, DIG, WONDER, BRIDGE)
                 state.isSea -> SEAFARERS
                 else -> BASE
             }
@@ -119,10 +144,14 @@ data class BoardTargets(
     val ships: Set<Int> = emptySet(),
     /** The player's other knights: tappable for their menu, but with nothing to do, so not ringed. */
     val idleKnights: Set<Int> = emptySet(),
+    /** Barbarian Attack: edges holding T&B knights ready to move. */
+    val tbKnights: Set<Int> = emptySet(),
+    /** Flagship T&B: edges holding barbarians that can be moved on a 7. */
+    val barbarianEdges: Set<Int> = emptySet(),
 ) {
     val isEmpty: Boolean
         get() = vertices.isEmpty() && edges.isEmpty() && hexes.isEmpty() && knights.isEmpty() &&
-            idleKnights.isEmpty() && ships.isEmpty()
+            idleKnights.isEmpty() && ships.isEmpty() && tbKnights.isEmpty() && barbarianEdges.isEmpty()
 
     /** Every crossing a tap can land on. */
     val tappableVertices: Set<Int> get() = vertices + knights + idleKnights
@@ -162,6 +191,15 @@ sealed interface TapOutcome {
 
     /** An Inventor's first hex was tapped; the second completes the swap. */
     data class PickFirstHex(val hex: Int) : TapOutcome
+
+    /** Barbarian Attack: a T&B knight on [edge] was tapped to move. */
+    data class PickTbKnight(val knightId: Int, val edge: Int) : TapOutcome
+
+    /** Flagship T&B: a barbarian on [edge] was picked to move on a 7. */
+    data class PickBarbarianEdge(val edge: Int) : TapOutcome
+
+    /** Flagship T&B: moving a barbarian on a 7 can steal from multiple adjacent owners. */
+    data class PickBarbarianVictim(val fromEdge: Int, val toEdge: Int, val victims: List<Int>) : TapOutcome
 }
 
 /**
@@ -209,13 +247,15 @@ object CatanInteraction {
     fun stageable(outcome: TapOutcome, building: BuildKind?): CatanMove? {
         if (building == null || outcome !is TapOutcome.Submit) return null
         return outcome.move.takeIf {
-            it is BuildRoad || it is BuildShip || it is BuildSettlement || it is BuildCity || it is BuildWall || it is HireKnight
+            it is BuildRoad || it is BuildBridge || it is BuildShip || it is BuildSettlement ||
+                it is BuildCity || it is BuildWall || it is HireKnight
         }
     }
 
     /** Where a staged move sits on the board, for drawing its ghost. */
     fun spotOf(move: CatanMove?): Spot = when (move) {
         is BuildRoad -> Spot(edge = move.edge)
+        is BuildBridge -> Spot(edge = move.edge)
         is BuildShip -> Spot(edge = move.edge)
         is BuildSettlement -> Spot(vertex = move.vertex)
         is BuildCity -> Spot(vertex = move.vertex)
@@ -238,7 +278,9 @@ object CatanInteraction {
      */
     private fun freePlay(legal: List<CatanMove>): Boolean =
         legal.isNotEmpty() && legal.none {
-            it is SetupPlace || it is MoveRobber || it is MovePirate || it is EndFreeRoads || it is EndSmith
+            it is SetupPlace || it is MoveRobber || it is MovePirate || it is EndFreeRoads || it is EndSmith ||
+                it is PlaceCamel || it is PlaceNeutralRoad || it is PlaceNeutralSettlement ||
+                it is EndTbKnightPhase || it is EndWagonPhase || it is MoveBarbarianSeven
         } && choreVertices(legal).isEmpty()
 
     private fun buildsAtVertex(move: CatanMove): Int? = when (move) {
@@ -251,6 +293,7 @@ object CatanInteraction {
 
     private fun buildsAtEdge(move: CatanMove): Int? = when (move) {
         is BuildRoad -> move.edge
+        is BuildBridge -> move.edge
         is BuildShip -> move.edge
         else -> null
     }
@@ -273,6 +316,7 @@ object CatanInteraction {
             if (!here) return@mapNotNull null
             when (move) {
                 is BuildRoad -> SpotOption(CatanText.ROAD, CatanText.ROAD_COST, move)
+                is BuildBridge -> SpotOption(CatanText.BRIDGE, CatanText.BRIDGE_COST_TEXT, move)
                 is BuildShip -> SpotOption(CatanText.SHIP, CatanText.SHIP_COST_TEXT, move)
                 is BuildSettlement -> SpotOption(CatanText.SETTLEMENT, CatanText.SETTLEMENT_COST, move)
                 is BuildCity -> SpotOption(CatanText.CITY, CatanText.CITY_COST, move)
@@ -281,14 +325,14 @@ object CatanInteraction {
                 else -> null
             }
         }
-        val order = listOf(CatanText.ROAD, CatanText.SHIP, CatanText.SETTLEMENT, CatanText.CITY, CatanText.WALL, CatanText.KNIGHT)
+        val order = listOf(CatanText.ROAD, CatanText.BRIDGE, CatanText.SHIP, CatanText.SETTLEMENT, CatanText.CITY, CatanText.WALL, CatanText.KNIGHT)
         return options.sortedBy { order.indexOf(it.label) }
     }
 
     /** Placements that wait for ✓ in the landscape HUD, whether chosen by build mode or from the menu. */
     fun stageableMove(move: CatanMove): Boolean =
-        move is BuildRoad || move is BuildShip || move is BuildSettlement || move is BuildCity ||
-            move is BuildWall || move is HireKnight
+        move is BuildRoad || move is BuildBridge || move is BuildShip || move is BuildSettlement ||
+            move is BuildCity || move is BuildWall || move is HireKnight
 
     // --- Board ---------------------------------------------------------------
 
@@ -303,6 +347,10 @@ object CatanInteraction {
         localSeat: Int? = null,
         /** Seafarers: the ship that has been picked up and is waiting for a destination. */
         movingShip: Int? = null,
+        /** Barbarian Attack: T&B knight id picked up for movement. */
+        movingTbKnight: Int? = null,
+        /** Flagship T&B: barbarian edge picked up on a 7. */
+        movingBarbarian: Int? = null,
     ): BoardTargets {
         val setup = legal.filterIsInstance<SetupPlace>()
         if (setup.isNotEmpty()) {
@@ -310,6 +358,49 @@ object CatanInteraction {
                 BoardTargets(vertices = setup.map { it.vertex }.toSet())
             } else {
                 BoardTargets(edges = setup.filter { it.vertex == setupVertex }.map { it.edge }.toSet())
+            }
+        }
+
+        // Traders & Barbarians phases
+        if (state.phase == CatanPhase.TB_CARAVAN_PLACE) {
+            return BoardTargets(edges = legal.filterIsInstance<PlaceCamel>().map { it.edge }.toSet())
+        }
+        if (state.phase == CatanPhase.TB_NEUTRAL_PLACE) {
+            val neutralSettles = legal.filterIsInstance<PlaceNeutralSettlement>()
+            return if (neutralSettles.isNotEmpty()) {
+                if (setupVertex == null) {
+                    BoardTargets(vertices = neutralSettles.map { it.vertex }.toSet())
+                } else {
+                    BoardTargets(edges = neutralSettles.filter { it.vertex == setupVertex }.map { it.edge }.toSet())
+                }
+            } else {
+                BoardTargets(edges = legal.filterIsInstance<PlaceNeutralRoad>().map { it.edge }.toSet())
+            }
+        }
+        if (state.phase == CatanPhase.TB_KNIGHT_MOVE) {
+            return if (movingTbKnight != null) {
+                BoardTargets(
+                    edges = legal.filterIsInstance<MoveTbKnight>().filter { it.knightId == movingTbKnight }.map { it.toEdge }.toSet(),
+                )
+            } else {
+                val ids = legal.filterIsInstance<MoveTbKnight>().map { it.knightId }.toSet()
+                val edges = state.tb?.tbKnights?.filter { it.id in ids }?.map { it.edge }?.toSet().orEmpty()
+                BoardTargets(tbKnights = edges)
+            }
+        }
+        if (state.phase == CatanPhase.TB_WAGON_MOVE) {
+            return BoardTargets(
+                vertices = legal.filterIsInstance<MoveWagon>().map { it.toVertex }.toSet(),
+                edges = legal.filterIsInstance<DriveOffBarbarian>().map { it.edge }.toSet(),
+            )
+        }
+
+        val barbSevens = legal.filterIsInstance<MoveBarbarianSeven>()
+        if (barbSevens.isNotEmpty()) {
+            return if (movingBarbarian == null) {
+                BoardTargets(barbarianEdges = barbSevens.map { it.fromEdge }.toSet())
+            } else {
+                BoardTargets(edges = barbSevens.filter { it.fromEdge == movingBarbarian }.map { it.toEdge }.toSet())
             }
         }
 
@@ -326,6 +417,7 @@ object CatanInteraction {
         if (chore.isNotEmpty()) return BoardTargets(vertices = chore)
 
         val roads = legal.filterIsInstance<BuildRoad>().map { it.edge }.toSet()
+        val bridges = legal.filterIsInstance<BuildBridge>().map { it.edge }.toSet()
         val ships = legal.filterIsInstance<BuildShip>().map { it.edge }.toSet()
         if (state.phase == CatanPhase.FREE_ROADS) return BoardTargets(edges = roads + ships)
 
@@ -345,6 +437,7 @@ object CatanInteraction {
 
         return when (building) {
             BuildKind.ROAD -> BoardTargets(edges = roads)
+            BuildKind.BRIDGE -> BoardTargets(edges = bridges)
             BuildKind.SHIP -> BoardTargets(edges = ships)
             BuildKind.RAID -> BoardTargets(
                 hexes = legal.filterIsInstance<RaidFortress>().mapNotNull { state.topo.hexIndex[it.hex] }.toSet(),
@@ -546,6 +639,17 @@ object CatanInteraction {
                 TapOutcome.Ignored
             }
         }
+        val neutralSettles = legal.filterIsInstance<PlaceNeutralSettlement>()
+        if (neutralSettles.isNotEmpty()) {
+            return if (neutralSettles.any { it.vertex == vertex }) {
+                TapOutcome.PickSetupVertex(vertex)
+            } else {
+                TapOutcome.Ignored
+            }
+        }
+        legal.filterIsInstance<MoveWagon>().firstOrNull { it.toVertex == vertex }?.let {
+            return TapOutcome.Submit(it)
+        }
         choreMove(legal, vertex)?.let { return TapOutcome.Submit(it) }
 
         if (armed != null) {
@@ -579,11 +683,53 @@ object CatanInteraction {
         armed: ArmedCard? = null,
         /** Seafarers: the ship picked up and waiting for a destination. */
         movingShip: Int? = null,
+        /** Barbarian Attack: T&B knight id picked up for movement. */
+        movingTbKnight: Int? = null,
+        /** Flagship T&B: barbarian edge picked up on a 7. */
+        movingBarbarian: Int? = null,
+        state: CatanState? = null,
     ): TapOutcome {
         if (legal.any { it is SetupPlace }) {
             if (setupVertex == null) return TapOutcome.Ignored
             val move = SetupPlace(setupVertex, edge)
             return if (move in legal) TapOutcome.Submit(move) else TapOutcome.Ignored
+        }
+        if (legal.any { it is PlaceNeutralSettlement }) {
+            if (setupVertex == null) return TapOutcome.Ignored
+            val move = PlaceNeutralSettlement(setupVertex, edge)
+            return if (move in legal) TapOutcome.Submit(move) else TapOutcome.Ignored
+        }
+        legal.filterIsInstance<PlaceNeutralRoad>().firstOrNull { it.edge == edge }?.let {
+            return TapOutcome.Submit(it)
+        }
+        legal.filterIsInstance<PlaceCamel>().firstOrNull { it.edge == edge }?.let {
+            return TapOutcome.Submit(it)
+        }
+        legal.filterIsInstance<DriveOffBarbarian>().firstOrNull { it.edge == edge }?.let {
+            return TapOutcome.Submit(it)
+        }
+        val barbSevens = legal.filterIsInstance<MoveBarbarianSeven>()
+        if (barbSevens.isNotEmpty()) {
+            if (movingBarbarian == null) {
+                return if (barbSevens.any { it.fromEdge == edge }) TapOutcome.PickBarbarianEdge(edge) else TapOutcome.Ignored
+            }
+            val matches = barbSevens.filter { it.fromEdge == movingBarbarian && it.toEdge == edge }
+            return when {
+                matches.isEmpty() -> TapOutcome.Ignored
+                matches.size == 1 -> TapOutcome.Submit(matches.first())
+                else -> TapOutcome.PickBarbarianVictim(movingBarbarian, edge, matches.mapNotNull { it.victim })
+            }
+        }
+        val knightMoves = legal.filterIsInstance<MoveTbKnight>()
+        if (knightMoves.isNotEmpty()) {
+            if (movingTbKnight != null) {
+                // Prefer non-grain move if available, else grain move.
+                val move = knightMoves.firstOrNull { it.knightId == movingTbKnight && it.toEdge == edge && !it.useGrain }
+                    ?: knightMoves.firstOrNull { it.knightId == movingTbKnight && it.toEdge == edge }
+                return if (move != null) TapOutcome.Submit(move) else TapOutcome.Ignored
+            }
+            val knight = state?.tb?.tbKnights?.firstOrNull { k -> k.edge == edge && knightMoves.any { it.knightId == k.id } }
+            if (knight != null) return TapOutcome.PickTbKnight(knight.id, edge)
         }
         if (armed != null) {
             val play = armed.plays.firstOrNull { it.edge == edge } ?: return TapOutcome.Ignored
@@ -591,6 +737,10 @@ object CatanInteraction {
         }
         if (movingShip != null) {
             val move = MoveShip(movingShip, edge)
+            return if (move in legal) TapOutcome.Submit(move) else TapOutcome.Ignored
+        }
+        if (building == BuildKind.BRIDGE) {
+            val move = BuildBridge(edge)
             return if (move in legal) TapOutcome.Submit(move) else TapOutcome.Ignored
         }
         // Free roads (and free ships) need no build mode; a paid one does.
@@ -672,8 +822,12 @@ object CatanInteraction {
         }
         val total = state.lastDice.sum()
         if (total == 7) return emptySet()
+        val conquered = state.tb?.conqueredHexes ?: emptySet()
         return (0 until state.topo.HEX_COUNT)
-            .filter { state.numbers[it] == total && it != state.robber }
+            .filter {
+                (state.numbers[it] == total || (state.numbers[it] == org.prolibertate.games.game.catan.CatanTbBoard.TOKEN_2_12 && (total == 2 || total == 12))) &&
+                    it != state.robber && it !in conquered
+            }
             .toSet()
     }
 
@@ -681,10 +835,28 @@ object CatanInteraction {
 
     fun canEndFreeRoads(legal: List<CatanMove>): Boolean = legal.any { it is EndFreeRoads }
 
+    fun canEndTbKnights(legal: List<CatanMove>): Boolean = legal.any { it is EndTbKnightPhase }
+
+    fun canEndWagon(legal: List<CatanMove>): Boolean = legal.any { it is EndWagonPhase }
+
+    fun canBoostWagon(legal: List<CatanMove>): Boolean = legal.any { it is BoostWagonWithGrain }
+
+    fun hasTbDialogActions(legal: List<CatanMove>): Boolean = legal.any {
+        it is SpendFish || it is PassOldBoot || it is TradeGoldForResource ||
+            it is UseTradeTokenForcedTrade || it is UseTradeTokenRobber ||
+            it is DiscardKnightForTokens || it is UpgradeBaggageTrain || it is PlayTbDevCard
+    }
+
+    fun tbDevHand(state: CatanState, seat: Int, legal: List<CatanMove>): List<Pair<TbDevCard, List<PlayTbDevCard>>> =
+        state.tb?.tbDevHands?.getOrNull(seat).orEmpty().map { card ->
+            card to legal.filterIsInstance<PlayTbDevCard>().filter { it.cardId == card.id }
+        }
+
     fun canBuyDevCard(legal: List<CatanMove>): Boolean = legal.any { it is BuyDevCard }
 
     fun canBuild(legal: List<CatanMove>): Set<BuildKind> = buildSet {
         if (legal.any { it is BuildRoad }) add(BuildKind.ROAD)
+        if (legal.any { it is BuildBridge }) add(BuildKind.BRIDGE)
         if (legal.any { it is BuildShip }) add(BuildKind.SHIP)
         if (legal.any { it is BuildSettlement }) add(BuildKind.SETTLEMENT)
         if (legal.any { it is BuildCity }) add(BuildKind.CITY)

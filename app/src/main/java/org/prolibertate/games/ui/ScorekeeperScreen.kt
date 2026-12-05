@@ -426,13 +426,19 @@ private fun SetupPane(
                 onClick = { mode = ScoringMode.TALLY },
                 label = { Text("Tally") },
             )
+            FilterChip(
+                selected = mode == ScoringMode.YAHTZEE,
+                onClick = { mode = ScoringMode.YAHTZEE },
+                label = { Text("Yahtzee") },
+            )
         }
         Text(
-            text = if (mode == ScoringMode.ROUNDS) {
-                "Everyone's points are written down together, a row per round."
-            } else {
-                "Anybody can score at any moment: tap +1, or enter any amount, " +
+            text = when (mode) {
+                ScoringMode.ROUNDS -> "Everyone's points are written down together, a row per round."
+                ScoringMode.TALLY -> "Anybody can score at any moment: tap +1, or enter any amount, " +
                     "with no rounds to finish."
+                ScoringMode.YAHTZEE -> "A Yahtzee scorecard for each player, for a game played with " +
+                    "real dice. The bonuses and totals are worked out for you."
             },
             style = MaterialTheme.typography.bodySmall,
         )
@@ -527,10 +533,10 @@ private fun Scoring(
     recentNames: List<String>,
     onNameUsed: (String) -> Unit,
 ) {
-    if (sheet.mode == ScoringMode.TALLY) {
-        TallySheet(modifier, sheet, onOp, recentNames, onNameUsed)
-    } else {
-        Sheet(modifier, sheet, onOp, recentNames, onNameUsed)
+    when (sheet.mode) {
+        ScoringMode.TALLY -> TallySheet(modifier, sheet, onOp, recentNames, onNameUsed)
+        ScoringMode.YAHTZEE -> YahtzeeScoreSheet(modifier, sheet, onOp, recentNames, onNameUsed)
+        ScoringMode.ROUNDS -> Sheet(modifier, sheet, onOp, recentNames, onNameUsed)
     }
 }
 
@@ -1460,7 +1466,7 @@ private fun ActionBar(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RenameDialog(
+internal fun RenameDialog(
     sheet: ScoreSheet,
     player: ScorePlayer,
     recentNames: List<String>,

@@ -69,6 +69,24 @@ enum class Terrain(val produces: Resource?) {
      * nobody settles its island meanwhile. Once taken it becomes desert.
      */
     FORTRESS(null),
+
+    /** Traders & Barbarians, Fishermen of Katan: the central lake. Produces fish tokens on 2, 3, 11, 12. */
+    LAKE(null),
+
+    /** Traders & Barbarians, Rivers of Catan: river estuary at the coast. Produces nothing and holds no number. */
+    SWAMP(null),
+
+    /** Traders & Barbarians, The Caravans: central oasis where the three camel caravans begin. */
+    OASIS(null),
+
+    /** Traders & Barbarians: the Council's castle (Barbarian Attack & flagship Traders & Barbarians). */
+    CASTLE(null),
+
+    /** Traders & Barbarians (flagship): the glassworks trade hex. */
+    GLASSWORKS(null),
+
+    /** Traders & Barbarians (flagship): the marble quarry trade hex. */
+    QUARRY(null),
 }
 
 /** Base-island scenarios: the board and goals of a game without Seafarers. Seafarers games choose a [SeaScenario] instead. */
@@ -188,6 +206,27 @@ enum class CatanPhase {
      * waits on it. Play resumes where [CkState.back] says.
      */
     CHORE,
+
+    /** Traders & Barbarians, The Caravans: seats bid wool/grain to steer the next camel. */
+    TB_CARAVAN_BID,
+
+    /** Traders & Barbarians, The Caravans: the auction winner places the next camel on an open path. */
+    TB_CARAVAN_PLACE,
+
+    /** Traders & Barbarians, Katan for Two: active player places a free neutral road or settlement+road. */
+    TB_NEUTRAL_PLACE,
+
+    /** Traders & Barbarians, Katan for Two: active player returns cards after drawing for Forced Trade. */
+    TB_FORCED_TRADE,
+
+    /** Traders & Barbarians (flagship): active player moves their baggage train wagon after trading/building. */
+    TB_WAGON_MOVE,
+
+    /** Traders & Barbarians, Barbarian Attack: active player moves knights and resolves coastal battles. */
+    TB_KNIGHT_MOVE,
+
+    /** Traders & Barbarians, Event Cards: a seat must make a choice required by the drawn event card. */
+    TB_EVENT_CHOICE,
 }
 
 /** An expansion a table can switch on. The base game is what is left with none selected. */
@@ -198,10 +237,13 @@ enum class CatanExpansion {
 
     /** Seafarers: ships, a pirate, gold fields and islands to settle (see `docs/RULES-catan-seafarers.md`). */
     SEAFARERS,
+
+    /** Traders & Barbarians: 4 variants and 5 scenarios (see `docs/RULES-catan-tb.md`). */
+    TRADERS_AND_BARBARIANS,
 }
 
 /**
- * What a table plays: the expansions switched on, and the Seafarers map when that one is.
+ * What a table plays: the expansions switched on, and the Seafarers / T&B scenario when enabled.
  *
  * Saves written before expansions became toggles carry `"ruleSet"` instead of `"expansions"`;
  * [CatanOptionsSerializer] reads either.
@@ -213,14 +255,24 @@ data class CatanOptions(
     val expansions: Set<CatanExpansion> = emptySet(),
     val scenario: SeaScenario = SeaScenario.NEW_SHORES,
     val baseScenario: BaseScenario = BaseScenario.RANDOM_MAP,
+    val tbScenario: TbScenario = TbScenario.FISHERMEN,
+    val tbVariants: Set<TbVariant> = emptySet(),
+    val tutorial: Boolean = false,
 ) {
     init {
-        require(playerCount in 3..4) { "The island seats three or four players" }
+        val twoP = CatanExpansion.TRADERS_AND_BARBARIANS in expansions && TbVariant.TWO_PLAYER in tbVariants
+        if (twoP) {
+            require(playerCount == 2) { "Katan for Two seats 2 players" }
+        } else {
+            require(playerCount in 3..4) { "The island seats three or four players" }
+        }
         require(pointsToWin >= 2) { "pointsToWin must be at least 2" }
     }
 
     val seafarers: Boolean get() = CatanExpansion.SEAFARERS in expansions
     val citiesAndKnights: Boolean get() = CatanExpansion.CITIES_AND_KNIGHTS in expansions
+    val tradersAndBarbarians: Boolean get() = CatanExpansion.TRADERS_AND_BARBARIANS in expansions
+    val twoPlayer: Boolean get() = tradersAndBarbarians && TbVariant.TWO_PLAYER in tbVariants
 }
 
 /** The wire shape of [CatanOptions]. */
@@ -231,6 +283,9 @@ private class CatanOptionsWire(
     val expansions: Set<CatanExpansion> = emptySet(),
     val scenario: SeaScenario = SeaScenario.NEW_SHORES,
     val baseScenario: BaseScenario = BaseScenario.RANDOM_MAP,
+    val tbScenario: TbScenario = TbScenario.FISHERMEN,
+    val tbVariants: Set<TbVariant> = emptySet(),
+    val tutorial: Boolean = false,
 )
 
 /** Reads the legacy single `ruleSet` field as an expansion set. */
@@ -239,7 +294,16 @@ object CatanOptionsSerializer : KSerializer<CatanOptions> {
 
     override fun serialize(encoder: Encoder, value: CatanOptions) = encoder.encodeSerializableValue(
         CatanOptionsWire.serializer(),
-        CatanOptionsWire(value.playerCount, value.pointsToWin, value.expansions, value.scenario, value.baseScenario),
+        CatanOptionsWire(
+            value.playerCount,
+            value.pointsToWin,
+            value.expansions,
+            value.scenario,
+            value.baseScenario,
+            value.tbScenario,
+            value.tbVariants,
+            value.tutorial,
+        ),
     )
 
     override fun deserialize(decoder: Decoder): CatanOptions {
@@ -251,7 +315,16 @@ object CatanOptionsSerializer : KSerializer<CatanOptions> {
             obj = JsonObject(obj - "ruleSet" + ("expansions" to JsonArray(expansions)))
         }
         val wire = input.json.decodeFromJsonElement(CatanOptionsWire.serializer(), obj)
-        return CatanOptions(wire.playerCount, wire.pointsToWin, wire.expansions, wire.scenario, wire.baseScenario)
+        return CatanOptions(
+            wire.playerCount,
+            wire.pointsToWin,
+            wire.expansions,
+            wire.scenario,
+            wire.baseScenario,
+            wire.tbScenario,
+            wire.tbVariants,
+            wire.tutorial,
+        )
     }
 }
 
@@ -327,6 +400,8 @@ data class CatanState(
     val harbormaster: Int? = null,
     /** Everything Seafarers adds (ships, the pirate, islands); null in the other rule sets. */
     val sea: SeaState? = null,
+    /** Everything Traders & Barbarians adds (scenarios and variants); null when not enabled. */
+    val tb: TbState? = null,
 ) {
     val playerCount: Int get() = options.playerCount
 
@@ -338,6 +413,9 @@ data class CatanState(
 
     /** Whether this table plays Cities & Knights. */
     val isCk: Boolean get() = ck != null
+
+    /** Whether this table plays Traders & Barbarians. */
+    val isTb: Boolean get() = tb != null
 
     /** Total resource cards held by [seat]. */
     fun resourceCount(seat: Int): Int = resources[seat].values.sum()

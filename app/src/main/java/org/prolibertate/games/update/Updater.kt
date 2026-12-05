@@ -14,7 +14,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Over-the-air updates from plg.wallacenet.ca (Cloudflare Pages).
+ * Over-the-air updates from apps.saskvalleytech.com/plg (Cloudflare Pages; plg.wallacenet.ca
+ * remains a legacy alias on the same project).
  *
  * Release tags are v<series>.<run-number> and the APK's versionCode is that same run
  * number, so comparing the two is enough to tell whether a newer build exists.
@@ -135,6 +136,6 @@ class Updater(private val activity: Activity) {
         activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "unknown"
 
     private companion object {
-        const val BASE_URL = "https://plg.wallacenet.ca"
+        const val BASE_URL = "https://apps.saskvalleytech.com/plg"
     }
 }
