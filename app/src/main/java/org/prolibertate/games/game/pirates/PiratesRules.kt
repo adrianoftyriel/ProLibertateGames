@@ -1,5 +1,7 @@
 package org.prolibertate.games.game.pirates
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.prolibertate.games.game.GameCatalog
@@ -227,12 +229,12 @@ object PiratesRules : GameRules<PiratesState, PiratesMove> {
 
     override fun isFinished(state: PiratesState): Boolean = state.phase == PiratesPhase.GAME_OVER
 
-    override fun summary(state: PiratesState): String = state.outcome?.label ?: buildString {
-        append(if (state.turn == BULGAR_SEAT) "The Bulgars" else "The pirates")
-        append(" to move · ")
-        append("${state.stronghold()} of ${STRONGHOLD.size} in the stronghold, ")
-        append("${state.count(BULGAR_SEAT)} Bulgars left")
-    }
+    override fun summary(state: PiratesState): String = state.outcome?.label ?: AppText.get(
+        if (state.turn == BULGAR_SEAT) R.string.gamesc_pir_summary_bulgars else R.string.gamesc_pir_summary_pirates,
+        state.stronghold(),
+        STRONGHOLD.size,
+        AppText.plural(R.plurals.gamesc_pir_bulgars_left, state.count(BULGAR_SEAT), state.count(BULGAR_SEAT)),
+    )
 
     /** Nothing is hidden: the whole board is on the table. */
     override fun viewFor(state: PiratesState, seat: Int): PiratesState = state

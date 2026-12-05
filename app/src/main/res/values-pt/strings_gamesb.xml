@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gamesb_title_klondike">Klondike</string>
+    <string name="gamesb_title_freecell">FreeCell</string>
+    <string name="gamesb_title_spider">Spider</string>
+    <string name="gamesb_title_pyramid">Pirâmide</string>
+    <string name="gamesb_title_backgammon">Gamão</string>
+    <string name="gamesb_title_checkers">Damas</string>
+    <string name="gamesb_title_chess">Xadrez</string>
+    <string name="gamesb_title_morris">Jogo do Moinho</string>
+    <string name="gamesb_end_game">Terminar jogo</string>
+    <string name="gamesb_dealing">A distribuir…</string>
+    <string name="gamesb_setting_up">A preparar…</string>
+    <string name="gamesb_thinking">A pensar…</string>
+    <string name="gamesb_your_move">É a sua vez</string>
+    <string name="gamesb_leave_title">Terminar este jogo?</string>
+    <string name="gamesb_leave_body">Este jogo termina aqui e a posição não é guardada. Os outros jogadores à mesa são avisados de que saiu.</string>
+    <string name="gamesb_end_confirm">Terminar o jogo</string>
+    <string name="gamesb_keep_playing">Continuar a jogar</string>
+    <string name="gamesb_ended_title">O jogo terminou</string>
+    <string name="gamesb_ended_body">%1$s Já não há mais jogadas possíveis.</string>
+    <string name="gamesb_leave_game">Sair do jogo</string>
+    <string name="gamesb_look_board">Ver o tabuleiro</string>
+    <string name="gamesb_game_over">Fim de jogo</string>
+    <string name="gamesb_no_moves_yet">Ainda sem jogadas.</string>
+    <string name="gamesb_cancel">Cancelar</string>
+    <string name="gamesb_draw_repetition">Empate por repetição tripla</string>
+    <string name="gamesb_level_casual">Descontraído</string>
+    <string name="gamesb_level_club">Clube</string>
+    <string name="gamesb_level_strong">Forte</string>
+    <string name="gamesb_white_wins">Ganham as brancas</string>
+    <string name="gamesb_black_wins">Ganham as pretas</string>
+    <string name="gamesb_patience_deal_left">O jogo fica como está.</string>
+    <string name="gamesb_pyramid_left_as_is">A pirâmide fica como está.</string>
+    <string name="gamesb_deal_again">Distribuir de novo</string>
+    <string name="gamesb_leave">Sair</string>
+    <string name="gamesb_blocked">Bloqueado — não há mais nada a tentar.</string>
+    <string name="gamesb_tap_destination">Toque no destino.</string>
+    <string name="gamesb_tap_column">Toque na coluna de destino.</string>
+    <string name="gamesb_tap_thirteen">Toque na carta que completa treze.</string>
+    <string name="gamesb_pyramid_blocked">Bloqueado — nenhum par soma treze.</string>
+    <string name="gamesb_home_count">%1$d de 52 nas fundações.</string>
+    <string name="gamesb_spider_runs_away">%1$d de %2$d sequências retiradas.</string>
+    <string name="gamesb_pyramid_left">Restam %1$d de %2$d.</string>
+    <string name="gamesb_bg_come_in">Volte a entrar pela barra</string>
+    <string name="gamesb_bg_your_roll">É a sua vez de lançar os dados</string>
+    <string name="gamesb_bg_play_white">Joga com as brancas · %1$d pips contra %2$d</string>
+    <string name="gamesb_bg_play_black">Joga com as pretas · %1$d pips contra %2$d</string>
+    <string name="gamesb_bg_bar">Barra: %1$d</string>
+    <string name="gamesb_bg_off">Fora: %1$d / %2$d · adversário %3$d</string>
+    <string name="gamesb_bg_white_gammon">Ganham as brancas com um gammon — as pretas não retiraram nenhuma peça</string>
+    <string name="gamesb_bg_white_backgammon">Ganham as brancas com um backgammon — as pretas ainda tinham peças presas</string>
+    <string name="gamesb_bg_black_gammon">Ganham as pretas com um gammon — as brancas não retiraram nenhuma peça</string>
+    <string name="gamesb_bg_black_backgammon">Ganham as pretas com um backgammon — as brancas ainda tinham peças presas</string>
+    <string name="gamesb_ck_king">Dama</string>
+    <string name="gamesb_ck_keep_jumping">Continue a saltar — a captura tem de ser concluída</string>
+    <string name="gamesb_ck_play_white">Joga com as brancas · %1$d peças (%2$d damas) contra %3$d</string>
+    <string name="gamesb_ck_play_black">Joga com as pretas · %1$d peças (%2$d damas) contra %3$d</string>
+    <string name="gamesb_ck_must_capture">A captura é obrigatória quando existe uma no tabuleiro.</string>
+    <string name="gamesb_ck_draw_no_progress">Empate — há muito tempo que nada é capturado nem promovido a dama</string>
+    <string name="gamesb_chess_in_check">Está em xeque</string>
+    <string name="gamesb_chess_check">Xeque</string>
+    <string name="gamesb_chess_play_white">Joga com as brancas · jogada %1$d</string>
+    <string name="gamesb_chess_play_black">Joga com as pretas · jogada %1$d</string>
+    <string name="gamesb_chess_promote_to">Promover a</string>
+    <string name="gamesb_piece_queen">Dama</string>
+    <string name="gamesb_piece_rook">Torre</string>
+    <string name="gamesb_piece_bishop">Bispo</string>
+    <string name="gamesb_piece_knight">Cavalo</string>
+    <string name="gamesb_piece_king">Rei</string>
+    <string name="gamesb_piece_pawn">Peão</string>
+    <string name="gamesb_last_move">Última jogada: %1$s</string>
+    <string name="gamesb_chess_white_mate">Ganham as brancas por xeque-mate</string>
+    <string name="gamesb_chess_black_mate">Ganham as pretas por xeque-mate</string>
+    <string name="gamesb_chess_stalemate">Empate por afogamento</string>
+    <string name="gamesb_chess_fifty">Empate pela regra dos cinquenta lances</string>
+    <string name="gamesb_chess_insufficient">Empate — nenhum dos lados pode dar xeque-mate</string>
+    <string name="gamesb_morris_take">Um moinho — retire uma peça do adversário</string>
+    <string name="gamesb_morris_place">A sua vez — coloque uma peça (faltam %1$d)</string>
+    <string name="gamesb_morris_play_white">Joga com as brancas · %1$d no tabuleiro, %2$d do adversário</string>
+    <string name="gamesb_morris_play_black">Joga com as pretas · %1$d no tabuleiro, %2$d do adversário</string>
+    <string name="gamesb_morris_white_flies">As brancas ficaram com três peças e podem saltar para qualquer ponto.</string>
+    <string name="gamesb_morris_black_flies">As pretas ficaram com três peças e podem saltar para qualquer ponto.</string>
+    <string name="gamesb_morris_hand_white">Brancas:</string>
+    <string name="gamesb_morris_hand_black">Pretas:</string>
+    <string name="gamesb_morris_last_move_to">Última jogada: %1$s para %2$s</string>
+    <string name="gamesb_morris_last_move_to_take">Última jogada: %1$s para %2$s, retirando %3$s</string>
+    <string name="gamesb_morris_last_place_take">Última jogada: %1$s, retirando %2$s</string>
+    <string name="gamesb_morris_white_reduced">Ganham as brancas — as pretas ficaram com duas peças</string>
+    <string name="gamesb_morris_black_reduced">Ganham as pretas — as brancas ficaram com duas peças</string>
+    <string name="gamesb_morris_white_blocked">Ganham as brancas — as pretas ficaram sem jogadas</string>
+    <string name="gamesb_morris_black_blocked">Ganham as pretas — as brancas ficaram sem jogadas</string>
+    <string name="gamesb_morris_draw_no_mill">Empate — há muito tempo que nenhum moinho é fechado</string>
+    <plurals name="gamesb_moves_played">
+        <item quantity="one">%1$d jogada efetuada.</item>
+        <item quantity="other">%1$d jogadas efetuadas.</item>
+    </plurals>
+    <plurals name="gamesb_half_moves_played">
+        <item quantity="one">%1$d meia-jogada efetuada.</item>
+        <item quantity="other">%1$d meias-jogadas efetuadas.</item>
+    </plurals>
+    <plurals name="gamesb_klondike_won">
+        <item quantity="one">Ganhou em %1$d jogada.</item>
+        <item quantity="other">Ganhou em %1$d jogadas.</item>
+    </plurals>
+    <plurals name="gamesb_freecell_status">
+        <item quantity="one">%1$d de 52 nas fundações, %2$d célula livre.</item>
+        <item quantity="other">%1$d de 52 nas fundações, %2$d células livres.</item>
+    </plurals>
+    <plurals name="gamesb_spider_won">
+        <item quantity="one">As oito sequências completas, em %1$d jogada.</item>
+        <item quantity="other">As oito sequências completas, em %1$d jogadas.</item>
+    </plurals>
+    <plurals name="gamesb_spider_rows_left">
+        <item quantity="one">%1$d fila por distribuir</item>
+        <item quantity="other">%1$d filas por distribuir</item>
+    </plurals>
+    <plurals name="gamesb_spider_rows_left_fill">
+        <item quantity="one">%1$d fila por distribuir — preencha primeiro todas as colunas</item>
+        <item quantity="other">%1$d filas por distribuir — preencha primeiro todas as colunas</item>
+    </plurals>
+    <plurals name="gamesb_pyramid_won">
+        <item quantity="one">Pirâmide limpa em %1$d jogada.</item>
+        <item quantity="other">Pirâmide limpa em %1$d jogadas.</item>
+    </plurals>
+    <plurals name="gamesb_pyramid_stock">
+        <item quantity="one">%1$d no baralho, %2$d volta restante</item>
+        <item quantity="other">%1$d no baralho, %2$d voltas restantes</item>
+    </plurals>
+    <plurals name="gamesb_bg_worth">
+        <item quantity="one">Vale %1$d ponto.</item>
+        <item quantity="other">Vale %1$d pontos.</item>
+    </plurals>
+</resources>

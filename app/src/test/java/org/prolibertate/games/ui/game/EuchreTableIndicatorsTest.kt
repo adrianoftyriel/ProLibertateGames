@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game
 
+import org.junit.Rule
+import org.prolibertate.games.i18n.EnglishStringsRule
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -18,6 +20,9 @@ import org.prolibertate.games.game.euchre.OrderUp
 import org.prolibertate.games.game.euchre.Pass
 
 class EuchreTableIndicatorsTest {
+    @get:Rule
+    val strings = EnglishStringsRule()
+
 
     private fun initialState(seed: Long = 17L) = EuchreRules.initialState(
         TableConfig(

@@ -7,7 +7,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.prolibertate.games.i18n.EnglishStringsRule
 import org.prolibertate.games.game.GameCatalog
 import org.prolibertate.games.game.catan.CatanExpansion
 import org.prolibertate.games.game.catan.CatanOptions
@@ -20,6 +22,9 @@ import org.prolibertate.games.game.engine.PlayerSlot
 import org.prolibertate.games.game.engine.TableConfig
 
 class CatanTutorialTest {
+
+    @get:Rule
+    val strings = EnglishStringsRule()
 
     private val json = Json { encodeDefaults = true }
 

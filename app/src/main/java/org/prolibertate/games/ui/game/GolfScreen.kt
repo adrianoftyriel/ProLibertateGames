@@ -1,5 +1,9 @@
 package org.prolibertate.games.ui.game
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -50,9 +54,9 @@ import org.prolibertate.games.ui.theme.Parchment
 import org.prolibertate.games.ui.theme.WallaceGold
 
 /** What tapping one of your own cards will do once you're holding a card. */
-private enum class PlaceMode(val label: String) {
-    SWAP("Swap it in"),
-    THROW("Throw it and turn one over"),
+private enum class PlaceMode(@StringRes val labelRes: Int) {
+    SWAP(R.string.cardsa_golf_swap_it_in),
+    THROW(R.string.cardsa_golf_throw_and_flip),
 }
 
 /**
@@ -73,13 +77,13 @@ fun GolfScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.cardsa_end_game)) }
     }
     val dialogs: @Composable () -> Unit = {
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
             PatienceEndDialog(
-                what = "The game ends here. Anyone else at the table is told you have left.",
+                what = stringResource(R.string.cardsa_end_game_what),
                 onEnd = onExit,
                 onKeepPlaying = { confirmingEnd = false },
             )
@@ -92,7 +96,7 @@ fun GolfScreen(
     if (current == null) {
         ScreenScaffold(title = "Golf", onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.cardsa_dealing)) }
         }
         return
     }
@@ -127,7 +131,7 @@ fun GolfScreen(
                                 selected = mode == option,
                                 enabled = enabled,
                                 onClick = { mode = option },
-                                label = { Text(option.label) },
+                                label = { Text(stringResource(option.labelRes)) },
                             )
                         }
                     }
@@ -138,7 +142,7 @@ fun GolfScreen(
                             onClick = { controller.submit(DiscardOnly) },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("Line up the putt — throw it, keep the last card down")
+                            Text(stringResource(R.string.cardsa_golf_putt))
                         }
                     }
                 }
@@ -192,21 +196,25 @@ private fun ScoreCardDialog(
         onDismissRequest = { },
         title = {
             Text(
-                if (finalHole) "Final card" else "Hole ${state.hole + 1} of ${state.options.holes}"
+                if (finalHole) {
+                    stringResource(R.string.cardsa_golf_final_card)
+                } else {
+                    stringResource(R.string.cardsa_golf_hole_of, state.hole + 1, state.options.holes)
+                },
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    Text("Player", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                    Text("Hole", fontWeight = FontWeight.Bold)
-                    Text("  Total", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.cardsa_col_player), modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.cardsa_golf_col_hole), fontWeight = FontWeight.Bold)
+                    Text("  " + stringResource(R.string.cardsa_col_total), fontWeight = FontWeight.Bold)
                 }
                 standings.forEach { seat ->
                     val you = seat == localSeat
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = if (you) "You" else "Seat $seat",
+                            text = if (you) stringResource(R.string.cardsa_you) else stringResource(R.string.cardsa_seat_n, seat),
                             modifier = Modifier.weight(1f),
                             fontWeight = if (you) FontWeight.Bold else FontWeight.Normal,
                         )
@@ -217,9 +225,9 @@ private fun ScoreCardDialog(
                 }
                 Text(
                     text = if (finalHole) {
-                        "Lowest total wins — seat ${standings.first()} takes it."
+                        stringResource(R.string.cardsa_golf_lowest_wins_seat, standings.first())
                     } else {
-                        "Lowest total wins."
+                        stringResource(R.string.cardsa_golf_lowest_wins)
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -230,7 +238,9 @@ private fun ScoreCardDialog(
                 dismissed = true
                 if (finalHole) onExit() else onContinue()
             }) {
-                Text(if (finalHole) "Back to the menu" else "Deal the next hole")
+                Text(
+                    stringResource(if (finalHole) R.string.cardsa_back_to_menu else R.string.cardsa_golf_deal_next_hole),
+                )
             }
         },
     )
@@ -243,15 +253,19 @@ private fun ScoreLine(state: GolfState, localSeat: Int) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column {
-            Text("Hole ${state.hole + 1} of ${state.options.holes}", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.cardsa_golf_hole_of, state.hole + 1, state.options.holes), fontWeight = FontWeight.Bold)
             Text(
-                text = "Your total: ${state.scores[localSeat]} (lowest wins)",
+                text = stringResource(R.string.cardsa_golf_your_total, state.scores[localSeat]),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         state.closedBy?.let {
             Text(
-                text = if (it == localSeat) "You closed it out" else "Seat $it is out",
+                text = if (it == localSeat) {
+                    stringResource(R.string.cardsa_golf_you_closed)
+                } else {
+                    stringResource(R.string.cardsa_golf_seat_out, it)
+                },
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -272,33 +286,33 @@ private fun StockAndDiscard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Stock", style = MaterialTheme.typography.labelSmall, color = Parchment)
+            Text(stringResource(R.string.cardsa_golf_stock), style = MaterialTheme.typography.labelSmall, color = Parchment)
             // Drawing the pack rather than one back also means an empty stock
             // now looks empty, where before it showed a card that was not there.
             if (state.stock.isEmpty()) {
-                Text("empty", style = MaterialTheme.typography.labelSmall, color = Parchment.copy(alpha = 0.75f))
+                Text(stringResource(R.string.cardsa_golf_empty), style = MaterialTheme.typography.labelSmall, color = Parchment.copy(alpha = 0.75f))
             } else {
                 CardBackStack(count = state.stock.size, width = cardWidth)
             }
             if (legal.contains(DrawFromStock)) {
-                Button(onClick = { onMove(DrawFromStock) }) { Text("Draw") }
+                Button(onClick = { onMove(DrawFromStock) }) { Text(stringResource(R.string.cardsa_golf_draw)) }
             }
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Discard", style = MaterialTheme.typography.labelSmall, color = Parchment)
+            Text(stringResource(R.string.cardsa_golf_discard), style = MaterialTheme.typography.labelSmall, color = Parchment)
             CardPile(cards = state.discard, width = cardWidth)
             if (legal.contains(DrawFromDiscard)) {
-                Button(onClick = { onMove(DrawFromDiscard) }) { Text("Take") }
+                Button(onClick = { onMove(DrawFromDiscard) }) { Text(stringResource(R.string.cardsa_golf_take)) }
             }
         }
 
         state.drawn?.let { drawn ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Holding", style = MaterialTheme.typography.labelSmall, color = Parchment)
+                Text(stringResource(R.string.cardsa_golf_holding), style = MaterialTheme.typography.labelSmall, color = Parchment)
                 PlayingCardView(card = drawn, width = cardWidth, selected = true)
                 Text(
-                    text = "worth ${golfValue(drawn)}",
+                    text = stringResource(R.string.cardsa_golf_worth, golfValue(drawn)),
                     style = MaterialTheme.typography.labelSmall,
                     color = Parchment,
                 )
@@ -307,7 +321,7 @@ private fun StockAndDiscard(
 
         if (state.phase == GolfPhase.DRAW && state.turn != localSeat) {
             Text(
-                text = "Seat ${state.turn} is playing…",
+                text = stringResource(R.string.cardsa_seat_playing, state.turn),
                 color = Parchment,
             )
         }
@@ -333,18 +347,18 @@ private fun OwnGrid(
             text = when {
                 state.phase == GolfPhase.SETUP && reveals.isNotEmpty() -> {
                     val left = state.options.startingReveals - state.revealed[localSeat].count { it }
-                    "Choose $left more card(s) to look at"
+                    pluralStringResource(R.plurals.cardsa_golf_choose_more, left, left)
                 }
 
-                state.phase == GolfPhase.SETUP -> "Waiting for the others to choose…"
+                state.phase == GolfPhase.SETUP -> stringResource(R.string.cardsa_wait_others)
 
                 state.phase == GolfPhase.PLACE && mode == PlaceMode.SWAP ->
-                    "Tap a card to swap it out"
+                    stringResource(R.string.cardsa_golf_tap_swap)
 
                 state.phase == GolfPhase.PLACE ->
-                    "Tap a face-down card to turn it over"
+                    stringResource(R.string.cardsa_golf_tap_flip)
 
-                else -> "Your cards"
+                else -> stringResource(R.string.cardsa_golf_your_cards)
             },
             style = MaterialTheme.typography.labelLarge,
             color = Parchment,
@@ -423,7 +437,7 @@ private fun OpponentGrids(state: GolfState, localSeat: Int, cardWidth: Dp) {
             .forEach { seat ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Seat $seat",
+                        text = stringResource(R.string.cardsa_seat_n, seat),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (seat == state.turn) FontWeight.Bold else FontWeight.Normal,
                     )

@@ -3,7 +3,9 @@ package org.prolibertate.games.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.prolibertate.games.i18n.EnglishStringsRule
 
 /**
  * The wall between the two channels.
@@ -13,6 +15,9 @@ import org.junit.Test
  * wrong now is here.
  */
 class UpdatePolicyTest {
+
+    @get:Rule
+    val strings = EnglishStringsRule()
 
     private fun release(
         tag: String,

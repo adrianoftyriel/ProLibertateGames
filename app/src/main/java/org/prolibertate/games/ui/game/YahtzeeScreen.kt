@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
 import org.prolibertate.games.ui.LocalEndGameHandle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,8 +56,6 @@ import org.prolibertate.games.ui.common.DieTone
 import org.prolibertate.games.ui.theme.WallaceGold
 import org.prolibertate.games.ui.theme.WallaceRed
 
-private const val TITLE = "Yahtzee"
-
 /**
  * The Yahtzee card.
  *
@@ -84,13 +85,13 @@ fun YahtzeeScreen(
     var sawInProgress by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesc_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+        ScreenScaffold(title = stringResource(R.string.gamesc_title_yahtzee), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesc_setting_up)) }
             abandoned?.let { LeftCardDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) EndCardDialog(onExit) { confirmingEnd = false }
         }
@@ -115,17 +116,21 @@ fun YahtzeeScreen(
     val canRoll = legal.any { it is RollDice }
     val writable = legal.filterIsInstance<ScoreIn>().map { it.category }.toSet()
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesc_title_yahtzee), onBack = onExit, actions = endGameAction) { modifier ->
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = when {
-                    current.isOver -> "Cards full."
-                    !yours -> "Seat ${current.turn} is throwing…"
-                    !current.hasRolled -> "Your turn — throw the dice."
-                    else -> "${current.rollsLeft} throws left, or write it down."
+                    current.isOver -> stringResource(R.string.gamesc_yz_cards_full)
+                    !yours -> stringResource(R.string.gamesc_yz_seat_throwing, current.turn)
+                    !current.hasRolled -> stringResource(R.string.gamesc_yz_your_turn_throw)
+                    else -> pluralStringResource(
+                        R.plurals.gamesc_yz_throws_left,
+                        current.rollsLeft,
+                        current.rollsLeft,
+                    )
                 },
                 fontWeight = FontWeight.Bold,
             )
@@ -150,7 +155,13 @@ fun YahtzeeScreen(
                         // for them.
                     },
                 ) {
-                    Text(if (current.hasRolled) "Throw the rest" else "Throw")
+                    Text(
+                        if (current.hasRolled) {
+                            stringResource(R.string.gamesc_yz_throw_rest)
+                        } else {
+                            stringResource(R.string.gamesc_yz_throw)
+                        },
+                    )
                 }
             }
 
@@ -197,32 +208,62 @@ fun YahtzeeScreen(
 private fun StatsDialog(c: YahtzeeComparison, onLeave: () -> Unit, onClose: () -> Unit) {
     fun pct(v: Double?) = v?.let { "${(it * 100).roundToInt()}%" } ?: "—"
     val headline = when {
-        c.previousGames == 0 -> "Your first recorded game."
-        c.rank == 1 -> "A new personal best!"
-        else -> "${ordinal(c.rank)} best of ${c.gamesRanked} games."
+        c.previousGames == 0 -> stringResource(R.string.gamesc_yz_first_game)
+        c.rank == 1 -> stringResource(R.string.gamesc_yz_personal_best)
+        else -> stringResource(R.string.gamesc_yz_rank, c.rank, c.gamesRanked)
     }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Game over: ${c.current.total} points") },
+        title = {
+            Text(
+                pluralStringResource(
+                    R.plurals.gamesc_yz_stats_title,
+                    c.current.total,
+                    c.current.total,
+                ),
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(headline, fontWeight = FontWeight.Bold)
-                StatLine("", "This game", "Before")
-                StatLine("Score", "${c.current.total}", c.averageBefore?.let { "avg ${it.roundToInt()}, best ${c.bestBefore}" } ?: "—")
-                StatLine("Upper bonus", if (c.current.gotBonus) "Yes" else "No", pct(c.bonusRateBefore))
-                StatLine("Yahtzees", "${c.current.yahtzees}", "${c.yahtzeesBefore} total")
-                StatLine("Zeroed boxes", "${c.current.zeros}", "")
+                StatLine(
+                    "",
+                    stringResource(R.string.gamesc_yz_col_this_game),
+                    stringResource(R.string.gamesc_yz_col_before),
+                )
+                StatLine(
+                    stringResource(R.string.gamesc_yz_stat_score),
+                    "${c.current.total}",
+                    c.averageBefore?.let {
+                        stringResource(R.string.gamesc_yz_avg_best, it.roundToInt(), c.bestBefore ?: 0)
+                    } ?: "—",
+                )
+                StatLine(
+                    stringResource(R.string.gamesc_yz_stat_upper_bonus),
+                    if (c.current.gotBonus) stringResource(R.string.gamesc_yz_yes) else stringResource(R.string.gamesc_yz_no),
+                    pct(c.bonusRateBefore),
+                )
+                StatLine(
+                    stringResource(R.string.gamesc_yz_stat_yahtzees),
+                    "${c.current.yahtzees}",
+                    stringResource(R.string.gamesc_yz_total_n, c.yahtzeesBefore),
+                )
+                StatLine(stringResource(R.string.gamesc_yz_stat_zeroed), "${c.current.zeros}", "")
                 if (c.current.players > 1) {
-                    StatLine("Result", if (c.current.won) "Won" else "Lost", "won ${pct(c.winRateBefore)}")
+                    StatLine(
+                        stringResource(R.string.gamesc_yz_stat_result),
+                        if (c.current.won) stringResource(R.string.gamesc_yz_won) else stringResource(R.string.gamesc_yz_lost),
+                        stringResource(R.string.gamesc_yz_won_rate, pct(c.winRateBefore)),
+                    )
                 }
                 Text(
-                    "Games before this one: ${c.previousGames}",
+                    stringResource(R.string.gamesc_yz_games_before, c.previousGames),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onLeave) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onClose) { Text("Look at the card") } },
+        confirmButton = { TextButton(onClick = onLeave) { Text(stringResource(R.string.gamesc_leave_game)) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.gamesc_look_card)) } },
     )
 }
 
@@ -235,19 +276,14 @@ private fun StatLine(label: String, now: String, before: String) {
     }
 }
 
-private fun ordinal(n: Int): String {
-    val suffix = if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
-    return "$n$suffix"
-}
-
 @Composable
 private fun ZeroScoreDialog(category: YahtzeeCategory, onConfirm: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text("Score zero?") },
-        text = { Text("These dice are worth 0 in ${category.label}. Write the zero there?") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Score 0") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Choose another") } },
+        title = { Text(stringResource(R.string.gamesc_yz_zero_title)) },
+        text = { Text(stringResource(R.string.gamesc_yz_zero_body, category.label)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.gamesc_yz_zero_confirm)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.gamesc_yz_choose_another)) } },
     )
 }
 
@@ -289,7 +325,7 @@ private fun DiceRow(
                         ) {
                             if (held) {
                                 Text(
-                                    text = "HOLD",
+                                    text = stringResource(R.string.gamesc_yz_hold),
                                     color = WallaceGold,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -324,13 +360,13 @@ private fun ScoreCard(
             Column(modifier = Modifier.width(half)) {
                 CardHeader(state, localSeat)
                 CardSection(YahtzeeSection.UPPER, state, localSeat, writable, onWrite)
-                TotalRow("Bonus at 63", state.cards.map { it.upperBonus })
+                TotalRow(stringResource(R.string.gamesc_yz_bonus_at_63), state.cards.map { it.upperBonus })
             }
             Column(modifier = Modifier.width(half)) {
                 CardHeader(state, localSeat)
                 CardSection(YahtzeeSection.LOWER, state, localSeat, writable, onWrite)
                 HorizontalDivider()
-                TotalRow("Total", state.cards.indices.map { state.totalFor(it) }, bold = true)
+                TotalRow(stringResource(R.string.gamesc_yz_total), state.cards.indices.map { state.totalFor(it) }, bold = true)
             }
         }
     }
@@ -346,7 +382,11 @@ private fun CardHeader(state: YahtzeeState, localSeat: Int) {
         Text("", modifier = Modifier.weight(2f))
         state.cards.indices.forEach { seat ->
             Text(
-                text = if (seat == localSeat) "You" else "S$seat",
+                text = if (seat == localSeat) {
+                    stringResource(R.string.gamesc_yz_you)
+                } else {
+                    stringResource(R.string.gamesc_yz_seat_short, seat)
+                },
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
@@ -431,15 +471,15 @@ private fun TotalRow(label: String, values: List<Int>, bold: Boolean = false) {
 private fun EndCardDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
-        text = { Text("The game ends here. Anyone else at the table is told you have left.") },
+        title = { Text(stringResource(R.string.gamesc_end_title)) },
+        text = { Text(stringResource(R.string.gamesc_end_body_table)) },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.gamesc_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.gamesc_keep_playing)) } },
     )
 }
 
@@ -447,9 +487,9 @@ private fun EndCardDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun LeftCardDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
+        title = { Text(stringResource(R.string.gamesc_left_title)) },
         text = { Text(notice) },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the card") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave_game)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.gamesc_look_card)) } },
     )
 }

@@ -1,5 +1,7 @@
 package org.prolibertate.games.game.president
 
+import androidx.annotation.StringRes
+import org.prolibertate.games.R
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.prolibertate.games.game.cards.Card
@@ -84,7 +86,21 @@ data class PlayCards(val cards: List<Card>) : PresidentMove
 @SerialName("pass")
 data object PassTurn : PresidentMove
 
-/** Title for a finishing position, for display. */
+/** The same titles as [titleFor], as string resources for the screen. */
+@StringRes
+fun titleResFor(position: Int, playerCount: Int): Int = when {
+    position == 0 -> R.string.cardsa_president_title_president
+    position == 1 && playerCount > 3 -> R.string.cardsa_president_title_vice_president
+    position == playerCount - 1 -> R.string.cardsa_president_title_scum
+    position == playerCount - 2 && playerCount > 3 -> R.string.cardsa_president_title_vice_scum
+    else -> R.string.cardsa_president_title_citizen
+}
+
+/**
+ * Title for a finishing position in English. Kept language-neutral on purpose:
+ * it is written into the saved game log, which must not change with the UI
+ * language. The screen uses [titleResFor].
+ */
 fun titleFor(position: Int, playerCount: Int): String = when {
     position == 0 -> "President"
     position == 1 && playerCount > 3 -> "Vice President"

@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -373,7 +374,7 @@ fun MainMenuScreen(
                         IconButton(onClick = onSettings) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_ui_settings),
-                                contentDescription = "Settings",
+                                contentDescription = stringResource(R.string.common_settings),
                             )
                         }
                     },
@@ -428,7 +429,7 @@ fun MainMenuScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = "Tabletop Collection",
+                            text = stringResource(R.string.shell_tagline),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.tertiary,
                         )
@@ -439,7 +440,7 @@ fun MainMenuScreen(
                 // the app is mostly coming back to one.
                 if (hasSaved) {
                     PrimaryAction(
-                        text = "Resume game",
+                        text = stringResource(R.string.shell_resume_game),
                         iconRes = R.drawable.ic_ui_play,
                         onClick = onResume,
                     )
@@ -465,7 +466,7 @@ fun MainMenuScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Join a game nearby")
+                    Text(stringResource(R.string.shell_join_nearby))
                 }
                 // Not a game, and deliberately not in the catalogue: it keeps
                 // score for whatever is being played on the actual table.
@@ -479,7 +480,7 @@ fun MainMenuScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Scorekeeper")
+                    Text(stringResource(R.string.shell_scorekeeper))
                 }
             }
         }
@@ -545,7 +546,7 @@ fun SectionScreen(
             if (games.isNotEmpty() && children.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        text = "All ${menu.label.lowercase()}",
+                        text = stringResource(R.string.shell_all_in_menu, menu.label.lowercase()),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
@@ -603,7 +604,7 @@ private fun SectionTile(menu: GameMenu, count: Int, onClick: () -> Unit) {
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Text(
-                    text = if (count == 1) "1 game" else "$count games",
+                    text = pluralStringResource(R.plurals.shell_game_count, count, count),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 6.dp),
@@ -678,14 +679,15 @@ private fun GameTile(game: GameDescriptor, playable: Boolean, onClick: () -> Uni
             )
             val players = when {
                 // A puzzle for one, rather than "1 players".
-                game.maxPlayers == 1 -> "On your own"
-                game.minPlayers == game.maxPlayers -> "${game.minPlayers} players"
-                else -> "${game.minPlayers}–${game.maxPlayers} players"
+                game.maxPlayers == 1 -> stringResource(R.string.shell_players_solo)
+                game.minPlayers == game.maxPlayers ->
+                    pluralStringResource(R.plurals.shell_players_exact, game.minPlayers, game.minPlayers)
+                else -> stringResource(R.string.shell_players_range, game.minPlayers, game.maxPlayers)
             }
             val badgeText = when {
-                !playable -> "Coming soon"
+                !playable -> stringResource(R.string.shell_coming_soon)
                 // Playable on this dev build only; production hides it.
-                !game.available -> "Preview · $players"
+                !game.available -> stringResource(R.string.shell_preview_badge, players)
                 else -> players
             }
             Box(
@@ -732,7 +734,7 @@ fun ScreenScaffold(
                         IconButton(onClick = onBack) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_ui_back),
-                                contentDescription = "Back",
+                                contentDescription = stringResource(R.string.common_back),
                             )
                         }
                     },

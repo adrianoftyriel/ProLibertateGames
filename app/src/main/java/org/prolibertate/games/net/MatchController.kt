@@ -1,5 +1,7 @@
 package org.prolibertate.games.net
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -158,7 +160,7 @@ class MatchController<S : Any, M : Any>(
         config.seats.associate { it.seat to it.peerId }.toMutableMap()
 
     private fun nameOfPeer(peerId: String): String =
-        config.seats.firstOrNull { it.peerId == peerId }?.name ?: "the other player"
+        config.seats.firstOrNull { it.peerId == peerId }?.name ?: AppText.get(R.string.net_other_player)
 
     /**
      * Records that this table cannot be played any further.
@@ -185,7 +187,7 @@ class MatchController<S : Any, M : Any>(
                 // A table the rules will not accept is a dead end, not a reason
                 // to take the app down with it: this runs in the screen's own
                 // scope, where nothing would catch it.
-                abandon("This table could not be set up: ${error.message}")
+                abandon(AppText.get(R.string.net_table_setup_failed, error.message.orEmpty()))
                 return@launch
             }
             lock.withLock {
@@ -240,8 +242,7 @@ class MatchController<S : Any, M : Any>(
                                 state to message.legalMoves.map { rules.decodeMove(it) }
                             }.getOrNull()
                             if (decoded == null) {
-                                _notice.value =
-                                    "The host sent something this version cannot read."
+                                _notice.value = AppText.get(R.string.net_host_unreadable)
                                 return@collect
                             }
                             _state.value = decoded.first
@@ -249,7 +250,7 @@ class MatchController<S : Any, M : Any>(
                             _finished.value = rules.isFinished(decoded.first)
                         }
 
-                        is Rejected -> _notice.value = message.reason
+                        is Rejected -> _notice.value = localizedReason(message.reason)
                         is Bye -> {
                             // The link to the host has gone, either because the
                             // host left or because the link died under it. The
@@ -258,7 +259,7 @@ class MatchController<S : Any, M : Any>(
                             // the table, which gives the screen a way out to
                             // offer if getting back in does not work.
                             _legalMoves.value = emptyList()
-                            abandon("The connection to the host was lost.")
+                            abandon(AppText.get(R.string.net_host_connection_lost))
                         }
 
                         else -> Unit
@@ -351,7 +352,7 @@ class MatchController<S : Any, M : Any>(
             // position — there is nothing wrong with it — but a table that
             // cannot go on should say so rather than leave somebody waiting on a
             // move that is not coming.
-            abandon("The connection to ${nameOfPeer(connection.peerId)} was lost.")
+            abandon(AppText.get(R.string.net_peer_connection_lost, nameOfPeer(connection.peerId)))
             return
         }
         if (message is Resync) {
@@ -361,12 +362,12 @@ class MatchController<S : Any, M : Any>(
         if (message !is MoveIntent) return
         val seat = seatPeers.entries.firstOrNull { it.value == connection.peerId }?.key
         if (seat == null) {
-            connection.send(Rejected("You are not seated at this table."))
+            connection.send(Rejected(REASON_NOT_SEATED))
             return
         }
         val move = runCatching { rules.decodeMove(message.moveJson) }.getOrNull()
         if (move == null) {
-            connection.send(Rejected("Unreadable move."))
+            connection.send(Rejected(REASON_UNREADABLE_MOVE))
             return
         }
         applyIfLegal(seat, move)
@@ -381,11 +382,11 @@ class MatchController<S : Any, M : Any>(
         lock.withLock {
             val current = authoritative ?: return
             if (rules.currentSeat(current) != seat) {
-                seatPeers[seat]?.let { peers[it]?.send(Rejected("It is not your turn.")) }
+                seatPeers[seat]?.let { peers[it]?.send(Rejected(REASON_NOT_YOUR_TURN)) }
                 return
             }
             if (!rules.isLegalMove(current, seat, move)) {
-                seatPeers[seat]?.let { peers[it]?.send(Rejected("That move is not legal.")) }
+                seatPeers[seat]?.let { peers[it]?.send(Rejected(REASON_ILLEGAL_MOVE)) }
                 return
             }
             authoritative = rules.applyMove(current, seat, move)

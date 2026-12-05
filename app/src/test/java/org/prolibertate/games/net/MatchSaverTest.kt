@@ -1,5 +1,6 @@
 package org.prolibertate.games.net
 
+import org.prolibertate.games.i18n.EnglishStringsRule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,6 +32,8 @@ import java.io.File
  * what is saved is the true state, not the view a player is shown.
  */
 class MatchSaverTest {
+    @get:Rule val strings = EnglishStringsRule()
+
 
     @get:Rule
     val folder = TemporaryFolder()

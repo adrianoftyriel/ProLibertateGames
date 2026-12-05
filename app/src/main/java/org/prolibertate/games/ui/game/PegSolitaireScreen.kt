@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
 import org.prolibertate.games.ui.LocalEndGameHandle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -51,8 +54,6 @@ import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.drawWoodGrain
 import org.prolibertate.games.ui.theme.WallaceGold
 
-private const val TITLE = "Peg Solitaire"
-
 /**
  * The peg board.
  *
@@ -76,13 +77,13 @@ fun PegSolitaireScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesc_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+        ScreenScaffold(title = stringResource(R.string.gamesc_title_pegsolitaire), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesc_setting_up)) }
             abandoned?.let { LeftBoardDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) EndBoardDialog(onExit) { confirmingEnd = false }
         }
@@ -95,23 +96,29 @@ fun PegSolitaireScreen(
     val destinations = landings.map { it.to }.toSet()
     val finished = jumps.isEmpty()
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesc_title_pegsolitaire), onBack = onExit, actions = endGameAction) { modifier ->
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = when {
-                    current.solved -> "Solved, in ${current.jumps} jumps."
-                    finished -> "Stuck with ${current.remaining} pegs."
-                    selected != null -> "Tap a ringed hole to jump into it."
-                    else -> "Tap a peg that can jump."
+                    current.solved ->
+                        pluralStringResource(R.plurals.gamesc_peg_solved, current.jumps, current.jumps)
+                    finished ->
+                        pluralStringResource(R.plurals.gamesc_peg_stuck, current.remaining, current.remaining)
+                    selected != null -> stringResource(R.string.gamesc_peg_tap_hole)
+                    else -> stringResource(R.string.gamesc_peg_tap_peg)
                 },
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "${current.board.label}. ${current.remaining} pegs left, " +
-                    "${current.jumps} jumps made.",
+                text = stringResource(
+                    R.string.gamesc_peg_info,
+                    current.board.label,
+                    pluralStringResource(R.plurals.gamesc_peg_left, current.remaining, current.remaining),
+                    pluralStringResource(R.plurals.gamesc_peg_jumps_made, current.jumps, current.jumps),
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
 
@@ -137,8 +144,8 @@ fun PegSolitaireScreen(
 
             if (finished) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onRestart) { Text("Play again") }
-                    TextButton(onClick = onExit) { Text("Leave") }
+                    Button(onClick = onRestart) { Text(stringResource(R.string.gamesc_peg_play_again)) }
+                    TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave)) }
                 }
             }
 
@@ -359,15 +366,15 @@ private fun HoleView(
 private fun EndBoardDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
-        text = { Text("The board is left as it stands.") },
+        title = { Text(stringResource(R.string.gamesc_end_title)) },
+        text = { Text(stringResource(R.string.gamesc_end_body_board)) },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.gamesc_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.gamesc_keep_playing)) } },
     )
 }
 
@@ -375,9 +382,9 @@ private fun EndBoardDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun LeftBoardDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
+        title = { Text(stringResource(R.string.gamesc_left_title)) },
         text = { Text(notice) },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the board") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave_game)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.gamesc_look_board)) } },
     )
 }

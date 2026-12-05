@@ -36,8 +36,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.prolibertate.games.R
 import org.prolibertate.games.game.catan.AcceptCounter
 import org.prolibertate.games.game.catan.ActivateKnight
 import org.prolibertate.games.game.catan.BuyImprovement
@@ -150,7 +152,7 @@ fun CatanGoodsPickDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("$intro (${selection.size} of $quota chosen).")
+                Text(stringResource(R.string.katanb_chosen_suffix, intro, selection.size, quota))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -206,7 +208,7 @@ fun CatanImproveDialog(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             TrackChip(track)
                             Text(CatanText.track(track), fontWeight = FontWeight.Bold)
-                            Text("level $level of $IMPROVEMENT_MAX", style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.katanb_level_of, level, IMPROVEMENT_MAX), style = MaterialTheme.typography.labelMedium)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -230,24 +232,31 @@ fun CatanImproveDialog(
                         }
                         Text(CatanText.trackPower(track), style = MaterialTheme.typography.bodySmall)
                         if (level >= IMPROVEMENT_MAX) {
-                            Text("Fully built.", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.katanb_fully_built), style = MaterialTheme.typography.bodySmall)
                         } else {
                             val cost = CatanCk.improvementCost(state, seat, track)
                             Button(onClick = { onBuy(BuyImprovement(track)) }, enabled = track in buyable) {
                                 Text(
-                                    "${CatanCk.improvementName(track, level + 1)}: $cost " +
-                                        "${CatanText.good(Good.of(track.commodity))} (you hold $have)",
+                                    stringResource(
+                                        R.string.katanb_improve_button,
+                                        CatanCk.improvementName(track, level + 1),
+                                        cost,
+                                        CatanText.good(Good.of(track.commodity)),
+                                        have,
+                                    ),
                                 )
                             }
                             if (level + 1 == org.prolibertate.games.game.catan.METROPOLIS_LEVEL ||
                                 level + 1 == IMPROVEMENT_MAX
                             ) {
                                 Text(
-                                    if (level + 1 == IMPROVEMENT_MAX) {
-                                        "Level five takes a metropolis from a seat still on four."
-                                    } else {
-                                        "Level four earns the first metropolis in this track: two more points."
-                                    },
+                                    stringResource(
+                                        if (level + 1 == IMPROVEMENT_MAX) {
+                                            R.string.katanb_level_five_note
+                                        } else {
+                                            R.string.katanb_level_four_note
+                                        },
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                             }
@@ -257,7 +266,7 @@ fun CatanImproveDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onCancel) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.katanb_close)) } },
     )
 }
 
@@ -287,14 +296,14 @@ fun CatanProgressDialog(
 
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(entry?.let { CatanText.progress(it.card.kind) } ?: "Progress cards") },
+        title = { Text(entry?.let { CatanText.progress(it.card.kind) } ?: stringResource(R.string.katanb_progress_cards)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (entry == null) {
-                    if (hand.isEmpty()) Text("You hold no progress cards.")
+                    if (hand.isEmpty()) Text(stringResource(R.string.katanb_no_progress_cards))
                     hand.forEach { card ->
                         ProgressRow(card) { picked ->
                             val kind = picked.card.kind
@@ -314,14 +323,14 @@ fun CatanProgressDialog(
                     val plays = entry.plays
                     when {
                         kind == ProgressType.ALCHEMIST -> {
-                            Text("Production die (yellow)", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.katanb_die_production), fontWeight = FontWeight.Bold)
                             DiePicker(yellow, tone = DieTone.YELLOW) { yellow = it }
-                            Text("Progress die (red)", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.katanb_die_progress), fontWeight = FontWeight.Bold)
                             DiePicker(red, tone = DieTone.RED) { red = it }
                         }
 
                         kind == ProgressType.DESERTER || kind == ProgressType.SPY -> {
-                            Text("Choose a player:", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.katanb_choose_player), fontWeight = FontWeight.Bold)
                             plays.mapNotNull { it.target }.distinct().forEach { seat ->
                                 OutlinedButton(
                                     onClick = { plays.firstOrNull { it.target == seat }?.let(onPlay) },
@@ -331,7 +340,7 @@ fun CatanProgressDialog(
                         }
 
                         kind == ProgressType.MASTER_MERCHANT -> {
-                            Text("Choose a player with more points:", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.katanb_choose_player_more), fontWeight = FontWeight.Bold)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 plays.mapNotNull { it.target }.distinct().forEach { seat ->
                                     if (target == seat) {
@@ -343,7 +352,7 @@ fun CatanProgressDialog(
                             }
                             val seat = target
                             if (seat != null) {
-                                Text("Take:", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.katanb_take_colon), fontWeight = FontWeight.Bold)
                                 plays.filter { it.target == seat }.forEach { play ->
                                     OutlinedButton(
                                         onClick = { onPlay(play) },
@@ -354,12 +363,14 @@ fun CatanProgressDialog(
                         }
 
                         else -> {
-                            val label = when (kind) {
-                                ProgressType.COMMERCIAL_HARBOR -> "Offer which resource?"
-                                ProgressType.MERCHANT_FLEET -> "Trade which card two for one?"
-                                ProgressType.RESOURCE_MONOPOLY -> "Name a resource:"
-                                else -> "Name a commodity:"
-                            }
+                            val label = stringResource(
+                                when (kind) {
+                                    ProgressType.COMMERCIAL_HARBOR -> R.string.katanb_q_offer_resource
+                                    ProgressType.MERCHANT_FLEET -> R.string.katanb_q_two_for_one
+                                    ProgressType.RESOURCE_MONOPOLY -> R.string.katanb_q_name_resource
+                                    else -> R.string.katanb_q_name_commodity
+                                },
+                            )
                             Text(label, fontWeight = FontWeight.Bold)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -381,7 +392,7 @@ fun CatanProgressDialog(
         confirmButton = {
             if (entry != null && entry.card.kind == ProgressType.ALCHEMIST) {
                 val play = entry.plays.firstOrNull { it.dice == listOf(yellow, red) }
-                Button(onClick = { play?.let(onPlay) }, enabled = play != null) { Text("Play") }
+                Button(onClick = { play?.let(onPlay) }, enabled = play != null) { Text(stringResource(R.string.katanb_play)) }
             }
         },
         dismissButton = {
@@ -394,7 +405,7 @@ fun CatanProgressDialog(
                         target = null
                     }
                 },
-            ) { Text(if (entry == null) CatanText.CANCEL else "Back") }
+            ) { Text(if (entry == null) CatanText.CANCEL else stringResource(R.string.katanb_back)) }
         },
     )
 }
@@ -440,9 +451,9 @@ private fun ProgressRow(entry: ProgressInHand, onChoose: (ProgressInHand) -> Uni
             Text(CatanText.progressHelp(kind), style = MaterialTheme.typography.bodySmall)
         }
         if (entry.playable) {
-            Button(onClick = { onChoose(entry) }) { Text("Play") }
+            Button(onClick = { onChoose(entry) }) { Text(stringResource(R.string.katanb_play)) }
         } else {
-            Text("Not now", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.katanb_not_now), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -464,14 +475,14 @@ fun CatanKnightDialog(
     val knight = state.ck?.knights?.firstOrNull { it.vertex == vertex }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(knight?.let { CatanText.knightName(it.level) } ?: "Knight") },
+        title = { Text(knight?.let { CatanText.knightName(it.level) } ?: stringResource(R.string.katanb_knight)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (knight != null) {
                     val mood = when {
-                        !knight.active -> "Asleep. Waking it costs ${CatanText.ACTIVATE_COST}."
-                        knight.activatedTurn == state.turnNumber -> "Awake, but it woke this turn and cannot act yet."
-                        else -> "Awake and ready. It counts against the barbarians."
+                        !knight.active -> stringResource(R.string.katanb_knight_asleep, CatanText.ACTIVATE_COST)
+                        knight.activatedTurn == state.turnNumber -> stringResource(R.string.katanb_knight_just_woke)
+                        else -> stringResource(R.string.katanb_knight_ready)
                     }
                     Text(mood, style = MaterialTheme.typography.bodySmall)
                 }
@@ -479,32 +490,32 @@ fun CatanKnightDialog(
                     when (move) {
                         is ActivateKnight ->
                             Button(onClick = { onDo(move) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Wake (${CatanText.ACTIVATE_COST})")
+                                Text(stringResource(R.string.katanb_knight_wake, CatanText.ACTIVATE_COST))
                             }
 
                         is PromoteKnight ->
                             Button(onClick = { onDo(move) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Promote (${CatanText.KNIGHT_COST})")
+                                Text(stringResource(R.string.katanb_knight_promote, CatanText.KNIGHT_COST))
                             }
 
                         is MoveKnight ->
                             OutlinedButton(onClick = { onMove(move.from) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Move along your roads")
+                                Text(stringResource(R.string.katanb_knight_move))
                             }
 
                         is ChaseRobber ->
                             OutlinedButton(onClick = { onDo(move) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Chase away the robber")
+                                Text(stringResource(R.string.katanb_knight_chase))
                             }
 
                         else -> Unit
                     }
                 }
-                if (actions.isEmpty()) Text("Nothing to do with it right now.")
+                if (actions.isEmpty()) Text(stringResource(R.string.katanb_knight_idle))
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onCancel) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.katanb_close)) } },
     )
 }
 
@@ -518,10 +529,10 @@ fun CatanPickDeckDialog(legal: List<CatanMove>, onPick: (PickDeck) -> Unit) {
     val open = legal.filterIsInstance<PickDeck>()
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Draw a progress card") },
+        title = { Text(stringResource(R.string.katanb_draw_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Catan held. You tied for the strongest defence, so choose any deck.")
+                Text(stringResource(R.string.katanb_draw_body))
                 open.forEach { pick ->
                     Button(onClick = { onPick(pick) }, modifier = Modifier.fillMaxWidth()) {
                         TrackChip(pick.track)
@@ -539,13 +550,13 @@ fun CatanPickDeckDialog(legal: List<CatanMove>, onPick: (PickDeck) -> Unit) {
 fun CatanDropProgressDialog(hand: List<ProgressCard>, onDrop: (DropProgress) -> Unit) {
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Too many progress cards") },
+        title = { Text(stringResource(R.string.katanb_drop_title)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("You may keep four. Choose one to give back.")
+                Text(stringResource(R.string.katanb_drop_body))
                 hand.forEach { card ->
                     OutlinedButton(onClick = { onDrop(DropProgress(card.id)) }, modifier = Modifier.fillMaxWidth()) {
                         TrackChip(card.kind.track)
@@ -564,10 +575,10 @@ fun CatanDropProgressDialog(hand: List<ProgressCard>, onDrop: (DropProgress) -> 
 fun CatanAqueductDialog(legal: List<CatanMove>, onTake: (TakeAqueduct) -> Unit) {
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Aqueduct") },
+        title = { Text(stringResource(R.string.katanb_aqueduct_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("The dice paid you nothing. Take any resource.")
+                Text(stringResource(R.string.katanb_aqueduct_body))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -587,13 +598,13 @@ fun CatanAqueductDialog(legal: List<CatanMove>, onTake: (TakeAqueduct) -> Unit) 
 fun CatanSpyDialog(cards: List<ProgressCard>, legal: List<CatanMove>, onTake: (SpyTake) -> Unit) {
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Spy") },
+        title = { Text(stringResource(R.string.katanb_spy_title)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Choose a card to take.")
+                Text(stringResource(R.string.katanb_spy_body))
                 cards.forEach { card ->
                     val take = SpyTake(card.id)
                     OutlinedButton(
@@ -655,9 +666,9 @@ fun CatanGoodsTradeDialog(
                 if (tab == GoodsTab.BANK) {
                     val trades = CatanInteraction.goodsBankTrades(legal)
                     if (trades.isEmpty()) {
-                        Text("You do not hold enough of any one card to trade with the bank.")
+                        Text(stringResource(R.string.katanb_bank_cannot_trade_card))
                     } else {
-                        Text("Give:", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.katanb_give_colon), fontWeight = FontWeight.Bold)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -672,7 +683,7 @@ fun CatanGoodsTradeDialog(
                         }
                         val chosen = bankGive
                         if (chosen != null && chosen in trades) {
-                            Text("Get one:", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.katanb_get_one), fontWeight = FontWeight.Bold)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -684,7 +695,7 @@ fun CatanGoodsTradeDialog(
                         }
                     }
                 } else {
-                    Text("Offer to:", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.katanb_offer_to), fontWeight = FontWeight.Bold)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -773,15 +784,19 @@ fun CatanGoodsTradeResponseDialog(
 
     AlertDialog(
         onDismissRequest = {},
-        title = { Text(if (countering) "Counter-offer" else "Trade offer") },
+        title = { Text(stringResource(if (countering) R.string.katanb_counter_offer else R.string.katanb_trade_offer)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    "${seats.label(offer.by)} offers ${CatanText.goods(offer.give)} to " +
-                        "${if (offer.to == null) "the table" else "you"} for ${CatanText.goods(offer.get)}",
+                    stringResource(
+                        if (offer.to == null) R.string.katanb_goods_offer_table else R.string.katanb_goods_offer_you,
+                        seats.label(offer.by),
+                        CatanText.goods(offer.give),
+                        CatanText.goods(offer.get),
+                    ),
                 )
                 if (countering) {
                     Text(CatanText.YOU_GIVE, fontWeight = FontWeight.Bold)
@@ -790,7 +805,7 @@ fun CatanGoodsTradeResponseDialog(
                     GoodCounters(get, { CatanCk.goodsOf(state, offer.by)[it] ?: 0 }) { get = it }
                 } else if (!canAccept) {
                     Text(
-                        "You cannot accept this: one side no longer holds the cards.",
+                        stringResource(R.string.katanb_cannot_accept),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -830,18 +845,22 @@ fun CatanGoodsCounterChoiceDialog(
 ) {
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Counter-offers") },
+        title = { Text(stringResource(R.string.katanb_counter_offers)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (counters.isEmpty()) Text("None of the counter-offers can be met any more.")
+                if (counters.isEmpty()) Text(stringResource(R.string.katanb_counters_unmet))
                 counters.forEach { counter ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "${seats.label(counter.by)} would give ${CatanText.goods(counter.give)} " +
-                                "for ${CatanText.goods(counter.get)}",
+                            stringResource(
+                                R.string.katanb_goods_counter,
+                                seats.label(counter.by),
+                                CatanText.goods(counter.give),
+                                CatanText.goods(counter.get),
+                            ),
                         )
                         Button(onClick = { onTake(AcceptCounter(counter.by)) }) { Text(CatanText.ACCEPT) }
                     }

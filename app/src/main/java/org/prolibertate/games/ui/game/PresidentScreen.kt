@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
@@ -43,7 +46,7 @@ import org.prolibertate.games.game.president.PlayCards
 import org.prolibertate.games.game.president.PresidentMove
 import org.prolibertate.games.game.president.PresidentPhase
 import org.prolibertate.games.game.president.PresidentState
-import org.prolibertate.games.game.president.titleFor
+import org.prolibertate.games.game.president.titleResFor
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.PrimaryAction
 import org.prolibertate.games.ui.ScreenScaffold
@@ -72,13 +75,13 @@ fun PresidentScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.cardsa_end_game)) }
     }
     val dialogs: @Composable () -> Unit = {
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
             PatienceEndDialog(
-                what = "The game ends here. Anyone else at the table is told you have left.",
+                what = stringResource(R.string.cardsa_end_game_what),
                 onEnd = onExit,
                 onKeepPlaying = { confirmingEnd = false },
             )
@@ -87,14 +90,14 @@ fun PresidentScreen(
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = "President", onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+        ScreenScaffold(title = stringResource(R.string.cardsa_title_president), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.cardsa_dealing)) }
             dialogs()
         }
         return
     }
 
-    ScreenScaffold(title = "President", onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.cardsa_title_president), onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
         BoxWithConstraints(modifier = modifier) {
             val cardWidth = (minOf(maxWidth, maxHeight) * 0.15f).coerceIn(44.dp, 88.dp)
@@ -122,17 +125,24 @@ fun PresidentScreen(
                     }
 
                     PresidentPhase.ROUND_OVER -> Text(
-                        text = "Round over — " + current.finishedOrder
-                            .mapIndexed { position, seat ->
-                                "${titleFor(position, current.options.playerCount)}: seat $seat"
-                            }
-                            .joinToString(", "),
+                        text = stringResource(
+                            R.string.cardsa_president_round_over,
+                            current.finishedOrder
+                                .mapIndexed { position, seat ->
+                                    stringResource(
+                                        R.string.cardsa_president_finish_entry,
+                                        stringResource(titleResFor(position, current.options.playerCount)),
+                                        seat,
+                                    )
+                                }
+                                .joinToString(", "),
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                     )
 
                     PresidentPhase.GAME_OVER -> {
-                        Text("Game over.", fontWeight = FontWeight.Bold)
-                        PrimaryAction(text = "Back to the menu") { onExit() }
+                        Text(stringResource(R.string.cardsa_game_over), fontWeight = FontWeight.Bold)
+                        PrimaryAction(text = stringResource(R.string.cardsa_back_to_menu)) { onExit() }
                     }
                 }
 
@@ -149,10 +159,10 @@ private fun StandingsBar(state: PresidentState, localSeat: Int) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column {
-            Text("Round ${state.roundNumber + 1} of ${state.options.roundsToPlay}",
+            Text(stringResource(R.string.cardsa_round_of, state.roundNumber + 1, state.options.roundsToPlay),
                 fontWeight = FontWeight.Bold)
             Text(
-                text = "Your score: ${state.scores[localSeat]}",
+                text = stringResource(R.string.cardsa_your_score, state.scores[localSeat]),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -160,9 +170,16 @@ private fun StandingsBar(state: PresidentState, localSeat: Int) {
             val position = state.finishedOrder.indexOf(localSeat)
             Text(
                 text = if (position >= 0) {
-                    "You are out — ${titleFor(position, state.options.playerCount)}"
+                    stringResource(
+                        R.string.cardsa_president_you_are_out,
+                        stringResource(titleResFor(position, state.options.playerCount)),
+                    )
                 } else {
-                    "${state.hands[localSeat].size} cards in hand"
+                    pluralStringResource(
+                        R.plurals.cardsa_president_cards_in_hand,
+                        state.hands[localSeat].size,
+                        state.hands[localSeat].size,
+                    )
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -174,20 +191,20 @@ private fun StandingsBar(state: PresidentState, localSeat: Int) {
 private fun PileView(state: PresidentState, cardWidth: Dp) {
     if (state.setSize == 0) {
         Text(
-            text = "Pile is clear — anything leads",
+            text = stringResource(R.string.cardsa_president_pile_clear),
             color = MaterialTheme.colorScheme.onPrimary,
         )
         return
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = "On the pile",
+            text = stringResource(R.string.cardsa_president_on_the_pile),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onPrimary,
         )
         PileHeap(state, cardWidth)
         Text(
-            text = "Beat it with ${state.setSize} card(s)",
+            text = pluralStringResource(R.plurals.cardsa_president_beat_it, state.setSize, state.setSize),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onPrimary,
         )
@@ -321,7 +338,7 @@ private fun OpponentRow(state: PresidentState, localSeat: Int) {
                 val count = state.handCounts.getOrElse(seat) { 0 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Seat $seat",
+                        text = stringResource(R.string.cardsa_seat_n, seat),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (seat == state.turn) FontWeight.Bold else FontWeight.Normal,
                     )
@@ -329,7 +346,7 @@ private fun OpponentRow(state: PresidentState, localSeat: Int) {
                         repeat(count.coerceAtMost(6)) { CardBackView(width = 14.dp) }
                     }
                     Text(
-                        text = if (count == 0) "out" else "$count",
+                        text = if (count == 0) stringResource(R.string.cardsa_president_out) else "$count",
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -347,7 +364,11 @@ private fun PlayChoices(
 ) {
     if (legal.isEmpty()) {
         Text(
-            text = if (state.isOut(localSeat)) "You're out — watching." else "Seat ${state.turn} to play…",
+            text = if (state.isOut(localSeat)) {
+                stringResource(R.string.cardsa_president_you_out_watching)
+            } else {
+                stringResource(R.string.cardsa_seat_to_play, state.turn)
+            },
             style = MaterialTheme.typography.bodySmall,
         )
         return
@@ -358,7 +379,9 @@ private fun PlayChoices(
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            text = if (state.setSize == 0) "Lead a set" else "Play or pass",
+            text = stringResource(
+                if (state.setSize == 0) R.string.cardsa_president_lead_a_set else R.string.cardsa_president_play_or_pass,
+            ),
             fontWeight = FontWeight.Bold,
         )
         FlowRow(
@@ -376,7 +399,7 @@ private fun PlayChoices(
                 onClick = { onMove(PassTurn) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Pass")
+                Text(stringResource(R.string.cardsa_pass))
             }
         }
     }
@@ -386,7 +409,7 @@ private fun PlayChoices(
 private fun HandView(state: PresidentState, localSeat: Int, cardWidth: Dp) {
     val hand = state.hands.getOrNull(localSeat).orEmpty()
     Column {
-        Text("Your hand", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.cardsa_your_hand), style = MaterialTheme.typography.labelLarge)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

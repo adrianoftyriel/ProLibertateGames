@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.game.checkers.CheckersOutcome
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import org.prolibertate.games.ui.LocalEndGameHandle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -43,7 +46,6 @@ import org.prolibertate.games.game.checkers.BLACK_SEAT
 import org.prolibertate.games.game.checkers.CheckersMove
 import org.prolibertate.games.game.checkers.CheckersPhase
 import org.prolibertate.games.game.checkers.CheckersState
-import org.prolibertate.games.game.checkers.seatName
 import org.prolibertate.games.game.checkers.squareAt
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
@@ -85,13 +87,13 @@ fun CheckersScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesb_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+        ScreenScaffold(title = stringResource(R.string.gamesb_title_checkers), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesb_setting_up)) }
             abandoned?.let { LeftTableDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) EndGameDialog(onExit) { confirmingEnd = false }
         }
@@ -131,7 +133,7 @@ fun CheckersScreen(
         }
     }
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesb_title_checkers), onBack = onExit, actions = endGameAction) { modifier ->
         BoxWithConstraints(modifier = modifier) {
             val wide = maxWidth > maxHeight
             val side = if (wide) minOf(maxHeight, maxWidth * 0.62f) else minOf(maxWidth, maxHeight * 0.72f)
@@ -186,7 +188,13 @@ fun CheckersScreen(
     }
 }
 
-private const val TITLE = "Checkers"
+/** The text for how a game ended. The enum's own [CheckersOutcome.label] is English and is what gets saved. */
+private fun outcomeRes(outcome: CheckersOutcome): Int = when (outcome) {
+    CheckersOutcome.BLACK_WINS -> R.string.gamesb_black_wins
+    CheckersOutcome.WHITE_WINS -> R.string.gamesb_white_wins
+    CheckersOutcome.DRAW_NO_PROGRESS -> R.string.gamesb_ck_draw_no_progress
+    CheckersOutcome.DRAW_REPETITION -> R.string.gamesb_draw_repetition
+}
 
 @Composable
 private fun Board(
@@ -273,7 +281,7 @@ private fun Board(
                                 if (piece.king) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_ui_crown),
-                                        contentDescription = "King",
+                                        contentDescription = stringResource(R.string.gamesb_ck_king),
                                         tint = WallaceGold,
                                         modifier = Modifier.size(cell * 0.36f),
                                     )
@@ -300,22 +308,25 @@ private fun Status(state: CheckersState, localSeat: Int, midJump: Boolean) {
     val yours = state.turn == localSeat && state.phase == CheckersPhase.PLAYING
     Column {
         Text(
-            text = state.outcome?.label ?: when {
-                midJump -> "Keep jumping — the capture has to be finished"
-                yours -> "Your move"
-                else -> "Thinking…"
+            text = state.outcome?.let { stringResource(outcomeRes(it)) } ?: when {
+                midJump -> stringResource(R.string.gamesb_ck_keep_jumping)
+                yours -> stringResource(R.string.gamesb_your_move)
+                else -> stringResource(R.string.gamesb_thinking)
             },
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "You play ${seatName(localSeat)} · " +
-                "${state.count(localSeat)} left (${state.kings(localSeat)} crowned) " +
-                "against ${state.count(1 - localSeat)}",
+            text = stringResource(
+                if (localSeat == BLACK_SEAT) R.string.gamesb_ck_play_black else R.string.gamesb_ck_play_white,
+                state.count(localSeat),
+                state.kings(localSeat),
+                state.count(1 - localSeat),
+            ),
             style = MaterialTheme.typography.bodySmall,
         )
         if (state.phase == CheckersPhase.PLAYING) {
             Text(
-                text = "A capture must be taken when one is on the board.",
+                text = stringResource(R.string.gamesb_ck_must_capture),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -325,7 +336,7 @@ private fun Status(state: CheckersState, localSeat: Int, midJump: Boolean) {
 @Composable
 private fun MoveLog(state: CheckersState, modifier: Modifier = Modifier) {
     if (state.moveLog.isEmpty()) {
-        Text("No moves yet.", style = MaterialTheme.typography.bodySmall, modifier = modifier)
+        Text(stringResource(R.string.gamesb_no_moves_yet), style = MaterialTheme.typography.bodySmall, modifier = modifier)
         return
     }
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
@@ -342,20 +353,17 @@ private fun MoveLog(state: CheckersState, modifier: Modifier = Modifier) {
 private fun EndGameDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
+        title = { Text(stringResource(R.string.gamesb_leave_title)) },
         text = {
-            Text(
-                "This game ends here and the position is not saved. Anyone else " +
-                    "at the table is told you have left."
-            )
+            Text(stringResource(R.string.gamesb_leave_body))
         },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.gamesb_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.gamesb_keep_playing)) } },
     )
 }
 
@@ -363,10 +371,10 @@ private fun EndGameDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun LeftTableDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
-        text = { Text("$notice There are no more moves to play.") },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the board") } },
+        title = { Text(stringResource(R.string.gamesb_ended_title)) },
+        text = { Text(stringResource(R.string.gamesb_ended_body, notice)) },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave_game)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.gamesb_look_board)) } },
     )
 }
 
@@ -377,17 +385,17 @@ private fun ResultDialog(state: CheckersState, onExit: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { dismissed = true },
-        title = { Text("Game over") },
+        title = { Text(stringResource(R.string.gamesb_game_over)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(state.outcome?.label.orEmpty(), fontWeight = FontWeight.Bold)
+                Text(state.outcome?.let { stringResource(outcomeRes(it)) }.orEmpty(), fontWeight = FontWeight.Bold)
                 Text(
-                    text = "${state.moveLog.size} moves played.",
+                    text = pluralStringResource(R.plurals.gamesb_moves_played, state.moveLog.size, state.moveLog.size),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = { dismissed = true }) { Text("Look at the board") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave_game)) } },
+        dismissButton = { TextButton(onClick = { dismissed = true }) { Text(stringResource(R.string.gamesb_look_board)) } },
     )
 }

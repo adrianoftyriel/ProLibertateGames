@@ -1,5 +1,7 @@
 package org.prolibertate.games.game.tayu
 
+import org.junit.Rule
+import org.prolibertate.games.i18n.EnglishStringsRule
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -14,6 +16,8 @@ import org.junit.Test
 import kotlin.random.Random
 
 class TayuRulesTest {
+    @get:Rule val strings = EnglishStringsRule()
+
 
     private val json = Json { encodeDefaults = true }
 

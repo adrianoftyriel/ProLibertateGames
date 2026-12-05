@@ -20,6 +20,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.Rule
+import org.prolibertate.games.i18n.EnglishStringsRule
 import org.prolibertate.games.net.ScorekeeperSession.Role
 import org.prolibertate.games.score.AddRound
 import org.prolibertate.games.score.RenamePlayer
@@ -36,6 +38,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * let back in without asking, and everybody ending up looking at one sheet.
  */
 class ScorekeeperSessionTest {
+
+    @get:Rule val strings = EnglishStringsRule()
 
     private val scopes = mutableListOf<CoroutineScope>()
     private val sessions = mutableListOf<ScorekeeperSession>()

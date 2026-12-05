@@ -1,6 +1,9 @@
 package org.prolibertate.games.game.engine
 
+import androidx.annotation.StringRes
 import kotlinx.serialization.Serializable
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import kotlin.random.Random
 
 /** How well one computer seat plays. */
@@ -17,13 +20,17 @@ enum class AiLevel {
 
 /** What the person at setup chooses for the table's computer seats. */
 @Serializable
-enum class AiDifficulty(val label: String) {
-    EASY("Easy"),
-    MEDIUM("Medium"),
-    HARD("Hard"),
+enum class AiDifficulty(@StringRes val labelRes: Int) {
+    EASY(R.string.setup_ai_easy),
+    MEDIUM(R.string.setup_ai_medium),
+    HARD(R.string.setup_ai_hard),
 
     /** Each computer seat gets its own level, picked at random. */
-    MIXED("Mixed"),
+    MIXED(R.string.setup_ai_mixed),
+    ;
+
+    /** The name shown at setup, in the current language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 /**

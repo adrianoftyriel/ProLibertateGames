@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.checkers
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
+import androidx.annotation.StringRes
 import kotlinx.serialization.Serializable
 
 /**
@@ -52,10 +55,13 @@ enum class CheckersOutcome(val label: String) {
 
 /** How hard the computer thinks about it. */
 @Serializable
-enum class CheckersLevel(val label: String, val depth: Int) {
-    CASUAL("Casual", depth = 3),
-    CLUB("Club", depth = 5),
-    STRONG("Strong", depth = 7),
+enum class CheckersLevel(@StringRes private val labelRes: Int, val depth: Int) {
+    CASUAL(R.string.gamesb_level_casual, depth = 3),
+    CLUB(R.string.gamesb_level_club, depth = 5),
+    STRONG(R.string.gamesb_level_strong, depth = 7);
+
+    /** The level's name in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 @Serializable

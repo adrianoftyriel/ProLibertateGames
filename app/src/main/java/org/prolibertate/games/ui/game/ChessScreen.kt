@@ -1,5 +1,9 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.game.chess.ChessOutcome
+import org.prolibertate.games.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import org.prolibertate.games.ui.LocalEndGameHandle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -89,13 +93,13 @@ fun ChessScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesb_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = "Chess", onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+        ScreenScaffold(title = stringResource(R.string.gamesb_title_chess), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesb_setting_up)) }
             // A table that never arrives — a host that went away mid-handshake —
             // still has to be leavable.
             abandoned?.let {
@@ -126,7 +130,7 @@ fun ChessScreen(
         }
     }
 
-    ScreenScaffold(title = "Chess", onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesb_title_chess), onBack = onExit, actions = endGameAction) { modifier ->
         BoxWithConstraints(modifier = modifier) {
             val wide = maxWidth > maxHeight
             val boardSide = if (wide) {
@@ -214,20 +218,17 @@ fun ChessScreen(
 private fun ConfirmEndDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
+        title = { Text(stringResource(R.string.gamesb_leave_title)) },
         text = {
-            Text(
-                "This game ends here and the position is not saved. Anyone else " +
-                    "at the table is told you have left."
-            )
+            Text(stringResource(R.string.gamesb_leave_body))
         },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.gamesb_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.gamesb_keep_playing)) } },
     )
 }
 
@@ -236,10 +237,10 @@ private fun ConfirmEndDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun LeftTheTableDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
-        text = { Text("$notice There are no more moves to play.") },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the board") } },
+        title = { Text(stringResource(R.string.gamesb_ended_title)) },
+        text = { Text(stringResource(R.string.gamesb_ended_body, notice)) },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave_game)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.gamesb_look_board)) } },
     )
 }
 
@@ -382,22 +383,43 @@ private fun Square(
     }
 }
 
+/** The text for how a game ended. The enum's own [ChessOutcome.label] is English and is what gets saved. */
+private fun outcomeRes(outcome: ChessOutcome): Int = when (outcome) {
+    ChessOutcome.WHITE_WINS -> R.string.gamesb_chess_white_mate
+    ChessOutcome.BLACK_WINS -> R.string.gamesb_chess_black_mate
+    ChessOutcome.STALEMATE -> R.string.gamesb_chess_stalemate
+    ChessOutcome.FIFTY_MOVE -> R.string.gamesb_chess_fifty
+    ChessOutcome.REPETITION -> R.string.gamesb_draw_repetition
+    ChessOutcome.INSUFFICIENT_MATERIAL -> R.string.gamesb_chess_insufficient
+}
+
+private fun pieceNameRes(kind: PieceKind): Int = when (kind) {
+    PieceKind.PAWN -> R.string.gamesb_piece_pawn
+    PieceKind.KNIGHT -> R.string.gamesb_piece_knight
+    PieceKind.BISHOP -> R.string.gamesb_piece_bishop
+    PieceKind.ROOK -> R.string.gamesb_piece_rook
+    PieceKind.QUEEN -> R.string.gamesb_piece_queen
+    PieceKind.KING -> R.string.gamesb_piece_king
+}
+
 @Composable
 private fun StatusLine(state: ChessState, localSeat: Int) {
     val yourMove = state.turnSeat == localSeat && state.phase == ChessPhase.PLAYING
     Column {
         Text(
-            text = state.outcome?.label ?: when {
-                yourMove && ChessRules.inCheck(state) -> "You are in check"
-                yourMove -> "Your move"
-                ChessRules.inCheck(state) -> "Check"
-                else -> "Thinking…"
+            text = state.outcome?.let { stringResource(outcomeRes(it)) } ?: when {
+                yourMove && ChessRules.inCheck(state) -> stringResource(R.string.gamesb_chess_in_check)
+                yourMove -> stringResource(R.string.gamesb_your_move)
+                ChessRules.inCheck(state) -> stringResource(R.string.gamesb_chess_check)
+                else -> stringResource(R.string.gamesb_thinking)
             },
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "You play ${if (seatIsWhite(localSeat)) "White" else "Black"} · " +
-                "move ${state.fullmoveNumber}",
+            text = stringResource(
+                if (seatIsWhite(localSeat)) R.string.gamesb_chess_play_white else R.string.gamesb_chess_play_black,
+                state.fullmoveNumber,
+            ),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -407,7 +429,7 @@ private fun StatusLine(state: ChessState, localSeat: Int) {
 @Composable
 private fun MoveList(state: ChessState, modifier: Modifier = Modifier) {
     if (state.moveLog.isEmpty()) {
-        Text("No moves yet.", style = MaterialTheme.typography.bodySmall, modifier = modifier)
+        Text(stringResource(R.string.gamesb_no_moves_yet), style = MaterialTheme.typography.bodySmall, modifier = modifier)
         return
     }
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
@@ -430,7 +452,7 @@ private fun PromotionDialog(
     val order = listOf(PieceKind.QUEEN, PieceKind.ROOK, PieceKind.BISHOP, PieceKind.KNIGHT)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Promote to") },
+        title = { Text(stringResource(R.string.gamesb_chess_promote_to)) },
         text = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 order.forEach { kind ->
@@ -442,7 +464,7 @@ private fun PromotionDialog(
                     ) {
                         Image(
                             painter = painterResource(chessPieceIconRes(Piece(kind, white))),
-                            contentDescription = kind.name.lowercase(),
+                            contentDescription = stringResource(pieceNameRes(kind)),
                             modifier = Modifier.size(40.dp),
                         )
                     }
@@ -450,7 +472,7 @@ private fun PromotionDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.gamesb_cancel)) }
         },
     )
 }
@@ -462,23 +484,23 @@ private fun ResultDialog(state: ChessState, onExit: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { dismissed = true },
-        title = { Text("Game over") },
+        title = { Text(stringResource(R.string.gamesb_game_over)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(state.outcome?.label.orEmpty(), fontWeight = FontWeight.Bold)
+                Text(state.outcome?.let { stringResource(outcomeRes(it)) }.orEmpty(), fontWeight = FontWeight.Bold)
                 state.lastMove?.let {
                     Text(
-                        text = "Last move ${state.moveLog.lastOrNull() ?: squareName(it.to)}",
+                        text = stringResource(R.string.gamesb_last_move, state.moveLog.lastOrNull() ?: squareName(it.to)),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 Text(
-                    text = "${state.moveLog.size} half-moves played.",
+                    text = pluralStringResource(R.plurals.gamesb_half_moves_played, state.moveLog.size, state.moveLog.size),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = { dismissed = true }) { Text("Look at the board") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave_game)) } },
+        dismissButton = { TextButton(onClick = { dismissed = true }) { Text(stringResource(R.string.gamesb_look_board)) } },
     )
 }

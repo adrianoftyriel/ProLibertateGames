@@ -1,5 +1,9 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.game.backgammon.BackgammonOutcome
+import org.prolibertate.games.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import org.prolibertate.games.ui.LocalEndGameHandle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -48,7 +52,6 @@ import org.prolibertate.games.game.backgammon.BackgammonState
 import org.prolibertate.games.game.backgammon.CHECKERS
 import org.prolibertate.games.game.backgammon.WHITE_SEAT
 import org.prolibertate.games.game.backgammon.other
-import org.prolibertate.games.game.backgammon.seatName
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.DieFaceView
@@ -89,13 +92,13 @@ fun BackgammonScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesb_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+        ScreenScaffold(title = stringResource(R.string.gamesb_title_backgammon), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesb_setting_up)) }
             abandoned?.let { LeftBoardDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) LeaveDialog(onExit) { confirmingEnd = false }
         }
@@ -134,7 +137,7 @@ fun BackgammonScreen(
         }
     }
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesb_title_backgammon), onBack = onExit, actions = endGameAction) { modifier ->
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Status(current, localSeat)
             DiceRow(current)
@@ -165,23 +168,34 @@ fun BackgammonScreen(
     }
 }
 
-private const val TITLE = "Backgammon"
+/** The text for how a game ended. The enum's own [BackgammonOutcome.label] is English and is what gets saved. */
+private fun outcomeRes(outcome: BackgammonOutcome): Int = when (outcome) {
+    BackgammonOutcome.WHITE_SINGLE -> R.string.gamesb_white_wins
+    BackgammonOutcome.WHITE_GAMMON -> R.string.gamesb_bg_white_gammon
+    BackgammonOutcome.WHITE_BACKGAMMON -> R.string.gamesb_bg_white_backgammon
+    BackgammonOutcome.BLACK_SINGLE -> R.string.gamesb_black_wins
+    BackgammonOutcome.BLACK_GAMMON -> R.string.gamesb_bg_black_gammon
+    BackgammonOutcome.BLACK_BACKGAMMON -> R.string.gamesb_bg_black_backgammon
+}
 
 @Composable
 private fun Status(state: BackgammonState, localSeat: Int) {
     val yours = state.turn == localSeat && state.phase == BackgammonPhase.PLAYING
     Column {
         Text(
-            text = state.outcome?.label ?: when {
-                yours && state.bar[localSeat] > 0 -> "Come in off the bar"
-                yours -> "Your roll to play"
-                else -> "Thinking…"
+            text = state.outcome?.let { stringResource(outcomeRes(it)) } ?: when {
+                yours && state.bar[localSeat] > 0 -> stringResource(R.string.gamesb_bg_come_in)
+                yours -> stringResource(R.string.gamesb_bg_your_roll)
+                else -> stringResource(R.string.gamesb_thinking)
             },
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "You play ${seatName(localSeat)} · " +
-                "${state.pipCount(localSeat)} pips against ${state.pipCount(other(localSeat))}",
+            text = stringResource(
+                if (localSeat == WHITE_SEAT) R.string.gamesb_bg_play_white else R.string.gamesb_bg_play_black,
+                state.pipCount(localSeat),
+                state.pipCount(other(localSeat)),
+            ),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -500,7 +514,7 @@ private fun OffAndBar(state: BackgammonState, localSeat: Int, onBarTapped: () ->
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TextButton(onClick = onBarTapped, enabled = state.bar[localSeat] > 0) {
-            Text("Bar: ${state.bar[localSeat]}")
+            Text(stringResource(R.string.gamesb_bg_bar, state.bar[localSeat]))
         }
         Row(
             modifier = Modifier.weight(1f),
@@ -509,7 +523,7 @@ private fun OffAndBar(state: BackgammonState, localSeat: Int, onBarTapped: () ->
         ) {
             BearOffTray(count = youOff, light = localSeat == WHITE_SEAT)
             Text(
-                text = "Off: $youOff / $CHECKERS · them $themOff",
+                text = stringResource(R.string.gamesb_bg_off, youOff, CHECKERS, themOff),
                 style = MaterialTheme.typography.bodySmall,
             )
             Spacer(modifier = Modifier.weight(1f))
@@ -552,20 +566,17 @@ private fun BearOffTray(count: Int, light: Boolean) {
 private fun LeaveDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
+        title = { Text(stringResource(R.string.gamesb_leave_title)) },
         text = {
-            Text(
-                "This game ends here and the position is not saved. Anyone else " +
-                    "at the table is told you have left."
-            )
+            Text(stringResource(R.string.gamesb_leave_body))
         },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.gamesb_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.gamesb_keep_playing)) } },
     )
 }
 
@@ -573,10 +584,10 @@ private fun LeaveDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun LeftBoardDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
-        text = { Text("$notice There are no more moves to play.") },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the board") } },
+        title = { Text(stringResource(R.string.gamesb_ended_title)) },
+        text = { Text(stringResource(R.string.gamesb_ended_body, notice)) },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave_game)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.gamesb_look_board)) } },
     )
 }
 
@@ -587,19 +598,19 @@ private fun ResultDialog(state: BackgammonState, onExit: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { dismissed = true },
-        title = { Text("Game over") },
+        title = { Text(stringResource(R.string.gamesb_game_over)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(state.outcome?.label.orEmpty(), fontWeight = FontWeight.Bold)
+                Text(state.outcome?.let { stringResource(outcomeRes(it)) }.orEmpty(), fontWeight = FontWeight.Bold)
                 state.outcome?.let {
                     Text(
-                        text = "Worth ${it.points} point${if (it.points == 1) "" else "s"}.",
+                        text = pluralStringResource(R.plurals.gamesb_bg_worth, it.points, it.points),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = { dismissed = true }) { Text("Look at the board") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave_game)) } },
+        dismissButton = { TextButton(onClick = { dismissed = true }) { Text(stringResource(R.string.gamesb_look_board)) } },
     )
 }

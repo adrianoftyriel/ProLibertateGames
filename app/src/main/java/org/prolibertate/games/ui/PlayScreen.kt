@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui
 
+import org.prolibertate.games.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -748,7 +750,7 @@ fun PlayScreen(
                 )
             }
 
-            else -> Text("That game isn't playable yet.")
+            else -> Text(stringResource(R.string.shell_not_playable))
         }
     }
 }

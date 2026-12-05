@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game.catan
 
+import org.junit.Rule
+import org.prolibertate.games.i18n.EnglishStringsRule
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -29,6 +31,9 @@ import org.prolibertate.games.game.engine.PlayerSlot
 import org.prolibertate.games.game.engine.TableConfig
 
 class CatanTbInteractionTest {
+    @get:Rule
+    val strings = EnglishStringsRule()
+
 
     private val json = Json { encodeDefaults = true }
 

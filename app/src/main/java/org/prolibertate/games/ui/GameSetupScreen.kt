@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.encodeToString
@@ -202,7 +205,7 @@ fun GameSetupScreen(
             }
 
             HorizontalDivider()
-            Text("House rules", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.setup_house_rules), fontWeight = FontWeight.Bold)
 
             when (descriptor.id) {
                 GameCatalog.EUCHRE -> EuchreOptionsEditor(euchre) { euchre = it }
@@ -259,7 +262,7 @@ fun GameSetupScreen(
 
                 GameCatalog.CATAN -> CatanOptionsEditor(catan) { catan = it }
 
-                else -> Text("No options yet for this game.")
+                else -> Text(stringResource(R.string.setup_no_options))
             }
 
             HorizontalDivider()
@@ -267,29 +270,26 @@ fun GameSetupScreen(
             // could join, so it is offered as itself rather than as a table
             // with every other chair filled by the computer.
             val solo = seatCount == 1
-            Text(if (solo) "On your own" else "Opponents", fontWeight = FontWeight.Bold)
             Text(
-                text = if (solo) {
-                    "A puzzle for one. There is nobody to wait for and nothing to host."
-                } else {
-                    "Play now and every other seat is taken by the computer. Host a game " +
-                        "instead and people can claim those seats as they join — whatever is " +
-                        "still empty when you start stays computer-controlled."
-                },
+                stringResource(if (solo) R.string.setup_on_your_own else R.string.setup_opponents),
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(if (solo) R.string.setup_solo_note else R.string.setup_table_note),
                 style = MaterialTheme.typography.bodySmall,
             )
 
             if (!solo) {
                 ChipRow(
-                    label = "Computer difficulty",
+                    label = stringResource(R.string.setup_computer_difficulty),
                     values = AiDifficulty.entries.toList(),
                     selected = aiDifficulty,
-                    display = { it.label },
+                    display = { stringResource(it.labelRes) },
                     onSelect = { aiDifficulty = it },
                 )
                 if (aiDifficulty == AiDifficulty.MIXED) {
                     Text(
-                        "Each computer player gets its own level.",
+                        stringResource(R.string.setup_mixed_note),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -305,12 +305,12 @@ fun GameSetupScreen(
             }
             if (saved != null) {
                 Text(
-                    "Starting a new game replaces the one in progress.",
+                    stringResource(R.string.setup_replaces_saved),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             PrimaryAction(
-                text = if (solo) "Play" else "Play against the computer",
+                text = stringResource(if (solo) R.string.setup_play else R.string.setup_play_computer),
                 iconRes = R.drawable.ic_ui_play,
             ) {
                 onPlayOffline(
@@ -329,7 +329,7 @@ fun GameSetupScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Host a game for others to join")
+                    Text(stringResource(R.string.setup_host))
                 }
             }
         }
@@ -476,23 +476,27 @@ internal fun catanToggleExpansion(options: CatanOptions, expansion: CatanExpansi
     )
 }
 
-private fun catanExpansionName(expansion: CatanExpansion): String = when (expansion) {
-    CatanExpansion.CITIES_AND_KNIGHTS -> "Cities & Knights"
-    CatanExpansion.SEAFARERS -> "Seafarers"
-    CatanExpansion.TRADERS_AND_BARBARIANS -> "Traders & Barbarians"
+@StringRes
+private fun catanExpansionNameRes(expansion: CatanExpansion): Int = when (expansion) {
+    CatanExpansion.CITIES_AND_KNIGHTS -> R.string.setup_catan_ck
+    CatanExpansion.SEAFARERS -> R.string.setup_catan_seafarers
+    CatanExpansion.TRADERS_AND_BARBARIANS -> R.string.setup_catan_tb
 }
 
-private fun catanExpansionBlurb(expansion: CatanExpansion): String = when (expansion) {
-    CatanExpansion.CITIES_AND_KNIGHTS ->
-        "Cities make commodities, knights hold off the barbarians, and improvements earn progress " +
-            "cards and metropolises. No development cards; the robber sleeps until the first attack."
-    CatanExpansion.SEAFARERS ->
-        "Build ships to reach new islands. Gold fields pay any resource, a pirate guards the sea, " +
-            "and the first settlement on each new island scores two extra points."
-    CatanExpansion.TRADERS_AND_BARBARIANS ->
-        "Five scenarios (Fishermen, Rivers, Caravans, Barbarian Attack, Traders & Barbarians) " +
-            "plus four modular variants including Event Cards and Katan for Two."
+@StringRes
+private fun catanExpansionBlurbRes(expansion: CatanExpansion): Int = when (expansion) {
+    CatanExpansion.CITIES_AND_KNIGHTS -> R.string.setup_catan_ck_blurb
+    CatanExpansion.SEAFARERS -> R.string.setup_catan_seafarers_blurb
+    CatanExpansion.TRADERS_AND_BARBARIANS -> R.string.setup_catan_tb_blurb
 }
+
+@Composable
+private fun tayuLevelName(level: TayuLevel): String = stringResource(
+    when (level) {
+        TayuLevel.GENTLE -> R.string.setup_tayu_gentle
+        TayuLevel.FULL -> R.string.setup_tayu_full
+    },
+)
 
 @Composable
 private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -> Unit) {
@@ -501,8 +505,8 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CatanExpansion.entries.forEach { expansion ->
             ToggleRow(
-                title = catanExpansionName(expansion),
-                subtitle = catanExpansionBlurb(expansion),
+                title = stringResource(catanExpansionNameRes(expansion)),
+                subtitle = stringResource(catanExpansionBlurbRes(expansion)),
                 checked = expansion in options.expansions,
                 onChange = { onChange(catanToggleExpansion(options, expansion, it)) },
             )
@@ -510,7 +514,7 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
         if (options.tradersAndBarbarians) {
             if (!options.seafarers && !options.citiesAndKnights) {
                 ChipRow(
-                    label = "Scenario",
+                    label = stringResource(R.string.setup_label_scenario),
                     values = TbScenario.entries,
                     selected = options.tbScenario,
                     display = { it.title },
@@ -529,7 +533,10 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
                 Text(options.tbScenario.blurb, style = MaterialTheme.typography.bodySmall)
             } else {
                 Text(
-                    "Combined with ${if (options.seafarers) "Seafarers" else "Cities & Knights"}: Traders & Barbarians runs in Variants-only mode.",
+                    stringResource(
+                        R.string.setup_catan_combined,
+                        stringResource(if (options.seafarers) R.string.setup_catan_seafarers else R.string.setup_catan_ck),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -551,7 +558,7 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
         }
         if (options.seafarers) {
             ChipRow(
-                label = "Map",
+                label = stringResource(R.string.setup_label_map),
                 values = SeaScenario.entries,
                 selected = options.scenario,
                 display = { it.title },
@@ -560,7 +567,7 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
             Text(options.scenario.blurb, style = MaterialTheme.typography.bodySmall)
         } else if (!options.tradersAndBarbarians || options.tbScenario == TbScenario.NONE) {
             ChipRow(
-                label = "Island",
+                label = stringResource(R.string.setup_label_island),
                 values = BaseScenario.entries,
                 selected = options.baseScenario,
                 display = { it.title },
@@ -570,28 +577,28 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
         }
         if (!options.twoPlayer) {
             ChipRow(
-                label = "Players",
+                label = stringResource(R.string.setup_label_players),
                 values = listOf(3, 4),
                 selected = options.playerCount,
-                display = { "$it players" },
+                display = { pluralStringResource(R.plurals.setup_n_players, it, it) },
                 onSelect = { onChange(options.copy(playerCount = it)) },
             )
         }
         ChipRow(
-            label = "Game to",
+            label = stringResource(R.string.setup_label_game_to),
             values = catanPointsChoices(options.expansions, options.tbScenario),
             selected = options.pointsToWin,
-            display = { "$it points" },
+            display = { pluralStringResource(R.plurals.setup_n_points, it, it) },
             onSelect = { onChange(options.copy(pointsToWin = it)) },
         )
         ToggleRow(
-            title = "Guided tutorial",
-            subtitle = "Show an introductory walkthrough and contextual tips for this game's rules.",
+            title = stringResource(R.string.setup_catan_tutorial),
+            subtitle = stringResource(R.string.setup_catan_tutorial_sub),
             checked = options.tutorial,
             onChange = { onChange(options.copy(tutorial = it)) },
         )
         OutlinedButton(onClick = { showRules = true }) {
-            Text("Rules reference")
+            Text(stringResource(R.string.setup_catan_rules_ref))
         }
     }
 
@@ -604,28 +611,28 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
 private fun EuchreOptionsEditor(options: EuchreOptions, onChange: (EuchreOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Deck",
+            label = stringResource(R.string.setup_label_deck),
             values = listOf(24, 32),
             selected = options.deckSize,
-            display = { "$it cards" },
+            display = { pluralStringResource(R.plurals.setup_n_cards, it, it) },
             onSelect = { onChange(options.copy(deckSize = it)) },
         )
         ChipRow(
-            label = "Game to",
+            label = stringResource(R.string.setup_label_game_to),
             values = listOf(10, 11, 15),
             selected = options.pointsToWin,
-            display = { "$it points" },
+            display = { pluralStringResource(R.plurals.setup_n_points, it, it) },
             onSelect = { onChange(options.copy(pointsToWin = it)) },
         )
         ToggleRow(
-            title = "Stick the dealer",
-            subtitle = "If everyone passes twice, the dealer must name trump",
+            title = stringResource(R.string.setup_stick_dealer),
+            subtitle = stringResource(R.string.setup_stick_dealer_sub),
             checked = options.stickTheDealer,
             onChange = { onChange(options.copy(stickTheDealer = it)) },
         )
         ToggleRow(
-            title = "Allow going alone",
-            subtitle = "A maker may sit their partner out for a bigger score",
+            title = stringResource(R.string.setup_going_alone),
+            subtitle = stringResource(R.string.setup_going_alone_sub),
             checked = options.allowGoingAlone,
             onChange = { onChange(options.copy(allowGoingAlone = it)) },
         )
@@ -636,37 +643,37 @@ private fun EuchreOptionsEditor(options: EuchreOptions, onChange: (EuchreOptions
 private fun SequenceOptionsEditor(options: SequenceOptions, onChange: (SequenceOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Teams",
+            label = stringResource(R.string.setup_label_teams),
             values = listOf(2, 3),
             selected = options.teamCount,
-            display = { "$it teams" },
+            display = { pluralStringResource(R.plurals.setup_n_teams, it, it) },
             onSelect = { teams ->
                 // Three teams race to a single sequence; two teams need two.
                 onChange(options.copy(teamCount = teams, sequencesToWin = if (teams == 3) 1 else 2))
             },
         )
         ChipRow(
-            label = "Players per team",
+            label = stringResource(R.string.setup_label_players_per_team),
             values = listOf(1, 2, 3, 4),
             selected = options.playersPerTeam,
             display = { "$it" },
             onSelect = { onChange(options.copy(playersPerTeam = it)) },
         )
         ChipRow(
-            label = "Sequences to win",
+            label = stringResource(R.string.setup_label_sequences_to_win),
             values = listOf(1, 2, 3),
             selected = options.sequencesToWin,
             display = { "$it" },
             onSelect = { onChange(options.copy(sequencesToWin = it)) },
         )
         ToggleRow(
-            title = "Dead card exchange",
-            subtitle = "Swap a card whose squares are both already taken",
+            title = stringResource(R.string.setup_dead_card),
+            subtitle = stringResource(R.string.setup_dead_card_sub),
             checked = options.deadCardExchange,
             onChange = { onChange(options.copy(deadCardExchange = it)) },
         )
         Text(
-            text = "${options.playerCount} players in total.",
+            text = pluralStringResource(R.plurals.setup_players_in_total, options.playerCount, options.playerCount),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -679,34 +686,34 @@ private fun PresidentOptionsEditor(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Players",
+            label = stringResource(R.string.setup_label_players),
             values = listOf(3, 4, 5, 6, 7),
             selected = options.playerCount,
             display = { "$it" },
             onSelect = { onChange(options.copy(playerCount = it)) },
         )
         ChipRow(
-            label = "Rounds",
+            label = stringResource(R.string.setup_label_rounds),
             values = listOf(3, 5, 7),
             selected = options.roundsToPlay,
             display = { "$it" },
             onSelect = { onChange(options.copy(roundsToPlay = it)) },
         )
         ToggleRow(
-            title = "Twos clear the pile",
-            subtitle = "A two beats anything and takes the pile down",
+            title = stringResource(R.string.setup_twos_clear),
+            subtitle = stringResource(R.string.setup_twos_clear_sub),
             checked = options.twosClear,
             onChange = { onChange(options.copy(twosClear = it)) },
         )
         ToggleRow(
-            title = "Four of a kind bombs",
-            subtitle = "Four matching cards beat anything, whatever the pile",
+            title = stringResource(R.string.setup_four_bomb),
+            subtitle = stringResource(R.string.setup_four_bomb_sub),
             checked = options.fourOfAKindBomb,
             onChange = { onChange(options.copy(fourOfAKindBomb = it)) },
         )
         ToggleRow(
-            title = "Card exchange",
-            subtitle = "After each round the Scum hands their best cards to the President",
+            title = stringResource(R.string.setup_card_exchange),
+            subtitle = stringResource(R.string.setup_card_exchange_sub),
             checked = options.cardExchange,
             onChange = { onChange(options.copy(cardExchange = it)) },
         )
@@ -717,14 +724,14 @@ private fun PresidentOptionsEditor(
 private fun GolfOptionsEditor(options: GolfOptions, onChange: (GolfOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Players",
+            label = stringResource(R.string.setup_label_players),
             values = listOf(2, 3, 4, 5, 6),
             selected = options.playerCount,
             display = { "$it" },
             onSelect = { onChange(options.copy(playerCount = it)) },
         )
         ChipRow(
-            label = "Cards each",
+            label = stringResource(R.string.setup_label_cards_each),
             values = listOf(4, 6, 8, 9),
             selected = options.gridSize,
             display = { "$it" },
@@ -739,29 +746,31 @@ private fun GolfOptionsEditor(options: GolfOptions, onChange: (GolfOptions) -> U
             },
         )
         ChipRow(
-            label = "Holes",
+            label = stringResource(R.string.setup_label_holes),
             values = listOf(3, 6, 9),
             selected = options.holes,
             display = { "$it" },
             onSelect = { onChange(options.copy(holes = it)) },
         )
         ChipRow(
-            label = "Seen at the start",
+            label = stringResource(R.string.setup_label_seen_at_start),
             values = (0..options.gridSize).toList(),
             selected = options.startingReveals,
             display = { "$it" },
             onSelect = { onChange(options.copy(startingReveals = it)) },
         )
         ToggleRow(
-            title = "Line up the final putt",
-            subtitle = "Throw a drawn card away without turning your last card over, " +
-                "rather than being forced to close the hole",
+            title = stringResource(R.string.setup_final_putt),
+            subtitle = stringResource(R.string.setup_final_putt_sub),
             checked = options.lineUpFinalPutt,
             onChange = { onChange(options.copy(lineUpFinalPutt = it)) },
         )
         Text(
-            text = "${options.rows} rows of ${options.cols}. Matching columns cancel out" +
-                if (options.gridSize == 9) ", and so do matching rows." else ".",
+            text = stringResource(
+                if (options.gridSize == 9) R.string.setup_golf_note_rows else R.string.setup_golf_note,
+                options.rows,
+                options.cols,
+            ),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -771,17 +780,17 @@ private fun GolfOptionsEditor(options: GolfOptions, onChange: (GolfOptions) -> U
 private fun KaiserOptionsEditor(options: KaiserOptions, onChange: (KaiserOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Lowest opening bid",
+            label = stringResource(R.string.setup_label_lowest_bid),
             values = listOf(5, 6, 7, 8),
             selected = options.minimumBid,
             display = { "$it" },
             onSelect = { onChange(options.copy(minimumBid = it)) },
         )
         ChipRow(
-            label = "Game to",
+            label = stringResource(R.string.setup_label_game_to),
             values = listOf(32, 52, 62),
             selected = options.pointsToWin,
-            display = { "$it points" },
+            display = { pluralStringResource(R.plurals.setup_n_points, it, it) },
             onSelect = { target ->
                 // The floor moves with the target: a long game needs a long
                 // rope before a team that keeps going down is written off.
@@ -789,14 +798,13 @@ private fun KaiserOptionsEditor(options: KaiserOptions, onChange: (KaiserOptions
             },
         )
         ToggleRow(
-            title = "No-trump bids",
-            subtitle = "Pays double, and costs double when it goes down",
+            title = stringResource(R.string.setup_no_trump),
+            subtitle = stringResource(R.string.setup_no_trump_sub),
             checked = options.allowNoTrump,
             onChange = { onChange(options.copy(allowNoTrump = it)) },
         )
         Text(
-            text = "Four players in two partnerships. The 5♥ is worth five and the 3♠ " +
-                "costs three, so a hand is worth ten points in all.",
+            text = stringResource(R.string.setup_kaiser_note),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -809,35 +817,34 @@ private fun CrazyEightsOptionsEditor(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Players",
+            label = stringResource(R.string.setup_label_players),
             values = listOf(2, 3, 4, 5, 6),
             selected = options.playerCount,
             display = { "$it" },
             onSelect = { onChange(options.copy(playerCount = it)) },
         )
         ChipRow(
-            label = "Cards each",
+            label = stringResource(R.string.setup_label_cards_each),
             values = listOf(0, 5, 7, 9),
             selected = options.startingHand,
-            display = { if (it == 0) "standard" else "$it" },
+            display = { if (it == 0) stringResource(R.string.setup_standard) else "$it" },
             onSelect = { onChange(options.copy(startingHand = it)) },
         )
         ChipRow(
-            label = "Rounds",
+            label = stringResource(R.string.setup_label_rounds),
             values = listOf(1, 3, 5),
             selected = options.roundsToPlay,
             display = { "$it" },
             onSelect = { onChange(options.copy(roundsToPlay = it)) },
         )
         ToggleRow(
-            title = "Draw until you can play",
-            subtitle = "Otherwise you draw a single card and the turn passes on",
+            title = stringResource(R.string.setup_draw_until_play),
+            subtitle = stringResource(R.string.setup_draw_until_play_sub),
             checked = options.drawUntilPlayable,
             onChange = { onChange(options.copy(drawUntilPlayable = it)) },
         )
         Text(
-            text = "Standard is seven cards heads-up and five otherwise. Eights are wild " +
-                "and cost fifty if you are caught holding one.",
+            text = stringResource(R.string.setup_crazy8_note),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -847,41 +854,39 @@ private fun CrazyEightsOptionsEditor(
 private fun CribbageOptionsEditor(options: CribbageOptions, onChange: (CribbageOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Players",
+            label = stringResource(R.string.setup_label_players),
             values = listOf(2, 3, 4),
             selected = options.playerCount,
             display = { count ->
                 when (count) {
-                    2 -> "2, head to head"
-                    3 -> "3, every hand for itself"
-                    else -> "4, in partnerships"
+                    2 -> stringResource(R.string.setup_players_2)
+                    3 -> stringResource(R.string.setup_players_3_each)
+                    else -> stringResource(R.string.setup_players_4_partners)
                 }
             },
             onSelect = { onChange(options.copy(playerCount = it)) },
         )
         ChipRow(
-            label = "Game to",
+            label = stringResource(R.string.setup_label_game_to),
             values = listOf(61, 121),
             selected = options.pointsToWin,
-            display = { if (it == 61) "61, once round" else "121, twice round" },
+            display = {
+                if (it == 61) stringResource(R.string.setup_target_61) else stringResource(R.string.setup_target_121)
+            },
             onSelect = { onChange(options.copy(pointsToWin = it)) },
         )
         ToggleRow(
-            title = "Call the skunk",
-            subtitle = "Say so at the finish when the loser never got off the second street",
+            title = stringResource(R.string.setup_skunk),
+            subtitle = stringResource(R.string.setup_skunk_sub),
             checked = options.countSkunks,
             onChange = { onChange(options.copy(countSkunks = it)) },
         )
-        val shortCrib = if (options.playerCount == 3) {
-            ", with a fourth dealt straight into it"
-        } else {
-            ""
-        }
         Text(
-            text = "${options.dealSize} cards each, and everyone lays " +
-                "${options.layAwaySize} away to the dealer's crib$shortCrib. Hands are " +
-                "counted from the dealer's left, so a game can be won before the " +
-                "dealer counts at all.",
+            text = stringResource(
+                if (options.playerCount == 3) R.string.setup_cribbage_note_short else R.string.setup_cribbage_note,
+                options.dealSize,
+                options.layAwaySize,
+            ),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -891,28 +896,27 @@ private fun CribbageOptionsEditor(options: CribbageOptions, onChange: (CribbageO
 private fun WizardOptionsEditor(options: WizardOptions, onChange: (WizardOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Players",
+            label = stringResource(R.string.setup_label_players),
             values = listOf(3, 4, 5, 6),
             selected = options.playerCount,
             display = { "$it" },
             onSelect = { onChange(options.copy(playerCount = it)) },
         )
         ChipRow(
-            label = "Rounds",
+            label = stringResource(R.string.setup_label_rounds),
             values = listOf(0, 5, 10),
             selected = options.rounds,
-            display = { if (it == 0) "full game" else "$it" },
+            display = { if (it == 0) stringResource(R.string.setup_full_game) else "$it" },
             onSelect = { onChange(options.copy(rounds = it)) },
         )
         ToggleRow(
-            title = "Screw the dealer",
-            subtitle = "The dealer may not make the bids add up, so somebody always misses",
+            title = stringResource(R.string.setup_screw_dealer),
+            subtitle = stringResource(R.string.setup_screw_dealer_sub),
             checked = options.screwTheDealer,
             onChange = { onChange(options.copy(screwTheDealer = it)) },
         )
         Text(
-            text = "A full game deals the whole sixty-card pack out: " +
-                "${options.totalRounds()} rounds at this table.",
+            text = stringResource(R.string.setup_wizard_note, options.totalRounds()),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -927,27 +931,26 @@ private fun ChessOptionsEditor(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "You play",
+            label = stringResource(R.string.setup_label_you_play),
             values = listOf(true, false),
             selected = playWhite,
-            display = { if (it) "White" else "Black" },
+            display = { if (it) stringResource(R.string.setup_white) else stringResource(R.string.setup_black) },
             onSelect = onColour,
         )
         ToggleRow(
-            title = "Fifty-move rule",
-            subtitle = "Fifty moves each with no capture and no pawn move is a draw",
+            title = stringResource(R.string.setup_fifty_move),
+            subtitle = stringResource(R.string.setup_fifty_move_sub),
             checked = options.fiftyMoveRule,
             onChange = { onChange(options.copy(fiftyMoveRule = it)) },
         )
         ToggleRow(
-            title = "Threefold repetition",
-            subtitle = "The same position three times over is a draw",
+            title = stringResource(R.string.setup_threefold),
+            subtitle = stringResource(R.string.setup_threefold_sub),
             checked = options.threefoldRepetition,
             onChange = { onChange(options.copy(threefoldRepetition = it)) },
         )
         Text(
-            text = "Full rules: castling, en passant, promotion, stalemate, and a draw " +
-                "when neither side has enough material to mate.",
+            text = stringResource(R.string.setup_chess_note),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -957,28 +960,25 @@ private fun ChessOptionsEditor(
 private fun CheckersOptionsEditor(options: CheckersOptions, onChange: (CheckersOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ToggleRow(
-            title = "Flying kings",
-            subtitle = "A king slides the length of a diagonal and takes from a distance, " +
-                "as in the international game",
+            title = stringResource(R.string.setup_flying_kings),
+            subtitle = stringResource(R.string.setup_flying_kings_sub),
             checked = options.flyingKings,
             onChange = { onChange(options.copy(flyingKings = it)) },
         )
         ToggleRow(
-            title = "Crowning ends the turn",
-            subtitle = "A man jumping into the back row stops there. Turn this off and it " +
-                "carries on jumping as a man",
+            title = stringResource(R.string.setup_crowning),
+            subtitle = stringResource(R.string.setup_crowning_sub),
             checked = options.crowningEndsTheTurn,
             onChange = { onChange(options.copy(crowningEndsTheTurn = it)) },
         )
         ToggleRow(
-            title = "Threefold repetition",
-            subtitle = "The same position three times over is a draw",
+            title = stringResource(R.string.setup_threefold),
+            subtitle = stringResource(R.string.setup_threefold_sub),
             checked = options.threefoldRepetition,
             onChange = { onChange(options.copy(threefoldRepetition = it)) },
         )
         Text(
-            text = "Captures are always compulsory, and a multiple jump is one turn — " +
-                "there is no version of this game where you may stop halfway.",
+            text = stringResource(R.string.setup_checkers_note),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -991,15 +991,13 @@ private fun BackgammonOptionsEditor(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ToggleRow(
-            title = "Count gammons",
-            subtitle = "A loser who bore nothing off has lost double, and one still on the " +
-                "bar has lost treble",
+            title = stringResource(R.string.setup_gammons),
+            subtitle = stringResource(R.string.setup_gammons_sub),
             checked = options.countGammons,
             onChange = { onChange(options.copy(countGammons = it)) },
         )
         Text(
-            text = "One game rather than a match, and no doubling cube: there is nothing " +
-                "to double when nothing is being kept.",
+            text = stringResource(R.string.setup_backgammon_note),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -1012,7 +1010,7 @@ private fun MastermindOptionsEditor(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Colours",
+            label = stringResource(R.string.setup_label_colours),
             values = listOf(6, 8),
             selected = options.colours,
             display = { "$it" },
@@ -1032,29 +1030,27 @@ private fun MastermindOptionsEditor(
             },
         )
         ChipRow(
-            label = "Pegs",
+            label = stringResource(R.string.setup_label_pegs),
             values = listOf(3, 4, 5),
             selected = options.length,
             display = { "$it" },
             onSelect = { onChange(options.copy(length = it)) },
         )
         ChipRow(
-            label = "Guesses each",
+            label = stringResource(R.string.setup_label_guesses_each),
             values = listOf(8, 10, 12),
             selected = options.maxGuesses,
             display = { "$it" },
             onSelect = { onChange(options.copy(maxGuesses = it)) },
         )
         ToggleRow(
-            title = "Repeated colours",
-            subtitle = "A colour may appear more than once in the code",
+            title = stringResource(R.string.setup_repeated_colours),
+            subtitle = stringResource(R.string.setup_repeated_colours_sub),
             checked = options.allowDuplicates,
             onChange = { onChange(options.copy(allowDuplicates = it)) },
         )
         Text(
-            text = "${options.codeSpace()} possible codes. Both players are set one and " +
-                "both are breaking one, so cracking it in the same round as your " +
-                "opponent is a draw.",
+            text = stringResource(R.string.setup_mastermind_note, options.codeSpace()),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -1069,29 +1065,28 @@ private fun PiratesOptionsEditor(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "You play",
+            label = stringResource(R.string.setup_label_you_play),
             values = listOf(false, true),
             selected = playPirates,
-            display = { if (it) "the two pirates" else "the twenty-four Bulgars" },
+            display = {
+                if (it) stringResource(R.string.setup_side_pirates) else stringResource(R.string.setup_side_bulgars)
+            },
             onSelect = onSide,
         )
         ToggleRow(
-            title = "A pirate who can take must take",
-            subtitle = "The rule that huffing exists to enforce, applied directly",
+            title = stringResource(R.string.setup_pirate_must_take),
+            subtitle = stringResource(R.string.setup_pirate_must_take_sub),
             checked = options.captureIsCompulsory,
             onChange = { onChange(options.copy(captureIsCompulsory = it)) },
         )
         ToggleRow(
-            title = "Bulgars may not retreat",
-            subtitle = "They press towards the stronghold or across, and never back",
+            title = stringResource(R.string.setup_bulgars_no_retreat),
+            subtitle = stringResource(R.string.setup_bulgars_no_retreat_sub),
             checked = options.bulgarsMayNotRetreat,
             onChange = { onChange(options.copy(bulgarsMayNotRetreat = it)) },
         )
         Text(
-            text = "The two sides are not playing the same game. The pirates take by " +
-                "jumping and win by cutting the Bulgars below the nine it takes to fill " +
-                "the stronghold; the Bulgars cannot take anything at all, and win by " +
-                "filling it or by leaving the pirates nowhere to go.",
+            text = stringResource(R.string.setup_pirates_note),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -1101,38 +1096,33 @@ private fun PiratesOptionsEditor(
 private fun MorrisOptionsEditor(options: MorrisOptions, onChange: (MorrisOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Pieces each",
+            label = stringResource(R.string.setup_label_pieces_each),
             values = listOf(3, 6, 9),
             selected = options.piecesEach,
             display = { "$it" },
             onSelect = { onChange(options.copy(piecesEach = it)) },
         )
         ToggleRow(
-            title = "Flying on three",
-            subtitle = "A player down to three pieces may jump anywhere rather than " +
-                "step along a line",
+            title = stringResource(R.string.setup_flying_three),
+            subtitle = stringResource(R.string.setup_flying_three_sub),
             checked = options.flyingWithThree,
             onChange = { onChange(options.copy(flyingWithThree = it)) },
         )
         ToggleRow(
-            title = "Threefold repetition",
-            subtitle = "The same position three times over is a draw",
+            title = stringResource(R.string.setup_threefold),
+            subtitle = stringResource(R.string.setup_threefold_sub),
             checked = options.threefoldRepetition,
             onChange = { onChange(options.copy(threefoldRepetition = it)) },
         )
         ChipRow(
-            label = "Draw with no mill for",
+            label = stringResource(R.string.setup_label_draw_no_mill),
             values = listOf(0, 50, 100, 200),
             selected = options.plyLimitWithoutMill,
-            display = { if (it == 0) "never" else "$it moves" },
+            display = { if (it == 0) stringResource(R.string.setup_never) else pluralStringResource(R.plurals.setup_n_moves, it, it) },
             onSelect = { onChange(options.copy(plyLimitWithoutMill = it)) },
         )
         Text(
-            text = "Nine each is the game proper; fewer is a shorter game on the same " +
-                "board rather than the smaller boards Three and Six Men's Morris are " +
-                "really played on. Flying is the usual rule — without it a player " +
-                "down to three is squeezed out, and with it they can be very hard " +
-                "to finish off.",
+            text = stringResource(R.string.setup_morris_note),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -1142,38 +1132,37 @@ private fun MorrisOptionsEditor(options: MorrisOptions, onChange: (MorrisOptions
 private fun TayuOptionsEditor(options: TayuOptions, onChange: (TayuOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Players",
+            label = stringResource(R.string.setup_label_players),
             values = listOf(2, 4),
             selected = options.playerCount,
-            display = { if (it == 2) "2, head to head" else "4, in partnerships" },
+            display = {
+                if (it == 2) stringResource(R.string.setup_players_2) else stringResource(R.string.setup_players_4_partners)
+            },
             onSelect = { onChange(options.copy(playerCount = it)) },
         )
         ChipRow(
-            label = "Opponent",
+            label = stringResource(R.string.setup_label_opponent),
             values = TayuLevel.entries.toList(),
             selected = options.level,
-            display = { it.label },
+            display = { tayuLevelName(it) },
             onSelect = { onChange(options.copy(level = it)) },
         )
         ChipRow(
-            label = "Tiles",
+            label = stringResource(R.string.setup_label_tiles),
             values = listOf(2, 3, 4),
             selected = options.tileCopies,
             display = { copies ->
                 val count = copies * TayuTiles.all.size
                 when (copies) {
-                    3 -> "$count, as reissued"
-                    4 -> "$count, as first published"
-                    else -> "$count, a short game"
+                    3 -> stringResource(R.string.setup_tiles_reissued, count)
+                    4 -> stringResource(R.string.setup_tiles_first, count)
+                    else -> stringResource(R.string.setup_tiles_short, count)
                 }
             },
             onSelect = { onChange(options.copy(tileCopies = it)) },
         )
         Text(
-            text = "There are ${TayuTiles.all.size} different tiles, and the bag holds " +
-                "${options.tileCopies} of each. Even seats run their rivers north and " +
-                "south, odd seats east and west, and a side's score is one edge " +
-                "multiplied by the other — so reaching only one of them is worth nothing.",
+            text = stringResource(R.string.setup_tayu_note, TayuTiles.all.size, options.tileCopies),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -1185,7 +1174,7 @@ private fun <T> ChipRow(
     label: String,
     values: List<T>,
     selected: T,
-    display: (T) -> String,
+    display: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
     Column {
@@ -1231,16 +1220,15 @@ private fun ToggleRow(
 private fun HeartsOptionsEditor(options: HeartsOptions, onChange: (HeartsOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Game ends at",
+            label = stringResource(R.string.setup_label_game_ends_at),
             values = listOf(50, 100),
             selected = options.targetScore,
-            display = { "$it points" },
+            display = { pluralStringResource(R.plurals.setup_n_points, it, it) },
             onSelect = { onChange(options.copy(targetScore = it)) },
         )
         ToggleRow(
-            title = "Shooting the moon",
-            subtitle = "Take all twenty-six and score nothing, while everyone else takes " +
-                "the lot. Switched off, a moon is simply the worst hand at the table.",
+            title = stringResource(R.string.setup_shoot_moon),
+            subtitle = stringResource(R.string.setup_shoot_moon_sub),
             checked = options.allowShootTheMoon,
             onChange = { onChange(options.copy(allowShootTheMoon = it)) },
         )
@@ -1254,7 +1242,7 @@ private fun PegSolitaireOptionsEditor(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Board",
+            label = stringResource(R.string.setup_label_board),
             values = PegBoard.entries.toList(),
             selected = options.board,
             display = { it.label },
@@ -1264,7 +1252,7 @@ private fun PegSolitaireOptionsEditor(
             onSelect = { onChange(options.copy(board = it, startEmpty = null)) },
         )
         ChipRow(
-            label = "Finish",
+            label = stringResource(R.string.setup_label_finish),
             values = PegGoal.entries.toList(),
             selected = options.goal,
             display = { it.label },
@@ -1280,24 +1268,24 @@ private fun MeowdokuOptionsEditor(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Board",
+            label = stringResource(R.string.setup_label_board),
             values = (MeowdokuGenerator.MIN_SIDE..MeowdokuGenerator.MAX_SIDE).toList(),
             selected = options.side,
             display = { "$it × $it" },
             onSelect = { onChange(options.copy(side = it)) },
         )
         ChipRow(
-            label = "Hearts",
+            label = stringResource(R.string.setup_label_hearts),
             values = (1..5).toList(),
             selected = options.hearts,
-            display = { if (it == 1) "One" else "$it" },
+            display = { if (it == 1) stringResource(R.string.setup_one) else "$it" },
             onSelect = { onChange(options.copy(hearts = it)) },
         )
         ChipRow(
-            label = "Hints",
+            label = stringResource(R.string.setup_label_hints),
             values = (0..3).toList(),
             selected = options.hints,
-            display = { if (it == 0) "None" else "$it" },
+            display = { if (it == 0) stringResource(R.string.setup_none) else "$it" },
             onSelect = { onChange(options.copy(hints = it)) },
         )
     }
@@ -1307,16 +1295,15 @@ private fun MeowdokuOptionsEditor(
 private fun YahtzeeOptionsEditor(options: YahtzeeOptions, onChange: (YahtzeeOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Players",
+            label = stringResource(R.string.setup_label_players),
             values = (1..6).toList(),
             selected = options.playerCount,
-            display = { if (it == 1) "On your own" else "$it" },
+            display = { if (it == 1) stringResource(R.string.setup_on_your_own) else "$it" },
             onSelect = { onChange(options.copy(playerCount = it)) },
         )
         ToggleRow(
-            title = "Second Yahtzee scores a hundred",
-            subtitle = "Only once the Yahtzee box holds the fifty. A zero written there " +
-                "earlier forfeits it, as the printed rule has it.",
+            title = stringResource(R.string.setup_yahtzee_bonus),
+            subtitle = stringResource(R.string.setup_yahtzee_bonus_sub),
             checked = options.yahtzeeBonus,
             onChange = { onChange(options.copy(yahtzeeBonus = it)) },
         )
@@ -1327,29 +1314,28 @@ private fun YahtzeeOptionsEditor(options: YahtzeeOptions, onChange: (YahtzeeOpti
 private fun KlondikeOptionsEditor(options: KlondikeOptions, onChange: (KlondikeOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Turn from the stock",
+            label = stringResource(R.string.setup_label_turn_from_stock),
             values = listOf(1, 3),
             selected = options.drawCount,
-            display = { "$it at a time" },
+            display = { stringResource(R.string.setup_at_a_time, it) },
             onSelect = { onChange(options.copy(drawCount = it)) },
         )
         ChipRow(
-            label = "Turning the waste back over",
+            label = stringResource(R.string.setup_label_turn_waste),
             values = listOf(null, 0, 1, 2),
             selected = options.redealLimit,
             display = {
                 when (it) {
-                    null -> "As often as you like"
-                    0 -> "Never — one pass"
-                    else -> "$it times"
+                    null -> stringResource(R.string.setup_waste_unlimited)
+                    0 -> stringResource(R.string.setup_waste_never)
+                    else -> pluralStringResource(R.plurals.setup_n_times, it, it)
                 }
             },
             onSelect = { onChange(options.copy(redealLimit = it)) },
         )
         ToggleRow(
-            title = "Only a king fills a space",
-            subtitle = "Turning this off lets any card into an empty column, which makes " +
-                "far more deals winnable.",
+            title = stringResource(R.string.setup_kings_only),
+            subtitle = stringResource(R.string.setup_kings_only_sub),
             checked = options.kingsOnlyInSpaces,
             onChange = { onChange(options.copy(kingsOnlyInSpaces = it)) },
         )
@@ -1360,16 +1346,15 @@ private fun KlondikeOptionsEditor(options: KlondikeOptions, onChange: (KlondikeO
 private fun FreeCellOptionsEditor(options: FreeCellOptions, onChange: (FreeCellOptions) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow(
-            label = "Free cells",
+            label = stringResource(R.string.setup_label_free_cells),
             values = (1..6).toList(),
             selected = options.freeCells,
             display = { "$it" },
             onSelect = { onChange(options.copy(freeCells = it)) },
         )
         ToggleRow(
-            title = "Move a run in one go",
-            subtitle = "The rules move a run one card at a time through the cells. This " +
-                "does the shuffling for you, which is bookkeeping rather than a decision.",
+            title = stringResource(R.string.setup_supermoves),
+            subtitle = stringResource(R.string.setup_supermoves_sub),
             checked = options.allowSupermoves,
             onChange = { onChange(options.copy(allowSupermoves = it)) },
         )
@@ -1379,14 +1364,14 @@ private fun FreeCellOptionsEditor(options: FreeCellOptions, onChange: (FreeCellO
 @Composable
 private fun SpiderOptionsEditor(options: SpiderOptions, onChange: (SpiderOptions) -> Unit) {
     ChipRow(
-        label = "Suits",
+        label = stringResource(R.string.setup_label_suits),
         values = listOf(1, 2, 4),
         selected = options.suits,
         display = {
             when (it) {
-                1 -> "One — a pastime"
-                2 -> "Two"
-                else -> "Four — a fight"
+                1 -> stringResource(R.string.setup_suits_one)
+                2 -> stringResource(R.string.setup_suits_two)
+                else -> stringResource(R.string.setup_suits_four)
             }
         },
         onSelect = { onChange(options.copy(suits = it)) },
@@ -1396,10 +1381,12 @@ private fun SpiderOptionsEditor(options: SpiderOptions, onChange: (SpiderOptions
 @Composable
 private fun PyramidOptionsEditor(options: PyramidOptions, onChange: (PyramidOptions) -> Unit) {
     ChipRow(
-        label = "Turns through the pack",
+        label = stringResource(R.string.setup_label_turns_through_pack),
         values = listOf(0, 1, 2, 3),
         selected = options.redeals,
-        display = { if (it == 0) "One pass only" else "$it turns back" },
+        display = {
+            if (it == 0) stringResource(R.string.setup_one_pass) else pluralStringResource(R.plurals.setup_n_turns_back, it, it)
+        },
         onSelect = { onChange(options.copy(redeals = it)) },
     )
 }
@@ -1422,10 +1409,14 @@ private fun SavedGameBanner(saved: SavedMatch, onResume: () -> Unit, onDiscard: 
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("Game in progress", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.setup_game_in_progress), fontWeight = FontWeight.Bold)
+            val savedAgo = stringResource(
+                R.string.setup_saved_ago,
+                agoText(System.currentTimeMillis(), saved.savedAtMillis),
+            )
             Text(
                 buildString {
-                    append("Saved ${agoText(System.currentTimeMillis(), saved.savedAtMillis)}")
+                    append(savedAgo)
                     if (saved.summary.isNotBlank()) append(" · ${saved.summary}")
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -1438,7 +1429,7 @@ private fun SavedGameBanner(saved: SavedMatch, onResume: () -> Unit, onDiscard: 
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Resume")
+                    Text(stringResource(R.string.setup_resume))
                 }
                 TextButton(
                     onClick = onDiscard,
@@ -1452,7 +1443,7 @@ private fun SavedGameBanner(saved: SavedMatch, onResume: () -> Unit, onDiscard: 
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Discard")
+                    Text(stringResource(R.string.setup_discard))
                 }
             }
         }

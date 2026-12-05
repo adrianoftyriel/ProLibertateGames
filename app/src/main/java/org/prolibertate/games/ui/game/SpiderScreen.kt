@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,8 +40,6 @@ import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
 import org.prolibertate.games.ui.theme.Parchment
 
-private const val TITLE = "Spider"
-
 /**
  * The Spider table.
  *
@@ -61,16 +62,16 @@ fun SpiderScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesb_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+        ScreenScaffold(title = stringResource(R.string.gamesb_title_spider), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesb_dealing)) }
             abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) {
-                PatienceEndDialog("The deal is left as it stands.", onExit) { confirmingEnd = false }
+                PatienceEndDialog(stringResource(R.string.gamesb_patience_deal_left), onExit) { confirmingEnd = false }
             }
         }
         return
@@ -98,17 +99,17 @@ fun SpiderScreen(
         }
     }
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesb_title_spider), onBack = onExit, actions = endGameAction) { modifier ->
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = when {
-                    current.isWon -> "All eight runs, in ${current.moves} moves."
-                    finished -> "Blocked — nothing left to try."
-                    held != null -> "Tap the column it goes to."
-                    else -> "${current.completed} of $RUNS_TO_WIN runs away."
+                    current.isWon -> pluralStringResource(R.plurals.gamesb_spider_won, current.moves, current.moves)
+                    finished -> stringResource(R.string.gamesb_blocked)
+                    held != null -> stringResource(R.string.gamesb_tap_column)
+                    else -> stringResource(R.string.gamesb_spider_runs_away, current.completed, RUNS_TO_WIN)
                 },
                 fontWeight = FontWeight.Bold,
             )
@@ -133,8 +134,15 @@ fun SpiderScreen(
                             }
                         }
                         Text(
-                            text = "${current.stock.size / 10} rows left" +
-                                if (!canDeal && current.stock.isNotEmpty()) " — fill every column first" else "",
+                            text = pluralStringResource(
+                                if (!canDeal && current.stock.isNotEmpty()) {
+                                    R.plurals.gamesb_spider_rows_left_fill
+                                } else {
+                                    R.plurals.gamesb_spider_rows_left
+                                },
+                                current.stock.size / 10,
+                                current.stock.size / 10,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = Parchment.copy(alpha = 0.85f),
                         )
@@ -183,8 +191,8 @@ fun SpiderScreen(
 
             if (finished) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onRestart) { Text("Deal again") }
-                    TextButton(onClick = onExit) { Text("Leave") }
+                    Button(onClick = onRestart) { Text(stringResource(R.string.gamesb_deal_again)) }
+                    TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave)) }
                 }
             }
 
@@ -195,7 +203,7 @@ fun SpiderScreen(
 
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
-            PatienceEndDialog("The deal is left as it stands.", onExit) { confirmingEnd = false }
+            PatienceEndDialog(stringResource(R.string.gamesb_patience_deal_left), onExit) { confirmingEnd = false }
         }
     }
 }

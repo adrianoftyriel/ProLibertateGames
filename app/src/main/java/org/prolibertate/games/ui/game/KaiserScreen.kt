@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -77,13 +80,13 @@ fun KaiserScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.cardsa_end_game)) }
     }
     val dialogs: @Composable () -> Unit = {
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
             PatienceEndDialog(
-                what = "The game ends here. Anyone else at the table is told you have left.",
+                what = stringResource(R.string.cardsa_end_game_what),
                 onEnd = onExit,
                 onKeepPlaying = { confirmingEnd = false },
             )
@@ -96,7 +99,7 @@ fun KaiserScreen(
     if (current == null) {
         ScreenScaffold(title = "Kaiser", onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.cardsa_dealing)) }
         }
         return
     }
@@ -135,8 +138,8 @@ fun KaiserScreen(
                     )
 
                     KaiserPhase.GAME_OVER -> {
-                        Text("Game over.", fontWeight = FontWeight.Bold)
-                        PrimaryAction(text = "Back to the menu") { onExit() }
+                        Text(stringResource(R.string.cardsa_game_over), fontWeight = FontWeight.Bold)
+                        PrimaryAction(text = stringResource(R.string.cardsa_back_to_menu)) { onExit() }
                     }
 
                     else -> Unit
@@ -158,12 +161,15 @@ private fun ScoreBar(state: KaiserState, localSeat: Int) {
     ) {
         Column {
             Text(
-                text = "Us ${state.scores[myTeam]} — Them ${state.scores[1 - myTeam]}",
+                text = stringResource(R.string.cardsa_score, state.scores[myTeam], state.scores[1 - myTeam]),
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "This hand: ${state.handPoints[myTeam]} to us, " +
-                    "${state.handPoints[1 - myTeam]} to them",
+                text = stringResource(
+                    R.string.cardsa_kaiser_hand_points,
+                    state.handPoints[myTeam],
+                    state.handPoints[1 - myTeam],
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -171,18 +177,28 @@ private fun ScoreBar(state: KaiserState, localSeat: Int) {
             val bid = state.highBid
             Text(
                 text = when {
-                    bid == null -> "Bidding"
-                    state.trump == null && state.phase != KaiserPhase.BIDDING -> "No trump"
-                    state.trump != null -> "Trump ${state.trump!!.symbol}"
-                    else -> "Bid ${bid.points}"
+                    bid == null -> stringResource(R.string.cardsa_kaiser_bidding)
+                    state.trump == null && state.phase != KaiserPhase.BIDDING -> stringResource(R.string.cardsa_no_trump)
+                    state.trump != null -> stringResource(R.string.cardsa_kaiser_trump_suit, state.trump!!.symbol)
+                    else -> stringResource(R.string.cardsa_kaiser_bid, bid.points)
                 },
                 fontWeight = FontWeight.Bold,
             )
             if (bid != null) {
                 val bidder = state.highBidder
                 Text(
-                    text = "Contract ${bid.points}${if (bid.noTrump) " no trump" else ""}" +
-                        (bidder?.let { " by ${seatLabel(relativePosition(it, localSeat))}" } ?: ""),
+                    text = if (bidder == null) {
+                        stringResource(
+                            if (bid.noTrump) R.string.cardsa_kaiser_contract_nt else R.string.cardsa_kaiser_contract,
+                            bid.points,
+                        )
+                    } else {
+                        stringResource(
+                            if (bid.noTrump) R.string.cardsa_kaiser_contract_nt_by else R.string.cardsa_kaiser_contract_by,
+                            bid.points,
+                            seatLabel(relativePosition(bidder, localSeat)),
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -193,12 +209,14 @@ private fun ScoreBar(state: KaiserState, localSeat: Int) {
 /** Where a seat sits relative to you. Partners sit opposite, so 2 is yours. */
 private fun relativePosition(seat: Int, localSeat: Int): Int = ((seat - localSeat) % 4 + 4) % 4
 
-private fun seatLabel(relative: Int): String = when (relative) {
-    0 -> "You"
-    1 -> "Left"
-    2 -> "Partner"
-    else -> "Right"
-}
+private fun seatLabel(relative: Int): String = AppText.get(
+    when (relative) {
+        0 -> R.string.cardsa_you
+        1 -> R.string.cardsa_seat_left
+        2 -> R.string.cardsa_seat_partner
+        else -> R.string.cardsa_seat_right
+    },
+)
 
 @Composable
 private fun TrickArea(
@@ -252,9 +270,9 @@ private fun TrickArea(
         if (cardsOnTable.isEmpty()) {
             Text(
                 text = when {
-                    state.phase == KaiserPhase.BIDDING -> "Bidding"
-                    state.turn == localSeat -> "Lead a card"
-                    else -> "Waiting…"
+                    state.phase == KaiserPhase.BIDDING -> stringResource(R.string.cardsa_kaiser_bidding)
+                    state.turn == localSeat -> stringResource(R.string.cardsa_lead_a_card)
+                    else -> stringResource(R.string.cardsa_waiting)
                 },
                 color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.align(Alignment.Center),
@@ -326,7 +344,7 @@ private fun TrickArea(
 
         if (sweeping && state.lastTrickWinner != null) {
             Text(
-                text = "${seatLabel(winnerRelative)} takes it",
+                text = stringResource(R.string.cardsa_takes_it, seatLabel(winnerRelative)),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.align(Alignment.Center).alpha(1f - sweep),
@@ -337,7 +355,7 @@ private fun TrickArea(
             val waitingOn = relativePosition(state.turn, localSeat)
             if (waitingOn != 0 && state.trick.none { it.seat == state.turn }) {
                 Text(
-                    text = "${seatLabel(waitingOn)} to play",
+                    text = stringResource(R.string.cardsa_to_play, seatLabel(waitingOn)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.align(Alignment.BottomStart),
@@ -364,21 +382,24 @@ private fun BiddingControls(
 ) {
     if (legal.isEmpty()) {
         val waitingOn = relativePosition(state.turn, localSeat)
-        Text("Waiting for ${seatLabel(waitingOn).lowercase()} to bid…")
+        Text(stringResource(R.string.cardsa_waiting_for_bid, seatLabel(waitingOn)))
         return
     }
 
     val naming = legal.filterIsInstance<NameTrump>()
     if (naming.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("You won the bidding — name trump", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.cardsa_kaiser_won_bidding), fontWeight = FontWeight.Bold)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 naming.forEach { move ->
                     Button(onClick = { onMove(move) }) {
-                        Text(move.suit?.let { "${it.symbol} ${it.name.lowercase()}" } ?: "No trump")
+                        Text(
+                            move.suit?.let { "${it.symbol} ${cardsaSuitName(it).lowercase(AppText.locale)}" }
+                                ?: stringResource(R.string.cardsa_no_trump),
+                        )
                     }
                 }
             }
@@ -392,13 +413,16 @@ private fun BiddingControls(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = state.highBid?.let { high ->
-                "Bidding stands at ${high.points}${if (high.noTrump) " no trump" else ""}"
-            } ?: "Open the bidding",
+                stringResource(
+                    if (high.noTrump) R.string.cardsa_kaiser_stands_at_nt else R.string.cardsa_kaiser_stands_at,
+                    high.points,
+                )
+            } ?: stringResource(R.string.cardsa_kaiser_open_bidding),
             fontWeight = FontWeight.Bold,
         )
         if (!canPass) {
             Text(
-                text = "Everyone passed, so as dealer you have to take it.",
+                text = stringResource(R.string.cardsa_kaiser_dealer_must_take),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -409,17 +433,23 @@ private fun BiddingControls(
         ) {
             bids.forEach { move ->
                 Button(onClick = { onMove(move) }) {
-                    Text("${move.bid.points}${if (move.bid.noTrump) " NT" else ""}")
+                    Text(
+                        if (move.bid.noTrump) {
+                            stringResource(R.string.cardsa_kaiser_bid_nt, move.bid.points)
+                        } else {
+                            move.bid.points.toString()
+                        },
+                    )
                 }
             }
         }
         Text(
-            text = "A no-trump contract pays double, and costs double if it goes down.",
+            text = stringResource(R.string.cardsa_kaiser_nt_doubles),
             style = MaterialTheme.typography.bodySmall,
         )
         if (canPass) {
             OutlinedButton(onClick = { onMove(PassBid) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Pass")
+                Text(stringResource(R.string.cardsa_pass))
             }
         }
     }
@@ -438,7 +468,7 @@ private fun HandRow(
 
     Column {
         Text(
-            text = if (playable.isNotEmpty()) "Your turn" else "Your hand",
+            text = stringResource(if (playable.isNotEmpty()) R.string.cardsa_your_turn else R.string.cardsa_your_hand),
             style = MaterialTheme.typography.labelLarge,
         )
         Row(

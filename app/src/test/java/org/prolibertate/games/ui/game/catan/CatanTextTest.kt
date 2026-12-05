@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game.catan
 
+import org.junit.Rule
+import org.prolibertate.games.i18n.EnglishStringsRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +14,9 @@ import org.prolibertate.games.ui.game.catan.CatanFixtures.start
 import org.prolibertate.games.ui.game.catan.CatanFixtures.withHand
 
 class CatanTextTest {
+    @get:Rule
+    val strings = EnglishStringsRule()
+
 
     private val names = listOf("Ann", "Bo", "Cy")
 

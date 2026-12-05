@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui.game.catan
 
+import androidx.compose.ui.res.stringResource
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -460,7 +461,7 @@ fun CatanHud(
                     HudRoundButton("★", caption = CatanText.TB_ACTIONS_SHORT, enabled = actions.canTbActions, diameter = 44.dp, onClick = onTbActions)
                 }
                 if (actions.canBoostWagon) {
-                    HudRoundButton("+2", caption = "Boost", enabled = true, diameter = 44.dp, onClick = onBoostWagon)
+                    HudRoundButton("+2", caption = CatanText.BOOST, enabled = true, diameter = 44.dp, onClick = onBoostWagon)
                 }
             }
 
@@ -567,7 +568,7 @@ private fun HudPlayerStrip(
                 if (state.isCk) {
                     Text(
                         text = org.prolibertate.games.game.catan.Track.entries.joinToString(" ") {
-                            "${it.name.first()}${org.prolibertate.games.game.catan.CatanCk.improvement(state, seat, it)}"
+                            "${CatanText.trackInitial(it)}${org.prolibertate.games.game.catan.CatanCk.improvement(state, seat, it)}"
                         },
                         fontSize = 12.sp,
                         maxLines = 1,
@@ -577,10 +578,10 @@ private fun HudPlayerStrip(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text("${pointsOf(seat)} VP · ${state.resourceCount(seat)}", fontSize = 12.sp, maxLines = 1)
+                    Text(stringResource(R.string.katan_hud_points_cards, pointsOf(seat), state.resourceCount(seat)), fontSize = 12.sp, maxLines = 1)
                     Icon(
                         painter = painterResource(R.drawable.ic_catan_hud_cards),
-                        contentDescription = "cards",
+                        contentDescription = stringResource(R.string.katan_cd_cards),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(12.dp),
                     )

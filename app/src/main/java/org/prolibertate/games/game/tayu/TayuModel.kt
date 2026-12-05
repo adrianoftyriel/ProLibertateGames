@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.tayu
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
+import androidx.annotation.StringRes
 import kotlinx.serialization.Serializable
 
 /**
@@ -201,9 +204,18 @@ fun cellsOf(move: TayuMove): List<Int> = (0 until TILE_LENGTH).map {
 }
 
 /** The two edges a side is trying to reach. */
-enum class Axis(val label: String, val first: Facing, val second: Facing) {
-    NORTH_SOUTH("north and south", Facing.NORTH, Facing.SOUTH),
-    EAST_WEST("east and west", Facing.EAST, Facing.WEST),
+enum class Axis(
+    val englishLabel: String,
+    @StringRes private val labelRes: Int,
+    val first: Facing,
+    val second: Facing,
+) {
+    NORTH_SOUTH("north and south", R.string.gamesc_ty_axis_ns, Facing.NORTH, Facing.SOUTH),
+    EAST_WEST("east and west", R.string.gamesc_ty_axis_ew, Facing.EAST, Facing.WEST),
+    ;
+
+    /** Shown to the user, in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 /** Team 0 runs its rivers north and south, team 1 east and west. */
@@ -225,16 +237,20 @@ fun axisOfTeam(team: Int): Axis = if (team % 2 == 0) Axis.NORTH_SOUTH else Axis.
  */
 @Serializable
 enum class TayuLevel(
-    val label: String,
+    @StringRes private val labelRes: Int,
     val ownWeight: Int,
     val blockWeight: Int,
     val reachWeight: Int,
 ) {
     /** Takes a score when it sees one and otherwise digs more or less anywhere. */
-    GENTLE("Gentle", ownWeight = 20, blockWeight = 0, reachWeight = 0),
+    GENTLE(R.string.gamesc_ty_level_gentle, ownWeight = 20, blockWeight = 0, reachWeight = 0),
 
     /** Builds towards its own edges and spoils yours. */
-    FULL("Full strength", ownWeight = 20, blockWeight = 12, reachWeight = 2),
+    FULL(R.string.gamesc_ty_level_full, ownWeight = 20, blockWeight = 12, reachWeight = 2),
+    ;
+
+    /** Shown to the user, in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 @Serializable

@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.pegsolitaire
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
+import androidx.annotation.StringRes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,18 +25,25 @@ data class Hole(val row: Int, val col: Int)
  * Everything else — the jump, the goal, the dead end — is the same game.
  */
 @Serializable
-enum class PegBoard(val label: String, val holeCount: Int) {
+enum class PegBoard(
+    val englishLabel: String,
+    @StringRes private val labelRes: Int,
+    val holeCount: Int,
+) {
     /** The tee game found on a restaurant table: five rows, fifteen holes. */
-    TRIANGLE_15("Triangle of 15", 15),
-    TRIANGLE_21("Triangle of 21", 21),
+    TRIANGLE_15("Triangle of 15", R.string.gamesc_peg_board_triangle_15, 15),
+    TRIANGLE_21("Triangle of 21", R.string.gamesc_peg_board_triangle_21, 21),
 
     /** The classic cross: a seven by seven square with two-by-two corners cut. */
-    ENGLISH_CROSS("English cross", 33),
+    ENGLISH_CROSS("English cross", R.string.gamesc_peg_board_english, 33),
 
     /** The continental board, with a shallower cut that leaves four more holes. */
-    FRENCH_CROSS("French cross", 37),
-    DIAMOND_41("Diamond of 41", 41),
+    FRENCH_CROSS("French cross", R.string.gamesc_peg_board_french, 37),
+    DIAMOND_41("Diamond of 41", R.string.gamesc_peg_board_diamond_41, 41),
     ;
+
+    /** Shown to the user, in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 
     val isTriangular: Boolean get() = this == TRIANGLE_15 || this == TRIANGLE_21
 
@@ -90,9 +100,13 @@ enum class PegBoard(val label: String, val holeCount: Int) {
  * cross it is the one the puzzle is famous for.
  */
 @Serializable
-enum class PegGoal(val label: String) {
-    ONE_PEG("Leave one peg"),
-    ONE_PEG_IN_START("Leave one peg, in the starting hole"),
+enum class PegGoal(@StringRes private val labelRes: Int) {
+    ONE_PEG(R.string.gamesc_peg_goal_one),
+    ONE_PEG_IN_START(R.string.gamesc_peg_goal_one_start),
+    ;
+
+    /** Shown to the user, in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 @Serializable
@@ -110,7 +124,7 @@ data class PegSolitaireOptions(
 
     init {
         require(board.holes().contains(start())) {
-            "${start()} is not a hole on the ${board.label}"
+            "${start()} is not a hole on the ${board.englishLabel}"
         }
     }
 }

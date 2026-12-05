@@ -1,5 +1,7 @@
 package org.prolibertate.games.game.pegsolitaire
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.prolibertate.games.game.GameCatalog
@@ -37,7 +39,7 @@ object PegSolitaireRules : GameRules<PegSolitaireState, PegSolitaireMove> {
             pegs = options.board.holes() - start,
             jumps = 0,
             lastJump = null,
-            log = listOf("${options.board.label}, opening at row ${start.row + 1}."),
+            log = listOf("${options.board.englishLabel}, opening at row ${start.row + 1}."),
         )
     }
 
@@ -98,9 +100,16 @@ object PegSolitaireRules : GameRules<PegSolitaireState, PegSolitaireMove> {
     override fun isFinished(state: PegSolitaireState): Boolean = legalJumps(state).isEmpty()
 
     override fun summary(state: PegSolitaireState): String = when {
-        state.solved -> "Solved in ${state.jumps} jumps"
-        isFinished(state) -> "Stuck with ${state.remaining} pegs"
-        else -> "${state.remaining} pegs, ${legalJumps(state).size} jumps available"
+        state.solved -> AppText.plural(R.plurals.gamesc_peg_summary_solved, state.jumps, state.jumps)
+        isFinished(state) -> AppText.plural(R.plurals.gamesc_peg_summary_stuck, state.remaining, state.remaining)
+        else -> {
+            val jumps = legalJumps(state).size
+            AppText.get(
+                R.string.gamesc_peg_summary_progress,
+                AppText.plural(R.plurals.gamesc_peg_summary_pegs, state.remaining, state.remaining),
+                AppText.plural(R.plurals.gamesc_peg_summary_jumps, jumps, jumps),
+            )
+        }
     }
 
     /**

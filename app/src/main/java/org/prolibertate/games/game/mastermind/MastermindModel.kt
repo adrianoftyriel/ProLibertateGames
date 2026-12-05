@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.mastermind
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
+import androidx.annotation.StringRes
 import kotlinx.serialization.Serializable
 
 /**
@@ -47,25 +50,29 @@ data class MastermindOptions(
 
 /** How hard the computer thinks about it. */
 @Serializable
-enum class MastermindLevel(val label: String) {
+enum class MastermindLevel(@StringRes private val labelRes: Int) {
     /**
      * Guesses anything it has not tried, whether or not the answers so far rule
      * it out. Beatable by anybody who is paying attention.
      */
-    CASUAL("Casual"),
+    CASUAL(R.string.gamesc_level_casual),
 
     /**
      * Never guesses a code the answers have already ruled out. That alone is a
      * respectable player and cracks a four-peg, six-colour code in about five.
      */
-    CLUB("Club"),
+    CLUB(R.string.gamesc_level_club),
 
     /**
      * Consistent, and among the consistent codes it picks the one whose worst
      * answer leaves the fewest possibilities standing — a one-ply minimax over
      * the replies, which is Knuth's idea without the full lookahead.
      */
-    STRONG("Strong"),
+    STRONG(R.string.gamesc_level_strong),
+    ;
+
+    /** Shown to the user, in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 /**
@@ -140,11 +147,15 @@ enum class MastermindPhase {
 }
 
 @Serializable
-enum class MastermindOutcome(val label: String) {
-    FIRST_WINS("Broken first by the player who opened"),
-    SECOND_WINS("Broken first by the player who replied"),
-    DRAW_BOTH("A draw — both codes broken in the same number of guesses"),
-    DRAW_NEITHER("A draw — neither code was broken in time"),
+enum class MastermindOutcome(@StringRes private val labelRes: Int) {
+    FIRST_WINS(R.string.gamesc_mm_outcome_first),
+    SECOND_WINS(R.string.gamesc_mm_outcome_second),
+    DRAW_BOTH(R.string.gamesc_mm_outcome_draw_both),
+    DRAW_NEITHER(R.string.gamesc_mm_outcome_draw_neither),
+    ;
+
+    /** Shown to the user, in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 @Serializable

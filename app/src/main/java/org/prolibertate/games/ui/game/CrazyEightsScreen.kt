@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,13 +65,13 @@ fun CrazyEightsScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.cardsa_end_game)) }
     }
     val dialogs: @Composable () -> Unit = {
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
             PatienceEndDialog(
-                what = "The game ends here. Anyone else at the table is told you have left.",
+                what = stringResource(R.string.cardsa_end_game_what),
                 onEnd = onExit,
                 onKeepPlaying = { confirmingEnd = false },
             )
@@ -82,14 +85,14 @@ fun CrazyEightsScreen(
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = "Crazy 8s", onBack = onExit, actions = endGameAction) { modifier ->
+        ScreenScaffold(title = stringResource(R.string.cardsa_title_crazy), onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.cardsa_dealing)) }
         }
         return
     }
 
-    ScreenScaffold(title = "Crazy 8s", onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.cardsa_title_crazy), onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
         BoxWithConstraints(modifier = modifier) {
             val cardWidth = (minOf(maxWidth, maxHeight) * 0.16f).coerceIn(44.dp, 92.dp)
@@ -159,18 +162,18 @@ private fun ScoreLine(state: CrazyEightsState, localSeat: Int) {
     ) {
         Column {
             Text(
-                text = "Round ${state.roundNumber + 1} of ${state.options.roundsToPlay}",
+                text = stringResource(R.string.cardsa_round_of, state.roundNumber + 1, state.options.roundsToPlay),
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Your penalty so far: ${state.scores[localSeat]}",
+                text = stringResource(R.string.cardsa_crazy_penalty_so_far, state.scores[localSeat]),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text("Play ${state.suitInForce.symbol}", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.cardsa_crazy_play_suit, state.suitInForce.symbol), fontWeight = FontWeight.Bold)
             Text(
-                text = "${state.stock.size} left in the stock",
+                text = stringResource(R.string.cardsa_crazy_left_in_stock, state.stock.size),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -186,13 +189,13 @@ private fun PileArea(state: CrazyEightsState, cardWidth: Dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Stock",
+                    text = stringResource(R.string.cardsa_crazy_stock),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
                 if (state.stock.isEmpty()) {
                     Text(
-                        text = "empty",
+                        text = stringResource(R.string.cardsa_crazy_empty),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
@@ -205,7 +208,7 @@ private fun PileArea(state: CrazyEightsState, cardWidth: Dp) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Pile",
+                    text = stringResource(R.string.cardsa_crazy_pile),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
@@ -217,7 +220,11 @@ private fun PileArea(state: CrazyEightsState, cardWidth: Dp) {
         // An eight on top says nothing about what may be played next, so the
         // suit in force is spelled out under the pile.
         Text(
-            text = "Following ${state.suitInForce.symbol} ${state.suitInForce.name.lowercase()}",
+            text = stringResource(
+                R.string.cardsa_crazy_following,
+                state.suitInForce.symbol,
+                cardsaSuitName(state.suitInForce).lowercase(AppText.locale),
+            ),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onPrimary,
         )
@@ -236,7 +243,7 @@ private fun OpponentCounts(state: CrazyEightsState, localSeat: Int) {
                 val count = state.handCounts.getOrElse(seat) { 0 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Seat $seat",
+                        text = stringResource(R.string.cardsa_seat_n, seat),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (seat == state.turn) FontWeight.Bold else FontWeight.Normal,
                     )
@@ -260,7 +267,7 @@ private fun TurnControls(
     onMove: (CrazyEightsMove) -> Unit,
 ) {
     if (legal.isEmpty()) {
-        Text("Seat ${state.turn} to play…", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.cardsa_seat_to_play, state.turn), style = MaterialTheme.typography.bodySmall)
         return
     }
 
@@ -269,19 +276,19 @@ private fun TurnControls(
             .filter { it.card == pendingWild }
             .mapNotNull { move -> move.nominatedSuit?.let { it to move } }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Playing ${pendingWild.label} — name the suit", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.cardsa_crazy_name_the_suit, pendingWild.label), fontWeight = FontWeight.Bold)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 suits.forEach { (suit, move) ->
                     Button(onClick = { onMove(move) }) {
-                        Text("${suit.symbol} ${suit.name.lowercase()}")
+                        Text("${suit.symbol} ${cardsaSuitName(suit).lowercase(AppText.locale)}")
                     }
                 }
             }
             OutlinedButton(onClick = onCancelWild, modifier = Modifier.fillMaxWidth()) {
-                Text("Pick a different card")
+                Text(stringResource(R.string.cardsa_crazy_pick_different))
             }
         }
         return
@@ -294,9 +301,9 @@ private fun TurnControls(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = when {
-                playable -> "Your turn — tap a card"
-                canDraw -> "Nothing to play"
-                else -> "Nothing to play and nothing to draw"
+                playable -> stringResource(R.string.cardsa_crazy_your_turn_tap)
+                canDraw -> stringResource(R.string.cardsa_crazy_nothing_to_play)
+                else -> stringResource(R.string.cardsa_crazy_nothing_nothing)
             },
             fontWeight = FontWeight.Bold,
         )
@@ -304,16 +311,16 @@ private fun TurnControls(
             Button(onClick = { onMove(DrawCard) }, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     if (state.options.drawUntilPlayable) {
-                        "Draw until something fits"
+                        stringResource(R.string.cardsa_crazy_draw_until)
                     } else {
-                        "Draw a card"
+                        stringResource(R.string.cardsa_crazy_draw_a_card)
                     }
                 )
             }
         }
         if (canPass) {
             OutlinedButton(onClick = { onMove(PassTurn) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Pass")
+                Text(stringResource(R.string.cardsa_pass))
             }
         }
     }
@@ -333,7 +340,7 @@ private fun HandRow(
 
     Column {
         Text(
-            text = "Your hand — ${hand.sumOf { crazyEightsPenalty(it) }} in penalties",
+            text = stringResource(R.string.cardsa_crazy_hand_penalties, hand.sumOf { crazyEightsPenalty(it) }),
             style = MaterialTheme.typography.labelLarge,
         )
         Row(
@@ -351,7 +358,7 @@ private fun HandRow(
                     width = cardWidth,
                     enabled = canPlay,
                     selected = card == pendingWild,
-                    caption = if (isWild(card)) "WILD" else null,
+                    caption = if (isWild(card)) stringResource(R.string.cardsa_crazy_wild) else null,
                     modifier = Modifier.rotate(handTilt(cardSeed(card))),
                     onClick = { onTap(card) },
                 )
@@ -379,9 +386,9 @@ private fun RoundScoreDialog(
         title = {
             Text(
                 if (finalRound) {
-                    "Final score"
+                    stringResource(R.string.cardsa_wizard_final_score)
                 } else {
-                    "Round ${state.roundNumber + 1} of ${state.options.roundsToPlay}"
+                    stringResource(R.string.cardsa_round_of, state.roundNumber + 1, state.options.roundsToPlay)
                 }
             )
         },
@@ -389,22 +396,26 @@ private fun RoundScoreDialog(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = state.roundWinner?.let {
-                        if (it == localSeat) "You went out." else "Seat $it went out."
-                    } ?: "The round was blocked — nobody went out.",
+                        if (it == localSeat) {
+                            stringResource(R.string.cardsa_crazy_you_went_out)
+                        } else {
+                            stringResource(R.string.cardsa_crazy_seat_went_out, it)
+                        }
+                    } ?: stringResource(R.string.cardsa_crazy_blocked),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 standings.forEach { seat ->
                     val you = seat == localSeat
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = if (you) "You" else "Seat $seat",
+                            text = if (you) stringResource(R.string.cardsa_you) else stringResource(R.string.cardsa_seat_n, seat),
                             modifier = Modifier.weight(1f),
                             fontWeight = if (you) FontWeight.Bold else FontWeight.Normal,
                         )
                         Text("${state.scores[seat]}")
                     }
                 }
-                Text("Lowest penalty wins.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.cardsa_crazy_lowest_wins), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
@@ -412,7 +423,9 @@ private fun RoundScoreDialog(
                 dismissed = true
                 if (finalRound) onExit() else onContinue()
             }) {
-                Text(if (finalRound) "Back to the menu" else "Deal the next round")
+                Text(
+                    stringResource(if (finalRound) R.string.cardsa_back_to_menu else R.string.cardsa_deal_next_round),
+                )
             }
         },
     )

@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.chess
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
+import androidx.annotation.StringRes
 import kotlinx.serialization.Serializable
 
 /**
@@ -121,10 +124,13 @@ enum class ChessOutcome(val label: String) {
 
 /** How hard the computer thinks about it. */
 @Serializable
-enum class ChessLevel(val label: String, val depth: Int) {
-    CASUAL("Casual", depth = 2),
-    CLUB("Club", depth = 3),
-    STRONG("Strong", depth = 4),
+enum class ChessLevel(@StringRes private val labelRes: Int, val depth: Int) {
+    CASUAL(R.string.gamesb_level_casual, depth = 2),
+    CLUB(R.string.gamesb_level_club, depth = 3),
+    STRONG(R.string.gamesb_level_strong, depth = 4);
+
+    /** The level's name in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 @Serializable
