@@ -1,5 +1,9 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.game.morris.MorrisOutcome
+import org.prolibertate.games.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import org.prolibertate.games.ui.LocalEndGameHandle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -46,7 +51,6 @@ import org.prolibertate.games.game.morris.columnOf
 import org.prolibertate.games.game.morris.pointName
 import org.prolibertate.games.game.morris.rowOf
 import org.prolibertate.games.game.morris.seatIsWhite
-import org.prolibertate.games.game.morris.seatName
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 
@@ -95,13 +99,13 @@ fun MorrisScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesb_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+        ScreenScaffold(title = stringResource(R.string.gamesb_title_morris), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesb_setting_up)) }
             abandoned?.let {
                 LeftTheBoardDialog(it, onExit = onExit, onStay = controller::dismissAbandoned)
             }
@@ -164,7 +168,7 @@ fun MorrisScreen(
         }
     }
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesb_title_morris), onBack = onExit, actions = endGameAction) { modifier ->
         BoxWithConstraints(modifier = modifier) {
             val wide = maxWidth > maxHeight
             val boardSide = if (wide) {
@@ -233,7 +237,15 @@ fun MorrisScreen(
     }
 }
 
-private const val TITLE = "Nine Men's Morris"
+/** The text for how a game ended. The enum's own [MorrisOutcome.label] is English and is what gets saved. */
+private fun outcomeRes(outcome: MorrisOutcome): Int = when (outcome) {
+    MorrisOutcome.WHITE_WINS_REDUCED -> R.string.gamesb_morris_white_reduced
+    MorrisOutcome.BLACK_WINS_REDUCED -> R.string.gamesb_morris_black_reduced
+    MorrisOutcome.WHITE_WINS_BLOCKED -> R.string.gamesb_morris_white_blocked
+    MorrisOutcome.BLACK_WINS_BLOCKED -> R.string.gamesb_morris_black_blocked
+    MorrisOutcome.DRAW_REPETITION -> R.string.gamesb_draw_repetition
+    MorrisOutcome.DRAW_NO_MILL -> R.string.gamesb_morris_draw_no_mill
+}
 
 // ---------------------------------------------------------------------------
 // The board
@@ -399,25 +411,29 @@ private fun StatusLine(state: MorrisState, localSeat: Int, choosingWhatToTake: B
     val yours = state.turn == localSeat && state.phase != MorrisPhase.GAME_OVER
     Column {
         Text(
-            text = state.outcome?.label ?: when {
-                choosingWhatToTake -> "A mill — take one of their pieces"
+            text = state.outcome?.let { stringResource(outcomeRes(it)) } ?: when {
+                choosingWhatToTake -> stringResource(R.string.gamesb_morris_take)
                 yours && state.phase == MorrisPhase.PLACING ->
-                    "Your turn — place a piece (${state.inHand(localSeat)} left)"
+                    stringResource(R.string.gamesb_morris_place, state.inHand(localSeat))
 
-                yours -> "Your move"
-                else -> "Thinking…"
+                yours -> stringResource(R.string.gamesb_your_move)
+                else -> stringResource(R.string.gamesb_thinking)
             },
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "You play ${seatName(localSeat)} · " +
-                "${state.onBoard(localSeat)} on the board, " +
-                "${state.onBoard(1 - localSeat)} against you",
+            text = stringResource(
+                if (seatIsWhite(localSeat)) R.string.gamesb_morris_play_white else R.string.gamesb_morris_play_black,
+                state.onBoard(localSeat),
+                state.onBoard(1 - localSeat),
+            ),
             style = MaterialTheme.typography.bodySmall,
         )
         if (state.isFlying(state.turn)) {
             Text(
-                text = "${seatName(state.turn)} is down to three and may jump anywhere.",
+                text = stringResource(
+                    if (seatIsWhite(state.turn)) R.string.gamesb_morris_white_flies else R.string.gamesb_morris_black_flies,
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -433,8 +449,11 @@ private fun Hands(state: MorrisState) {
         listOf(WHITE_SEAT, BLACK_SEAT).forEach { seat ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "${seatName(seat)}: ",
+                    text = stringResource(
+                        if (seatIsWhite(seat)) R.string.gamesb_morris_hand_white else R.string.gamesb_morris_hand_black,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(end = 4.dp),
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     repeat(state.inHand(seat)) {
@@ -456,7 +475,7 @@ private fun Hands(state: MorrisState) {
 @Composable
 private fun MoveList(state: MorrisState, modifier: Modifier = Modifier) {
     if (state.moveLog.isEmpty()) {
-        Text("No moves yet.", style = MaterialTheme.typography.bodySmall, modifier = modifier)
+        Text(stringResource(R.string.gamesb_no_moves_yet), style = MaterialTheme.typography.bodySmall, modifier = modifier)
         return
     }
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
@@ -477,20 +496,17 @@ private fun MoveList(state: MorrisState, modifier: Modifier = Modifier) {
 private fun LeaveBoardDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
+        title = { Text(stringResource(R.string.gamesb_leave_title)) },
         text = {
-            Text(
-                "This game ends here and the position is not saved. Anyone else " +
-                    "at the table is told you have left."
-            )
+            Text(stringResource(R.string.gamesb_leave_body))
         },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.gamesb_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.gamesb_keep_playing)) } },
     )
 }
 
@@ -498,11 +514,24 @@ private fun LeaveBoardDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun LeftTheBoardDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
-        text = { Text("$notice There are no more moves to play.") },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the board") } },
+        title = { Text(stringResource(R.string.gamesb_ended_title)) },
+        text = { Text(stringResource(R.string.gamesb_ended_body, notice)) },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave_game)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.gamesb_look_board)) } },
     )
+}
+
+@Composable
+private fun morrisLastMove(move: MorrisMove): String {
+    val from = move.from
+    val taken = move.remove
+    return when {
+        from != null && taken != null ->
+            stringResource(R.string.gamesb_morris_last_move_to_take, pointName(from), pointName(move.to), pointName(taken))
+        from != null -> stringResource(R.string.gamesb_morris_last_move_to, pointName(from), pointName(move.to))
+        taken != null -> stringResource(R.string.gamesb_morris_last_place_take, pointName(move.to), pointName(taken))
+        else -> stringResource(R.string.gamesb_last_move, pointName(move.to))
+    }
 }
 
 @Composable
@@ -512,25 +541,23 @@ private fun ResultDialog(state: MorrisState, onExit: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { dismissed = true },
-        title = { Text("Game over") },
+        title = { Text(stringResource(R.string.gamesb_game_over)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(state.outcome?.label.orEmpty(), fontWeight = FontWeight.Bold)
+                Text(state.outcome?.let { stringResource(outcomeRes(it)) }.orEmpty(), fontWeight = FontWeight.Bold)
                 state.lastMove?.let { move ->
                     Text(
-                        text = "Last move ${move.from?.let { "${pointName(it)} to " }.orEmpty()}" +
-                            pointName(move.to) +
-                            (move.remove?.let { ", taking ${pointName(it)}" } ?: ""),
+                        text = morrisLastMove(move),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 Text(
-                    text = "${state.moveLog.size} moves played.",
+                    text = pluralStringResource(R.plurals.gamesb_moves_played, state.moveLog.size, state.moveLog.size),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = { dismissed = true }) { Text("Look at the board") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave_game)) } },
+        dismissButton = { TextButton(onClick = { dismissed = true }) { Text(stringResource(R.string.gamesb_look_board)) } },
     )
 }

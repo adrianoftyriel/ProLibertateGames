@@ -1,5 +1,7 @@
 package org.prolibertate.games.net
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -96,7 +98,7 @@ class LobbyController(
         val seats = (0 until seatCount).map { seat ->
             PlayerSlot(
                 seat = seat,
-                name = if (seat == 0) hostName else "Computer $seat",
+                name = if (seat == 0) hostName else AppText.get(R.string.lobby_computer_n, seat),
                 kind = if (seat == 0) PlayerKind.HUMAN_LOCAL else PlayerKind.AI,
                 team = teamOf(seat),
             )
@@ -108,7 +110,7 @@ class LobbyController(
             aiDifficulty = aiDifficulty,
             hostName = hostName,
             seats = seats,
-            message = "Waiting for players…",
+            message = AppText.get(R.string.net_waiting_players),
         )
 
         for (transport in availableTransports()) {
@@ -139,7 +141,7 @@ class LobbyController(
                             hostName = _state.value.hostName,
                             gameId = _state.value.gameId.orEmpty(),
                             accepted = false,
-                            reason = "That is a game, not a score sheet.",
+                            reason = REASON_NOT_SCORE_SHEET,
                         )
                     )
                     connection.close()
@@ -151,7 +153,7 @@ class LobbyController(
                             hostName = _state.value.hostName,
                             gameId = _state.value.gameId.orEmpty(),
                             accepted = false,
-                            reason = "Different app version — update both devices.",
+                            reason = REASON_VERSION,
                         )
                     )
                     connection.close()
@@ -184,7 +186,7 @@ class LobbyController(
             if (stale != null && stale !== connection) runCatching { stale.close() }
             _state.value = current.copy(
                 seats = seats,
-                message = "${hello.displayName} is back.",
+                message = AppText.get(R.string.net_player_back, hello.displayName),
             )
             connection.send(Welcome(current.hostName, current.gameId.orEmpty(), accepted = true))
             broadcastLobby()
@@ -197,7 +199,7 @@ class LobbyController(
         val index = seats.indexOfFirst { it.kind == PlayerKind.AI }
         if (index < 0) {
             connection.send(
-                Welcome(current.hostName, current.gameId.orEmpty(), accepted = false, reason = "The table is full.")
+                Welcome(current.hostName, current.gameId.orEmpty(), accepted = false, reason = REASON_TABLE_FULL)
             )
             connection.close()
             return
@@ -215,7 +217,7 @@ class LobbyController(
         connections[connection.peerId] = connection
         _state.value = current.copy(
             seats = seats,
-            message = "${hello.displayName} joined over ${connection.kind.label}.",
+            message = AppText.get(R.string.net_player_joined, hello.displayName, connection.kind.label),
         )
 
         connection.send(Welcome(current.hostName, current.gameId.orEmpty(), accepted = true))
@@ -271,7 +273,7 @@ class LobbyController(
 
     fun startDiscovery() {
         stop()
-        _state.value = State(joining = true, message = "Looking for games…")
+        _state.value = State(joining = true, message = AppText.get(R.string.net_looking_games))
         for (transport in availableTransports()) {
             jobs += scope.launch {
                 transport.discover(scope).collect { found ->
@@ -297,7 +299,7 @@ class LobbyController(
         val parsed = parseManualAddress(typed)
         if (parsed == null) {
             _state.value = _state.value.copy(
-                message = "That doesn't look like an address. Try 192.168.43.1",
+                message = AppText.get(R.string.net_bad_address),
             )
             return
         }
@@ -316,7 +318,7 @@ class LobbyController(
 
     fun join(host: DiscoveredHost, displayName: String, peerId: String) {
         jobs += scope.launch {
-            _state.value = _state.value.copy(message = "Connecting to ${host.name}…")
+            _state.value = _state.value.copy(message = AppText.get(R.string.net_connecting_to, host.name))
             joinedHost = host
             joinedName = displayName
             joinedPeerId = peerId
@@ -328,7 +330,7 @@ class LobbyController(
     private suspend fun dial(host: DiscoveredHost): Connection? {
         val transport = transports.firstOrNull { it.kind == host.kind } ?: return null
         return runCatching { transport.join(host, scope) }.getOrElse { error ->
-            _state.value = _state.value.copy(message = "Couldn't connect: ${error.message}")
+            _state.value = _state.value.copy(message = AppText.get(R.string.net_connect_failed, error.message.orEmpty()))
             null
         }
     }
@@ -352,10 +354,10 @@ class LobbyController(
                             connected = true,
                             gameId = message.gameId,
                             hostName = message.hostName,
-                            message = "Joined ${message.hostName}. Waiting for the host to start…",
+                            message = AppText.get(R.string.net_joined_waiting, message.hostName),
                         )
                     } else {
-                        _state.value.copy(message = message.reason ?: "The host declined.")
+                        _state.value.copy(message = message.reason?.let { localizedReason(it) } ?: AppText.get(R.string.net_host_declined))
                     }
 
                     is LobbyUpdate -> _state.value = _state.value.copy(
@@ -369,7 +371,7 @@ class LobbyController(
 
                     is Bye -> {
                         _state.value =
-                            _state.value.copy(connected = false, message = "The host left.")
+                            _state.value.copy(connected = false, message = AppText.get(R.string.net_host_left))
                         // A link that has gone is worth replacing while there is
                         // still a table to come back to. In its own job, because
                         // taking the new link into use stops this one.
@@ -430,7 +432,7 @@ class LobbyController(
                     return
                 }
             }
-            _state.value = _state.value.copy(message = "Couldn't get back to ${host.name}.")
+            _state.value = _state.value.copy(message = AppText.get(R.string.net_reconnect_failed, host.name))
         } finally {
             reconnecting.set(false)
         }
@@ -467,4 +469,29 @@ class LobbyController(
         const val RECONNECT_ATTEMPTS = 4
         const val RECONNECT_BACKOFF_MILLIS = 750L
     }
+}
+
+// Refusal reasons travel over the wire as plain English text (the Welcome and
+// Rejected messages carry a free-form string, and changing that would break an
+// older peer). They stay English on the wire; the receiving end looks them up
+// here so the player reads them in their own language. An unknown reason, such
+// as one from a newer host, is shown as it came.
+internal const val REASON_NOT_SCORE_SHEET = "That is a game, not a score sheet."
+internal const val REASON_VERSION = "Different app version — update both devices."
+internal const val REASON_TABLE_FULL = "The table is full."
+internal const val REASON_NOT_SEATED = "You are not seated at this table."
+internal const val REASON_UNREADABLE_MOVE = "Unreadable move."
+internal const val REASON_NOT_YOUR_TURN = "It is not your turn."
+internal const val REASON_ILLEGAL_MOVE = "That move is not legal."
+
+/** The words for a refusal reason received from a peer, in the current language. */
+fun localizedReason(reason: String): String = when (reason) {
+    REASON_NOT_SCORE_SHEET -> AppText.get(R.string.net_reason_not_score_sheet)
+    REASON_VERSION -> AppText.get(R.string.net_reason_version)
+    REASON_TABLE_FULL -> AppText.get(R.string.net_reason_table_full)
+    REASON_NOT_SEATED -> AppText.get(R.string.net_reason_not_seated)
+    REASON_UNREADABLE_MOVE -> AppText.get(R.string.net_reason_unreadable_move)
+    REASON_NOT_YOUR_TURN -> AppText.get(R.string.net_reason_not_your_turn)
+    REASON_ILLEGAL_MOVE -> AppText.get(R.string.net_reason_illegal_move)
+    else -> reason
 }

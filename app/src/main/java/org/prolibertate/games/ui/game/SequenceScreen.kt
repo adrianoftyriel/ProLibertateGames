@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.i18n.AppText
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -71,8 +73,8 @@ private val HighlightAmber = Color(0xFFFFC107)
  * face-on has two and is wild — which a rank-and-suit card cannot convey.
  */
 private fun jackCaption(card: Card): String? = when {
-    isTwoEyedJack(card) -> "WILD"
-    isOneEyedJack(card) -> "REMOVE"
+    isTwoEyedJack(card) -> AppText.get(R.string.gamesc_seq_jack_wild)
+    isOneEyedJack(card) -> AppText.get(R.string.gamesc_seq_jack_remove)
     else -> null
 }
 
@@ -94,13 +96,13 @@ fun SequenceScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesc_end_game)) }
     }
     val dialogs: @Composable () -> Unit = {
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
             PatienceEndDialog(
-                what = "The game ends here. Anyone else at the table is told you have left.",
+                what = stringResource(R.string.gamesc_end_body_table),
                 onEnd = onExit,
                 onKeepPlaying = { confirmingEnd = false },
             )
@@ -111,9 +113,9 @@ fun SequenceScreen(
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = "Sequence", onBack = onExit, actions = endGameAction) { modifier ->
+        ScreenScaffold(title = stringResource(R.string.gamesc_title_sequence), onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesc_seq_dealing)) }
         }
         return
     }
@@ -123,7 +125,7 @@ fun SequenceScreen(
     val removals = legal.filterIsInstance<RemoveChip>().filter { it.card == selected }
     val highlighted = (placements.map { it.cell } + removals.map { it.cell }).toSet()
 
-    ScreenScaffold(title = "Sequence", onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesc_title_sequence), onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
         BoxWithConstraints(modifier = modifier) {
             val wide = maxWidth > maxHeight
@@ -173,7 +175,7 @@ fun SequenceScreen(
                         onExchange = { controller.submit(it); selected = null },
                     )
                     if (controller.finished.collectAsState().value) {
-                        PrimaryAction("Back to the menu") { onExit() }
+                        PrimaryAction(stringResource(R.string.gamesc_seq_back_menu)) { onExit() }
                     }
                 }
             }
@@ -264,7 +266,7 @@ private fun BoardCell(
             // Free corner crest, wild for every team.
             Image(
                 painter = painterResource(R.drawable.ic_crest_plg),
-                contentDescription = "Free corner",
+                contentDescription = stringResource(R.string.gamesc_seq_free_corner),
                 modifier = Modifier.size(size * 0.65f),
             )
         } else {
@@ -306,18 +308,22 @@ private fun BoardCell(
 private fun StatusPanel(state: SequenceState, localSeat: Int) {
     val myTeam = state.teamOf(localSeat)
     Column {
-        Text("You are team $myTeam", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.gamesc_seq_you_team, myTeam), fontWeight = FontWeight.Bold)
         state.sequencesByTeam.forEachIndexed { team, count ->
             Text(
-                text = "Team $team: $count / ${state.options.sequencesToWin} sequences",
+                text = stringResource(R.string.gamesc_seq_team_progress, team, count, state.options.sequencesToWin),
                 style = MaterialTheme.typography.bodySmall,
                 color = TeamColours.getOrElse(team) { Color.Gray },
             )
         }
         state.winner?.let {
-            Text("Team $it wins!", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.gamesc_seq_team_wins, it), fontWeight = FontWeight.Bold)
         } ?: Text(
-            text = if (state.turn == localSeat) "Your turn" else "Seat ${state.turn} is playing…",
+            text = if (state.turn == localSeat) {
+                stringResource(R.string.gamesc_your_turn)
+            } else {
+                stringResource(R.string.gamesc_seat_playing, state.turn)
+            },
             style = MaterialTheme.typography.bodyMedium,
         )
     }
@@ -344,7 +350,7 @@ private fun HandStrip(
     val exchanges = legal.filterIsInstance<ExchangeDeadCard>().associateBy { it.card }
 
     Column {
-        Text("Your hand", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.gamesc_seq_your_hand), style = MaterialTheme.typography.labelLarge)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -371,13 +377,12 @@ private fun HandStrip(
             Text(
                 text = when {
                     isTwoEyedJack(card) ->
-                        "${card.label} is wild — tap any empty square."
+                        stringResource(R.string.gamesc_seq_hint_wild, card.label)
 
                     isOneEyedJack(card) ->
-                        "${card.label} removes a chip — tap an opponent's, " +
-                            "as long as it isn't part of a finished sequence."
+                        stringResource(R.string.gamesc_seq_hint_remove, card.label)
 
-                    else -> "Tap a highlighted square to play ${card.label}."
+                    else -> stringResource(R.string.gamesc_seq_hint_play, card.label)
                 },
                 style = MaterialTheme.typography.bodySmall,
             )

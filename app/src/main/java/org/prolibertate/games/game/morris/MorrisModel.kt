@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.morris
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
+import androidx.annotation.StringRes
 import kotlinx.serialization.Serializable
 
 /**
@@ -151,10 +154,13 @@ enum class MorrisOutcome(val label: String) {
 
 /** How hard the computer thinks about it. */
 @Serializable
-enum class MorrisLevel(val label: String, val depth: Int) {
-    CASUAL("Casual", depth = 2),
-    CLUB("Club", depth = 4),
-    STRONG("Strong", depth = 6),
+enum class MorrisLevel(@StringRes private val labelRes: Int, val depth: Int) {
+    CASUAL(R.string.gamesb_level_casual, depth = 2),
+    CLUB(R.string.gamesb_level_club, depth = 4),
+    STRONG(R.string.gamesb_level_strong, depth = 6);
+
+    /** The level's name in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 @Serializable

@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game.catan
 
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -89,6 +92,7 @@ fun CatanBoardView(
     onMenuDismiss: () -> Unit = {},
 ) {
     val measurer = rememberTextMeasurer()
+    val boardDescription = stringResource(R.string.katan_cd_board)
     var size by remember { mutableStateOf(IntSize.Zero) }
     val topo = state.topo
     val layout = remember(size, topo) {
@@ -111,7 +115,7 @@ fun CatanBoardView(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { size = it }
-            .semantics { contentDescription = "Katan island board" }
+            .semantics { contentDescription = boardDescription }
             .pointerInput(layout, targets, style, menuSpots) {
                 detectTapGestures { tap ->
                     val board = layout ?: return@detectTapGestures
@@ -279,14 +283,14 @@ private fun DrawScope.drawHexes(
         }
         val sea = state.sea
         val note = when {
-            terrain == Terrain.VILLAGE && sea != null -> "${sea.villageCloth.getOrElse(hex) { 0 }} cloth"
+            terrain == Terrain.VILLAGE && sea != null -> AppText.get(R.string.katan_board_cloth, sea.villageCloth.getOrElse(hex) { 0 })
             sea != null && sea.canalNumbers.getOrElse(hex) { 0 } != 0 && terrain == Terrain.DESERT ->
-                "dug ${sea.canalUnits.getOrElse(hex) { 0 }}/${SeaRules.CANAL_TILE_UNITS}"
-            terrain == Terrain.FORTRESS && sea != null -> "fort ${sea.fortress.getOrElse(hex) { 0 }}"
+                AppText.get(R.string.katan_board_dug, sea.canalUnits.getOrElse(hex) { 0 }, SeaRules.CANAL_TILE_UNITS)
+            terrain == Terrain.FORTRESS && sea != null -> AppText.get(R.string.katan_board_fort, sea.fortress.getOrElse(hex) { 0 })
             else -> when (sea?.chips?.getOrNull(hex)) {
-                TribeChip.POINT -> "+1 VP"
+                TribeChip.POINT -> AppText.get(R.string.katan_board_chip_point)
                 TribeChip.HARBOUR -> "3:1"
-                TribeChip.GOLD -> "gold"
+                TribeChip.GOLD -> AppText.get(R.string.katan_board_chip_gold)
                 else -> null
             }
         }

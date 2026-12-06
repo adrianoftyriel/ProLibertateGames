@@ -1,7 +1,9 @@
 package org.prolibertate.games.game.hearts
 
+import androidx.annotation.StringRes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.prolibertate.games.R
 import org.prolibertate.games.game.cards.Card
 import org.prolibertate.games.game.cards.Rank
 import org.prolibertate.games.game.cards.Suit
@@ -37,11 +39,16 @@ data class HeartsOptions(
  * forever.
  */
 @Serializable
-enum class PassDirection(val label: String) {
-    LEFT("left"),
-    RIGHT("right"),
-    ACROSS("across"),
-    HOLD("nobody"),
+enum class PassDirection(
+    /** English, language-neutral: written into the saved game log. */
+    val label: String,
+    /** The same phrase for the screen. */
+    @StringRes val labelRes: Int,
+) {
+    LEFT("left", R.string.cardsa_hearts_dir_left),
+    RIGHT("right", R.string.cardsa_hearts_dir_right),
+    ACROSS("across", R.string.cardsa_hearts_dir_across),
+    HOLD("nobody", R.string.cardsa_hearts_dir_hold),
     ;
 
     companion object {

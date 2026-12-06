@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,8 +47,6 @@ import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
 import org.prolibertate.games.ui.theme.Parchment
 
-private const val TITLE = "Pyramid"
-
 /** Cards are small here: the widest row is seven of them side by side. */
 private val PYRAMID_CARD: Dp = 40.dp
 private val PYRAMID_CARD_HEIGHT: Dp = PYRAMID_CARD * 7f / 5f
@@ -80,16 +80,16 @@ fun PyramidScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesb_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+        ScreenScaffold(title = stringResource(R.string.gamesb_title_pyramid), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesb_dealing)) }
             abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) {
-                PatienceEndDialog("The pyramid is left as it stands.", onExit) { confirmingEnd = false }
+                PatienceEndDialog(stringResource(R.string.gamesb_pyramid_left_as_is), onExit) { confirmingEnd = false }
             }
         }
         return
@@ -131,17 +131,17 @@ fun PyramidScreen(
         }
     }
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesb_title_pyramid), onBack = onExit, actions = endGameAction) { modifier ->
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = when {
-                    current.isWon -> "Pyramid cleared, in ${current.moves} moves."
-                    finished -> "Blocked — nothing pairs to thirteen."
-                    held != null -> "Tap the card that makes it thirteen."
-                    else -> "${current.pyramid.count { it != null }} of $PYRAMID_SIZE left."
+                    current.isWon -> pluralStringResource(R.plurals.gamesb_pyramid_won, current.moves, current.moves)
+                    finished -> stringResource(R.string.gamesb_pyramid_blocked)
+                    held != null -> stringResource(R.string.gamesb_tap_thirteen)
+                    else -> stringResource(R.string.gamesb_pyramid_left, current.pyramid.count { it != null }, PYRAMID_SIZE)
                 },
                 fontWeight = FontWeight.Bold,
             )
@@ -197,8 +197,12 @@ fun PyramidScreen(
                                 ?: EmptySpace(width = PYRAMID_CARD)
                         }
                         Text(
-                            text = "${current.stock.size} in hand, " +
-                                "${current.options.redeals - current.redealsUsed} turns left",
+                            text = pluralStringResource(
+                                R.plurals.gamesb_pyramid_stock,
+                                current.options.redeals - current.redealsUsed,
+                                current.stock.size,
+                                current.options.redeals - current.redealsUsed,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = Parchment.copy(alpha = 0.85f),
                         )
@@ -208,8 +212,8 @@ fun PyramidScreen(
 
             if (finished) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onRestart) { Text("Deal again") }
-                    TextButton(onClick = onExit) { Text("Leave") }
+                    Button(onClick = onRestart) { Text(stringResource(R.string.gamesb_deal_again)) }
+                    TextButton(onClick = onExit) { Text(stringResource(R.string.gamesb_leave)) }
                 }
             }
 
@@ -220,7 +224,7 @@ fun PyramidScreen(
 
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
-            PatienceEndDialog("The pyramid is left as it stands.", onExit) { confirmingEnd = false }
+            PatienceEndDialog(stringResource(R.string.gamesb_pyramid_left_as_is), onExit) { confirmingEnd = false }
         }
     }
 }

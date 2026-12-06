@@ -23,14 +23,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.prolibertate.games.R
 import org.prolibertate.games.game.catan.CatanOptions
 import org.prolibertate.games.game.catan.CatanPhase
 import org.prolibertate.games.game.catan.CatanState
 import org.prolibertate.games.game.catan.Resource
 import org.prolibertate.games.game.catan.TbScenario
 import org.prolibertate.games.game.catan.TbVariant
+import org.prolibertate.games.i18n.AppText
 
 /**
  * Pure, deterministic guided tutorial engine for players new to Traders & Barbarians
@@ -55,8 +58,11 @@ object CatanTutorial {
         val slides = mutableListOf<Slide>()
         slides += Slide(
             id = "welcome",
-            title = "Welcome to ${if (options.tradersAndBarbarians && options.tbScenario != TbScenario.NONE) options.tbScenario.title else "Katan"}",
-            body = "Goal: reach ${options.pointsToWin} Victory Points on your turn. You can review the full rules anytime from the Rules button at the top.",
+            title = AppText.get(
+                R.string.katanb_tu_welcome_title,
+                if (options.tradersAndBarbarians && options.tbScenario != TbScenario.NONE) options.tbScenario.title else "Katan",
+            ),
+            body = AppText.get(R.string.katanb_tu_welcome_body, options.pointsToWin),
         )
 
         if (options.tradersAndBarbarians) {
@@ -64,49 +70,49 @@ object CatanTutorial {
                 TbScenario.NONE -> Unit
                 TbScenario.FISHERMEN -> slides += Slide(
                     id = "intro_fishermen",
-                    title = "Fishing Grounds & the Lake",
-                    body = "The central Lake produces fish on 2, 3, 11, and 12, and coastal shoals produce on 4–10. Spend fish tokens for bonuses—and pass the Old Boot (+1 VP needed) if you hook it!",
+                    title = AppText.get(R.string.katanb_tu_intro_fishermen_title),
+                    body = AppText.get(R.string.katanb_tu_intro_fishermen_body),
                 )
                 TbScenario.RIVERS -> slides += Slide(
                     id = "intro_rivers",
-                    title = "Rivers, Bridges & Gold",
-                    body = "Settling or laying roads beside rivers earns gold, and building Bridges across rivers earns +3 gold. Keep your gold ahead of rivals: Wealthiest Settler scores +1 VP, while Poor Settlers suffer -2 VP!",
+                    title = AppText.get(R.string.katanb_tu_intro_rivers_title),
+                    body = AppText.get(R.string.katanb_tu_intro_rivers_body),
                 )
                 TbScenario.CARAVANS -> slides += Slide(
                     id = "intro_caravans",
-                    title = "Camel Caravans",
-                    body = "Whenever anyone builds a settlement or city, players bid Wool and Grain to steer the next camel from the Oasis. Camels double road length for Longest Road and give +1 VP to towns touching 2+ camels.",
+                    title = AppText.get(R.string.katanb_tu_intro_caravans_title),
+                    body = AppText.get(R.string.katanb_tu_intro_caravans_body),
                 )
                 TbScenario.BARBARIAN_ATTACK -> slides += Slide(
                     id = "intro_barbarian_attack",
-                    title = "Defending the Coasts",
-                    body = "Every new settlement or city triggers a landing of 3 barbarians on the coast. Buy scenario cards to deploy knights at the Castle, move them at turn end, and capture prisoners (2 prisoners = 1 VP).",
+                    title = AppText.get(R.string.katanb_tu_intro_barbarian_attack_title),
+                    body = AppText.get(R.string.katanb_tu_intro_barbarian_attack_body),
                 )
                 TbScenario.TRADERS_AND_BARBARIANS -> slides += listOf(
                     Slide(
                         id = "intro_flagship",
-                        title = "Baggage Train & Trade Hexes",
-                        body = "Each player has a wagon that travels the roads. Three trade hexes sit on the board: Castle, Glassworks and Quarry. Touch one with your wagon to load cargo, then haul it to the hex it belongs to.",
+                        title = AppText.get(R.string.katanb_tu_intro_flagship_title),
+                        body = AppText.get(R.string.katanb_tu_intro_flagship_body),
                     ),
                     Slide(
                         id = "intro_flagship_cargo",
-                        title = "Cargo & Deliveries",
-                        body = "Glass and Marble go to the Castle, Tools to the Quarry, Sand to the Glassworks. Your sidebar shows \"Wagon L1 · Glass → Castle\". Delivering scores +1 VP plus gold (your level, 1-5), then loads your next mission.",
+                        title = AppText.get(R.string.katanb_tu_intro_flagship_cargo_title),
+                        body = AppText.get(R.string.katanb_tu_intro_flagship_cargo_body),
                     ),
                     Slide(
                         id = "intro_flagship_move",
-                        title = "Wagon Movement",
-                        body = "After you build and trade, the Wagon Movement phase starts. Level 1 gives 4 MP. Your own road costs 1 MP, an opponent's road 1 MP plus 1 gold toll to them, and a roadless path 2 MP. Loading or delivering ends your movement.",
+                        title = AppText.get(R.string.katanb_tu_intro_flagship_move_title),
+                        body = AppText.get(R.string.katanb_tu_intro_flagship_move_body),
                     ),
                     Slide(
                         id = "intro_flagship_upgrade",
-                        title = "Upgrade Your Train",
-                        body = "Open the T&B button (the ★ on the HUD) to upgrade. Levels 1-5 give 4 to 8 MP, more delivery gold, and better odds of driving off barbarians. Level 5 is worth +1 VP. Costs: 1 Lumber, 1 Ore, 1 Wool (up to Level 3), then 2 Lumber, 1 Ore, 1 Wool.",
+                        title = AppText.get(R.string.katanb_tu_intro_flagship_upgrade_title),
+                        body = AppText.get(R.string.katanb_tu_intro_flagship_upgrade_body),
                     ),
                     Slide(
                         id = "intro_flagship_barbarians",
-                        title = "Barbarians & Gold",
-                        body = "Barbarians on roads add +2 MP to cross. A 7 lets you move one to a new edge instead of the usual robber. From Level 2 you can try to drive an adjacent one off. Spend gold on tolls, or 2 gold buys 1 resource (twice per turn) from T&B.",
+                        title = AppText.get(R.string.katanb_tu_intro_flagship_barbarians_title),
+                        body = AppText.get(R.string.katanb_tu_intro_flagship_barbarians_body),
                     ),
                 )
             }
@@ -114,37 +120,37 @@ object CatanTutorial {
             if (TbVariant.TWO_PLAYER in options.tbVariants) {
                 slides += Slide(
                     id = "intro_two_player",
-                    title = "Katan for Two",
-                    body = "Each turn has 2 production rolls (the second cannot repeat the first). Building roads or settlements also places neutral pieces, and Trade Tokens let you force trades or return the robber.",
+                    title = AppText.get(R.string.katanb_tu_intro_two_player_title),
+                    body = AppText.get(R.string.katanb_tu_intro_two_player_body),
                 )
             }
             if (TbVariant.EVENT_CARDS in options.tbVariants) {
                 slides += Slide(
                     id = "intro_events",
-                    title = "Event Cards",
-                    body = "Instead of rolling dice, each turn flips an Event Card from a balanced 36-card deck. Resolve the event text first, then collect resources for the card's number.",
+                    title = AppText.get(R.string.katanb_tu_intro_events_title),
+                    body = AppText.get(R.string.katanb_tu_intro_events_body),
                 )
             }
             if (TbVariant.FRIENDLY_ROBBER in options.tbVariants) {
                 slides += Slide(
                     id = "intro_friendly_robber",
-                    title = "Friendly Robber",
-                    body = "Players at 2 or fewer public VP are protected—the robber cannot be placed on hexes bordering their towns or steal from them.",
+                    title = AppText.get(R.string.katanb_tu_intro_friendly_robber_title),
+                    body = AppText.get(R.string.katanb_tu_intro_friendly_robber_body),
                 )
             }
             if (TbVariant.HARBORMASTER in options.tbVariants) {
                 slides += Slide(
                     id = "intro_harbormaster",
-                    title = "The Harbormaster",
-                    body = "Harbour settlements count 1 harbour point and cities count 2. First to 3 harbour points claims the +2 VP Harbormaster title.",
+                    title = AppText.get(R.string.katanb_tu_intro_harbormaster_title),
+                    body = AppText.get(R.string.katanb_tu_intro_harbormaster_body),
                 )
             }
         }
 
         slides += Slide(
             id = "intro_controls",
-            title = "How to Play",
-            body = "Follow the prompt bar for your current step. Highlighted vertices, edges, or hexes show every legal spot—tap one to place or confirm.",
+            title = AppText.get(R.string.katanb_tu_intro_controls_title),
+            body = AppText.get(R.string.katanb_tu_intro_controls_body),
         )
         return slides
     }
@@ -156,10 +162,10 @@ object CatanTutorial {
                 add(
                     Tip(
                         "tip_setup",
-                        "Initial Placement",
-                        "Pick a highlighted corner with good numbers (6 and 8 are hottest), then tap an adjacent edge for your starting road." +
-                            if (tb?.scenario == TbScenario.RIVERS) " Tip: starting beside a river grants +1 gold!"
-                            else if (tb != null && TbVariant.TWO_PLAYER in tb.variants) " Tip: settling on the coast or desert grants Trade Tokens!"
+                        AppText.get(R.string.katanb_tu_tip_setup_title),
+                        AppText.get(R.string.katanb_tu_tip_setup_body) +
+                            if (tb?.scenario == TbScenario.RIVERS) " " + AppText.get(R.string.katanb_tu_tip_setup_river)
+                            else if (tb != null && TbVariant.TWO_PLAYER in tb.variants) " " + AppText.get(R.string.katanb_tu_tip_setup_two)
                             else "",
                     ),
                 )
@@ -170,8 +176,8 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_event_choice",
-                            "Event Card Choice",
-                            "An Event Card requires a decision before production resolves. Choose a resource or target player in the dialog.",
+                            AppText.get(R.string.katanb_tu_tip_event_choice_title),
+                            AppText.get(R.string.katanb_tu_tip_event_choice_body),
                         ),
                     )
                 }
@@ -179,8 +185,8 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_event_cards",
-                            "Event Card Drawn",
-                            "The Event Card resolved its effect before producing for ${tb.lastEvent.number}. When the New Year card appears, the deck reshuffles.",
+                            AppText.get(R.string.katanb_tu_tip_event_cards_title),
+                            AppText.get(R.string.katanb_tu_tip_event_cards_body, tb.lastEvent.number),
                         ),
                     )
                 }
@@ -189,16 +195,16 @@ object CatanTutorial {
                         add(
                             Tip(
                                 "tip_old_boot",
-                                "You Hooked the Old Boot!",
-                                "While you hold the Old Boot, you need +1 extra VP to win. Open the Fish menu to pass it to any player with at least as many visible VP as you.",
+                                AppText.get(R.string.katanb_tu_tip_old_boot_title),
+                                AppText.get(R.string.katanb_tu_tip_old_boot_body),
                             ),
                         )
                     } else {
                         add(
                             Tip(
                                 "tip_fish_spend",
-                                "Spending Fish Tokens",
-                                "You caught fish! Open the Fish button in your action bar when you have 2+ fish to chase the robber, steal, take resources, or build a free road. Max 7 tokens held.",
+                                AppText.get(R.string.katanb_tu_tip_fish_spend_title),
+                                AppText.get(R.string.katanb_tu_tip_fish_spend_body),
                             ),
                         )
                     }
@@ -207,8 +213,8 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_rivers_gold",
-                            "Gold & Bridges",
-                            "Earn gold by building beside rivers (+1) or spanning a Bridge (+3). Trade 2 gold for any resource (max twice/turn), and stay out of last place (-2 VP Poor Settler)!",
+                            AppText.get(R.string.katanb_tu_tip_rivers_gold_title),
+                            AppText.get(R.string.katanb_tu_tip_rivers_gold_body),
                         ),
                     )
                 }
@@ -216,8 +222,8 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_caravan_bid",
-                            "Caravan Auction",
-                            "Bid Wool or Grain (or 0 to pass). The winner steers the next camel—camels double road length and add +1 VP to any town touching 2+ camels.",
+                            AppText.get(R.string.katanb_tu_tip_caravan_bid_title),
+                            AppText.get(R.string.katanb_tu_tip_caravan_bid_body),
                         ),
                     )
                 }
@@ -225,8 +231,8 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_caravan_place",
-                            "Steer the Caravan",
-                            "You won the bid! Tap a highlighted edge at the tip of any caravan to extend it toward your roads and settlements.",
+                            AppText.get(R.string.katanb_tu_tip_caravan_place_title),
+                            AppText.get(R.string.katanb_tu_tip_caravan_place_body),
                         ),
                     )
                 }
@@ -234,8 +240,8 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_barbarian_knights",
-                            "Move Knights & Fight",
-                            "Tap one of your knights and move it up to 3 edges (or 5 with 1 grain) to surround coastal barbarians. When you end movement, outnumbering knights capture them!",
+                            AppText.get(R.string.katanb_tu_tip_barbarian_knights_title),
+                            AppText.get(R.string.katanb_tu_tip_barbarian_knights_body),
                         ),
                     )
                 }
@@ -244,23 +250,23 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_wagon_move",
-                            "Drive Your Baggage Train",
-                            "Tap an adjacent glowing corner to move your wagon. Own road: 1 MP. Opponent road: 1 MP + 1 gold toll. No road: 2 MP. Barbarian on the road: +2 MP. Tap Done when finished.",
+                            AppText.get(R.string.katanb_tu_tip_wagon_move_title),
+                            AppText.get(R.string.katanb_tu_tip_wagon_move_body),
                         ),
                     )
                     add(
                         Tip(
                             "tip_wagon_cargo",
-                            "Cargo & Destinations",
-                            "Touch a trade hex (Castle, Glassworks or Quarry) to load cargo. Glass and Marble go to the Castle, Tools to the Quarry, Sand to the Glassworks. Delivering gives +1 VP and gold, then loads your next mission. Loading or delivering ends your move.",
+                            AppText.get(R.string.katanb_tu_tip_wagon_cargo_title),
+                            AppText.get(R.string.katanb_tu_tip_wagon_cargo_body),
                         ),
                     )
                     if (wagon != null && !wagon.grainBoostUsed && (state.resources.getOrNull(localSeat)?.get(Resource.GRAIN) ?: 0) > 0) {
                         add(
                             Tip(
                                 "tip_wagon_boost",
-                                "Boost With Grain",
-                                "Out of movement points? Tap Boost (+2 MP, 1 grain) once per turn to go further.",
+                                AppText.get(R.string.katanb_tu_tip_wagon_boost_title),
+                                AppText.get(R.string.katanb_tu_tip_wagon_boost_body),
                             ),
                         )
                     }
@@ -268,9 +274,9 @@ object CatanTutorial {
                         add(
                             Tip(
                                 "tip_wagon_barbarian",
-                                "Barbarian Ahead",
-                                if (wagon.level >= 2) "A barbarian blocks an adjacent road (+2 MP to cross). At Level 2+ you can try to drive it off once per turn with a die roll."
-                                else "A barbarian blocks an adjacent road (+2 MP to cross). Reach Level 2 to try driving them off.",
+                                AppText.get(R.string.katanb_tu_tip_wagon_barbarian_title),
+                                if (wagon.level >= 2) AppText.get(R.string.katanb_tu_tip_wagon_barbarian_body_2)
+                                else AppText.get(R.string.katanb_tu_tip_wagon_barbarian_body_1),
                             ),
                         )
                     }
@@ -279,16 +285,16 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_wagon_upgrade",
-                            "Upgrade the Baggage Train",
-                            "Tap T&B (★) to upgrade. Level 2-3 cost 1 Lumber, 1 Ore, 1 Wool; Level 4-5 cost 2 Lumber, 1 Ore, 1 Wool. More MP (4 to 8), more delivery gold, easier drive-offs. Level 5 gives +1 VP.",
+                            AppText.get(R.string.katanb_tu_tip_wagon_upgrade_title),
+                            AppText.get(R.string.katanb_tu_tip_wagon_upgrade_body),
                         ),
                     )
                     if ((tb.gold.getOrNull(localSeat) ?: 0) >= 1) {
                         add(
                             Tip(
                                 "tip_wagon_gold",
-                                "Spend Your Gold",
-                                "Gold pays opponent tolls (1 each) on the wagon road. In T&B, 2 gold buys 1 resource from the bank, up to 2 times per turn.",
+                                AppText.get(R.string.katanb_tu_tip_wagon_gold_title),
+                                AppText.get(R.string.katanb_tu_tip_wagon_gold_body),
                             ),
                         )
                     }
@@ -297,8 +303,8 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_wagon_seven",
-                            "Rolled a 7",
-                            "No robber here: tap a barbarian on an edge, then an empty land edge to move it, and steal from a neighbour. Put it on your rivals' roads to slow their wagons.",
+                            AppText.get(R.string.katanb_tu_tip_wagon_seven_title),
+                            AppText.get(R.string.katanb_tu_tip_wagon_seven_body),
                         ),
                     )
                 }
@@ -306,8 +312,8 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_neutral_place",
-                            "Place Neutral Piece",
-                            "In Katan for Two, building a road or settlement requires placing a free neutral piece on the board. Use it to block your opponent's expansion!",
+                            AppText.get(R.string.katanb_tu_tip_neutral_place_title),
+                            AppText.get(R.string.katanb_tu_tip_neutral_place_body),
                         ),
                     )
                 }
@@ -315,8 +321,8 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_forced_trade",
-                            "Forced Trade",
-                            "You drew random cards from your opponent. Pick the same number of cards from your hand to return.",
+                            AppText.get(R.string.katanb_tu_tip_forced_trade_title),
+                            AppText.get(R.string.katanb_tu_tip_forced_trade_body),
                         ),
                     )
                 }
@@ -324,8 +330,8 @@ object CatanTutorial {
                     add(
                         Tip(
                             "tip_two_p_second_roll",
-                            "Second Production Roll",
-                            "Katan for Two gives a second production roll each turn (rerolled automatically if it repeats your first number).",
+                            AppText.get(R.string.katanb_tu_tip_two_p_second_roll_title),
+                            AppText.get(R.string.katanb_tu_tip_two_p_second_roll_body),
                         ),
                     )
                 }
@@ -362,7 +368,7 @@ fun CatanTutorialIntroDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(slide.body, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "Step ${index + 1} of ${slides.size}",
+                    stringResource(R.string.katanb_tu_step, index + 1, slides.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -370,15 +376,15 @@ fun CatanTutorialIntroDialog(
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onFinish) { Text("Skip") }
-                TextButton(onClick = onOpenRules) { Text("Rules") }
+                TextButton(onClick = onFinish) { Text(stringResource(R.string.katanb_tu_skip)) }
+                TextButton(onClick = onOpenRules) { Text(stringResource(R.string.katanb_tu_rules)) }
             }
         },
         confirmButton = {
             if (isLast) {
-                TextButton(onClick = onFinish) { Text("Start Playing") }
+                TextButton(onClick = onFinish) { Text(stringResource(R.string.katanb_tu_start)) }
             } else {
-                TextButton(onClick = { index++ }) { Text("Next") }
+                TextButton(onClick = { index++ }) { Text(stringResource(R.string.katanb_tu_next)) }
             }
         },
     )
@@ -412,13 +418,13 @@ fun CatanTutorialCoachOverlay(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Guide: ${tip.title}",
+                    text = stringResource(R.string.katanb_tu_guide, tip.title),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
                 TextButton(onClick = onDisableTutorial) {
-                    Text("Turn off", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.katanb_tu_turn_off), style = MaterialTheme.typography.labelSmall)
                 }
             }
             Text(
@@ -431,9 +437,9 @@ fun CatanTutorialCoachOverlay(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                OutlinedButton(onClick = onOpenRules) { Text("Rules") }
+                OutlinedButton(onClick = onOpenRules) { Text(stringResource(R.string.katanb_tu_rules)) }
                 Spacer(Modifier.widthIn(min = 8.dp))
-                TextButton(onClick = onDismiss) { Text("Got it") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.katanb_tu_got_it)) }
             }
         }
     }

@@ -4,7 +4,10 @@ import android.os.Bundle
 import android.provider.Settings as AndroidSettings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.lifecycleScope
+import org.prolibertate.games.i18n.LocalizedApp
 import org.prolibertate.games.net.LanTransport
 import org.prolibertate.games.net.LobbyController
 import org.prolibertate.games.net.ScorekeeperSession
@@ -50,8 +53,16 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            ProLibertateTheme {
-                AppRoot(env)
+            // Nothing is drawn until the stored language is known, so the app
+            // never flashes the wrong one; the window background (the splash
+            // colour) shows for that instant.
+            val settings by env.settingsRepository.settings.collectAsState(initial = null)
+            settings?.let { loaded ->
+                LocalizedApp(loaded.language) {
+                    ProLibertateTheme {
+                        AppRoot(env)
+                    }
+                }
             }
         }
     }

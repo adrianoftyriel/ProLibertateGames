@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
 import org.prolibertate.games.ui.LocalEndGameHandle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -90,13 +93,13 @@ fun MastermindScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.gamesc_end_game)) }
     }
 
     val current = state
     if (current == null) {
-        ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Setting up…") }
+        ScreenScaffold(title = stringResource(R.string.gamesc_title_mastermind), onBack = onExit, actions = endGameAction) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.gamesc_setting_up)) }
             abandoned?.let { LeftDialog(it, onExit, controller::dismissAbandoned) }
             if (confirmingEnd) EndDialog(onExit) { confirmingEnd = false }
         }
@@ -110,7 +113,7 @@ fun MastermindScreen(
     val readyToSend = MastermindRules.isWellFormed(current.options, building.toList()) &&
         (setting || current.guesses[localSeat].none { it.code == building.toList() })
 
-    ScreenScaffold(title = TITLE, onBack = onExit, actions = endGameAction) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.gamesc_title_mastermind), onBack = onExit, actions = endGameAction) { modifier ->
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -118,20 +121,18 @@ fun MastermindScreen(
             Text(
                 text = when {
                     current.outcome != null -> current.outcome!!.label
-                    setting && yourTurn -> "Set the code they will have to break"
-                    setting -> "Waiting for them to set theirs…"
-                    yourTurn -> "Your guess — ${current.guessesLeft(localSeat)} left"
-                    else -> "Thinking…"
+                    setting && yourTurn -> stringResource(R.string.gamesc_mm_set_prompt)
+                    setting -> stringResource(R.string.gamesc_mm_waiting_set)
+                    yourTurn -> stringResource(R.string.gamesc_mm_your_guess, current.guessesLeft(localSeat))
+                    else -> stringResource(R.string.gamesc_thinking)
                 },
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 text = if (setting) {
-                    "Choose any code the table allows. They will not see it, and you " +
-                        "will be breaking the one they choose for you."
+                    stringResource(R.string.gamesc_mm_help_set)
                 } else {
-                    "A dark peg is a colour in the right place, a light one a colour " +
-                        "somewhere else. Which is which is for you to work out."
+                    stringResource(R.string.gamesc_mm_help_guess)
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -141,15 +142,15 @@ fun MastermindScreen(
                 // is whether the other player is ready.
                 Text(
                     text = if (current.hasSet(other(localSeat))) {
-                        "They have set theirs."
+                        stringResource(R.string.gamesc_mm_they_set)
                     } else {
-                        "They have not set theirs yet."
+                        stringResource(R.string.gamesc_mm_they_not_set)
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
             } else {
                 Text(
-                    text = "Your guesses",
+                    text = stringResource(R.string.gamesc_mm_your_guesses),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -163,7 +164,7 @@ fun MastermindScreen(
                     allowDuplicates = current.options.allowDuplicates,
                     building = building,
                     enabled = yourTurn,
-                    label = if (setting) "Set this code" else "Guess",
+                    label = if (setting) stringResource(R.string.gamesc_mm_set_this_code) else stringResource(R.string.gamesc_mm_guess),
                     ready = readyToSend,
                     onSubmit = {
                         controller.submit(MastermindMove(building.toList()))
@@ -174,13 +175,17 @@ fun MastermindScreen(
 
             if (!setting) {
                 Text(
-                    text = "Against you",
+                    text = stringResource(R.string.gamesc_mm_against_you),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
-                    text = "${current.guesses[other(localSeat)].size} guesses at your code so far.",
+                    text = pluralStringResource(
+                        R.plurals.gamesc_mm_guesses_at_yours,
+                        current.guesses[other(localSeat)].size,
+                        current.guesses[other(localSeat)].size,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 GuessList(current, other(localSeat))
@@ -190,7 +195,7 @@ fun MastermindScreen(
             // you are guarding it rather than guessing it.
             if (current.secrets[localSeat].isNotEmpty()) {
                 Text(
-                    text = "The code you set",
+                    text = stringResource(R.string.gamesc_mm_code_you_set),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp),
@@ -208,13 +213,11 @@ fun MastermindScreen(
     }
 }
 
-private const val TITLE = "Mastermind"
-
 @Composable
 private fun GuessList(state: MastermindState, seat: Int) {
     val guesses = state.guesses[seat]
     if (guesses.isEmpty()) {
-        Text("Nothing yet.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.gamesc_mm_nothing_yet), style = MaterialTheme.typography.bodySmall)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -355,15 +358,15 @@ private fun Builder(
 private fun EndDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepPlaying,
-        title = { Text("End this game?") },
-        text = { Text("The game ends here. Anyone else at the table is told you have left.") },
+        title = { Text(stringResource(R.string.gamesc_end_title)) },
+        text = { Text(stringResource(R.string.gamesc_end_body_table)) },
         confirmButton = {
             // Ending a game on purpose also forgets the saved position: only
             // leaving the table keeps it to be picked up again.
             val handle = LocalEndGameHandle.current
-            TextButton(onClick = { handle.end(); onEnd() }) { Text("End the game") }
+            TextButton(onClick = { handle.end(); onEnd() }) { Text(stringResource(R.string.gamesc_end_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onKeepPlaying) { Text("Keep playing") } },
+        dismissButton = { TextButton(onClick = onKeepPlaying) { Text(stringResource(R.string.gamesc_keep_playing)) } },
     )
 }
 
@@ -371,10 +374,10 @@ private fun EndDialog(onEnd: () -> Unit, onKeepPlaying: () -> Unit) {
 private fun LeftDialog(notice: String, onExit: () -> Unit, onStay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onStay,
-        title = { Text("The game has ended") },
-        text = { Text("$notice There are no more guesses to make.") },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = onStay) { Text("Look at the board") } },
+        title = { Text(stringResource(R.string.gamesc_left_title)) },
+        text = { Text(stringResource(R.string.gamesc_mm_left_body, notice)) },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave_game)) } },
+        dismissButton = { TextButton(onClick = onStay) { Text(stringResource(R.string.gamesc_look_board)) } },
     )
 }
 
@@ -385,23 +388,23 @@ private fun ResultDialog(state: MastermindState, localSeat: Int, onExit: () -> U
 
     AlertDialog(
         onDismissRequest = { dismissed = true },
-        title = { Text("Game over") },
+        title = { Text(stringResource(R.string.gamesc_game_over)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(state.outcome?.label.orEmpty(), fontWeight = FontWeight.Bold)
                 // Both codes are shown now: there is nothing left to protect,
                 // and everyone wants to see what they were up against.
-                Text("The code you were breaking", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.gamesc_mm_code_breaking), style = MaterialTheme.typography.bodySmall)
                 PegRow(state.secrets[other(localSeat)])
                 state.brokeIn(localSeat)?.let {
-                    Text("You broke it in $it.", style = MaterialTheme.typography.bodySmall)
+                    Text(pluralStringResource(R.plurals.gamesc_mm_you_broke_in, it, it), style = MaterialTheme.typography.bodySmall)
                 }
                 state.brokeIn(other(localSeat))?.let {
-                    Text("They broke yours in $it.", style = MaterialTheme.typography.bodySmall)
+                    Text(pluralStringResource(R.plurals.gamesc_mm_they_broke_in, it, it), style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onExit) { Text("Leave the game") } },
-        dismissButton = { TextButton(onClick = { dismissed = true }) { Text("Look at the board") } },
+        confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.gamesc_leave_game)) } },
+        dismissButton = { TextButton(onClick = { dismissed = true }) { Text(stringResource(R.string.gamesc_look_board)) } },
     )
 }

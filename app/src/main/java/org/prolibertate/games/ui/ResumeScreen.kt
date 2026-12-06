@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +52,7 @@ fun ResumeScreen(
 ) {
     var deleting by remember { mutableStateOf<SavedMatch?>(null) }
 
-    ScreenScaffold(title = "Resume game", onBack = onBack) { modifier ->
+    ScreenScaffold(title = stringResource(R.string.shell_resume_title), onBack = onBack) { modifier ->
         if (saved.isEmpty()) {
             Box(modifier = modifier, contentAlignment = Alignment.Center) {
                 Column(
@@ -67,12 +68,12 @@ fun ResumeScreen(
                         iconSize = 28.dp,
                     )
                     Text(
-                        text = "No games to resume",
+                        text = stringResource(R.string.shell_resume_empty_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Games you leave mid-match are saved here so you can pick them right back up.",
+                        text = stringResource(R.string.shell_resume_empty_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -116,9 +117,14 @@ fun ResumeScreen(
                                         fontWeight = FontWeight.Bold,
                                     )
                                     Text(
-                                        text = buildString {
-                                            append("Saved ${agoText(now, match.savedAtMillis)}")
-                                            if (match.summary.isNotBlank()) append(" · ${match.summary}")
+                                        text = if (match.summary.isNotBlank()) {
+                                            stringResource(
+                                                R.string.shell_saved_ago_summary,
+                                                agoText(now, match.savedAtMillis),
+                                                match.summary,
+                                            )
+                                        } else {
+                                            stringResource(R.string.shell_saved_ago, agoText(now, match.savedAtMillis))
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -133,7 +139,7 @@ fun ResumeScreen(
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Resume")
+                                    Text(stringResource(R.string.shell_resume_button))
                                 }
                                 TextButton(
                                     onClick = { deleting = match },
@@ -147,7 +153,7 @@ fun ResumeScreen(
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Delete")
+                                    Text(stringResource(R.string.common_delete))
                                 }
                             }
                         }
@@ -161,17 +167,17 @@ fun ResumeScreen(
         val title = GameCatalog.byId(match.gameId)?.title ?: match.gameId
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete this game?") },
-            text = { Text("Your saved game of $title will be removed and cannot be resumed.") },
+            title = { Text(stringResource(R.string.shell_delete_game_title)) },
+            text = { Text(stringResource(R.string.shell_delete_game_body, title)) },
             confirmButton = {
                 TextButton(
                     onClick = { deleting = null; onDelete(match) },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error,
                     ),
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.common_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Keep it") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.shell_keep_it)) } },
         )
     }
 }

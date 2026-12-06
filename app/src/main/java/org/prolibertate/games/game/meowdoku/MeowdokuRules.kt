@@ -1,5 +1,7 @@
 package org.prolibertate.games.game.meowdoku
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.prolibertate.games.game.GameCatalog
@@ -178,9 +180,15 @@ object MeowdokuRules : GameRules<MeowdokuState, MeowdokuMove> {
         if (isFinished(state)) null else SOLO_SEAT
 
     override fun summary(state: MeowdokuState): String = when {
-        state.solved -> "Solved with ${state.heartsLeft} hearts to spare"
-        state.lost -> "Lost with ${state.catsFound} of ${state.side} cats found"
-        else -> "${state.catsFound} of ${state.side} cats, ${state.heartsLeft} hearts left"
+        state.solved -> AppText.plural(R.plurals.gamesc_md_summary_solved, state.heartsLeft, state.heartsLeft)
+        state.lost -> AppText.get(R.string.gamesc_md_summary_lost, state.catsFound, state.side)
+        else -> AppText.plural(
+            R.plurals.gamesc_md_summary_progress,
+            state.heartsLeft,
+            state.catsFound,
+            state.side,
+            state.heartsLeft,
+        )
     }
 
     /**

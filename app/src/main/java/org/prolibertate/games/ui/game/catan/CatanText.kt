@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui.game.catan
 
+import org.prolibertate.games.R
 import org.prolibertate.games.game.catan.AqueductChore
 import org.prolibertate.games.game.catan.CatanCk
 import org.prolibertate.games.game.catan.CatanPhase
@@ -8,7 +9,9 @@ import org.prolibertate.games.game.catan.CatanState
 import org.prolibertate.games.game.catan.DevCardType
 import org.prolibertate.games.game.catan.DiscardChore
 import org.prolibertate.games.game.catan.DropProgressChore
+import org.prolibertate.games.game.catan.EventCardType
 import org.prolibertate.games.game.catan.EventFace
+import org.prolibertate.games.game.catan.FishAction
 import org.prolibertate.games.game.catan.GiveChore
 import org.prolibertate.games.game.catan.Good
 import org.prolibertate.games.game.catan.MetropolisChore
@@ -22,8 +25,12 @@ import org.prolibertate.games.game.catan.RemoveKnightChore
 import org.prolibertate.games.game.catan.Resource
 import org.prolibertate.games.game.catan.SmithChore
 import org.prolibertate.games.game.catan.SpyChore
+import org.prolibertate.games.game.catan.TbCommodity
+import org.prolibertate.games.game.catan.TbDevCardType
+import org.prolibertate.games.game.catan.TbScenario
 import org.prolibertate.games.game.catan.Terrain
 import org.prolibertate.games.game.catan.Track
+import org.prolibertate.games.i18n.AppText
 
 /**
  * Who is who at the table, for wording. [names] may be empty or short — a
@@ -32,80 +39,95 @@ import org.prolibertate.games.game.catan.Track
  */
 class CatanSeats(val me: Int, private val names: List<String> = emptyList()) {
     fun label(seat: Int): String = when {
-        seat == me -> "You"
-        else -> names.getOrNull(seat)?.takeIf { it.isNotBlank() } ?: "Seat ${seat + 1}"
+        seat == me -> AppText.get(R.string.katan_seat_you)
+        else -> names.getOrNull(seat)?.takeIf { it.isNotBlank() } ?: AppText.get(R.string.katan_seat_n, seat + 1)
     }
 
     /** For mid-sentence use: "you" rather than "You". */
-    fun lower(seat: Int): String = if (seat == me) "you" else label(seat)
+    fun lower(seat: Int): String = if (seat == me) AppText.get(R.string.katan_seat_you_lower) else label(seat)
 }
 
 /**
  * Every word the Katan screen shows, in one place.
  *
- * **To change copy, or to localise, edit this file.** The composables never
- * build a sentence themselves; they ask for it here. Keeping the sentences as
- * plain functions of state also means they are unit-tested (`CatanTextTest`)
- * without a device.
+ * **To change copy, or to localise, edit this file and `strings_katan.xml`.** The
+ * composables never build a sentence themselves; they ask for it here. Keeping
+ * the sentences as plain functions of state also means they are unit-tested
+ * (`CatanTextTest`) without a device. The words themselves are Android string
+ * resources, read through [AppText] so these stay plain functions.
  *
  * "Katan" is this app's name for the game (see `docs/RULES-catan.md`); the
  * resources are lumber, brick, wool, grain and ore.
+ *
+ * The table log (`CatanState.log`) is *not* here: those lines are written by
+ * the rules engine into the saved game and stay in English.
  */
 object CatanText {
 
     const val TITLE = "Katan"
 
+    private fun str(id: Int, vararg args: Any): String = AppText.get(id, *args)
+    private fun plu(id: Int, count: Int, vararg args: Any): String = AppText.plural(id, count, *args)
+
     // --- Names ---------------------------------------------------------------
 
-    fun resource(resource: Resource): String = when (resource) {
-        Resource.LUMBER -> "Lumber"
-        Resource.BRICK -> "Brick"
-        Resource.WOOL -> "Wool"
-        Resource.GRAIN -> "Grain"
-        Resource.ORE -> "Ore"
-    }
+    fun resource(resource: Resource): String = str(
+        when (resource) {
+            Resource.LUMBER -> R.string.katan_res_lumber
+            Resource.BRICK -> R.string.katan_res_brick
+            Resource.WOOL -> R.string.katan_res_wool
+            Resource.GRAIN -> R.string.katan_res_grain
+            Resource.ORE -> R.string.katan_res_ore
+        },
+    )
 
-    fun terrain(terrain: Terrain): String = when (terrain) {
-        Terrain.FOREST -> "Forest"
-        Terrain.PASTURE -> "Pasture"
-        Terrain.FIELDS -> "Fields"
-        Terrain.HILLS -> "Hills"
-        Terrain.MOUNTAINS -> "Mountains"
-        Terrain.DESERT -> "Desert"
-        Terrain.SEA -> "Sea"
-        Terrain.GOLD -> "Gold field"
-        Terrain.FOG -> "Fog"
-        Terrain.VILLAGE -> "Village"
-        Terrain.FORTRESS -> "Pirate fortress"
-        Terrain.LAKE -> "Lake"
-        Terrain.SWAMP -> "Swamp"
-        Terrain.OASIS -> "Oasis"
-        Terrain.CASTLE -> "Castle"
-        Terrain.GLASSWORKS -> "Glassworks"
-        Terrain.QUARRY -> "Marble quarry"
-    }
+    fun terrain(terrain: Terrain): String = str(
+        when (terrain) {
+            Terrain.FOREST -> R.string.katan_terrain_forest
+            Terrain.PASTURE -> R.string.katan_terrain_pasture
+            Terrain.FIELDS -> R.string.katan_terrain_fields
+            Terrain.HILLS -> R.string.katan_terrain_hills
+            Terrain.MOUNTAINS -> R.string.katan_terrain_mountains
+            Terrain.DESERT -> R.string.katan_terrain_desert
+            Terrain.SEA -> R.string.katan_terrain_sea
+            Terrain.GOLD -> R.string.katan_terrain_gold
+            Terrain.FOG -> R.string.katan_terrain_fog
+            Terrain.VILLAGE -> R.string.katan_terrain_village
+            Terrain.FORTRESS -> R.string.katan_terrain_fortress
+            Terrain.LAKE -> R.string.katan_terrain_lake
+            Terrain.SWAMP -> R.string.katan_terrain_swamp
+            Terrain.OASIS -> R.string.katan_terrain_oasis
+            Terrain.CASTLE -> R.string.katan_terrain_castle
+            Terrain.GLASSWORKS -> R.string.katan_terrain_glassworks
+            Terrain.QUARRY -> R.string.katan_terrain_quarry
+        },
+    )
 
-    fun devCard(type: DevCardType): String = when (type) {
-        DevCardType.KNIGHT -> "Knight"
-        DevCardType.ROAD_BUILDING -> "Road building"
-        DevCardType.MONOPOLY -> "Monopoly"
-        DevCardType.YEAR_OF_PLENTY -> "Year of plenty"
-        DevCardType.VICTORY_POINT -> "Victory point"
-    }
+    fun devCard(type: DevCardType): String = str(
+        when (type) {
+            DevCardType.KNIGHT -> R.string.katan_dev_knight
+            DevCardType.ROAD_BUILDING -> R.string.katan_dev_road_building
+            DevCardType.MONOPOLY -> R.string.katan_dev_monopoly
+            DevCardType.YEAR_OF_PLENTY -> R.string.katan_dev_year_of_plenty
+            DevCardType.VICTORY_POINT -> R.string.katan_dev_victory_point
+        },
+    )
 
-    fun devCardHelp(type: DevCardType): String = when (type) {
-        DevCardType.KNIGHT -> "Move the robber and steal a card. Three played knights take Largest Army."
-        DevCardType.ROAD_BUILDING -> "Build two roads for free."
-        DevCardType.MONOPOLY -> "Name a resource and take every card of it from the other players."
-        DevCardType.YEAR_OF_PLENTY -> "Take any two resource cards from the bank."
-        DevCardType.VICTORY_POINT -> "One victory point. Kept hidden until you win."
-    }
+    fun devCardHelp(type: DevCardType): String = str(
+        when (type) {
+            DevCardType.KNIGHT -> R.string.katan_dev_help_knight
+            DevCardType.ROAD_BUILDING -> R.string.katan_dev_help_road_building
+            DevCardType.MONOPOLY -> R.string.katan_dev_help_monopoly
+            DevCardType.YEAR_OF_PLENTY -> R.string.katan_dev_help_year_of_plenty
+            DevCardType.VICTORY_POINT -> R.string.katan_dev_help_victory_point
+        },
+    )
 
     /** "3:1" for a generic harbour, "2:1" for a resource one. */
     fun portRatio(port: Port): String = "${port.ratio}:1"
 
     fun portName(port: Port): String =
-        port.resource?.let { "${portRatio(port)} ${resource(it).lowercase()}" } ?: "3:1 any"
+        port.resource?.let { "${portRatio(port)} ${resource(it).lowercase()}" } ?: str(R.string.katan_port_any)
 
     // --- Costs ---------------------------------------------------------------
 
@@ -119,86 +141,162 @@ object CatanText {
 
     // --- Buttons and headings --------------------------------------------------
 
-    const val SEA_ROBBER = "Move the robber (tap a land hex) or the pirate (tap a sea hex)."
-    const val SHIP = "Ship"
-    const val SHIP_COST_TEXT = "1 lumber + 1 wool"
-    const val RAID = "Raid"
-    const val RAID_COST = "1 ore + 1 wool + 1 grain"
-    const val DIG = "Dig"
-    const val DIG_COST = "1 brick + 1 ore"
-    const val WONDER = "Wonder"
-    const val WONDER_COST = "next stage"
-    const val GOLD_TITLE = "Gold field"
-    const val GOLD_TAKE = "Take"
-    const val ROLL = "Roll dice"
-    const val END_TURN = "End turn"
-    const val ROAD = "Road"
-    const val SETTLEMENT = "Settlement"
-    const val CITY = "City"
-    const val BUY_CARD = "Buy card"
-    const val PLAY_CARD = "Play card"
-    const val TRADE = "Trade"
-    const val CANCEL = "Cancel"
-    const val CONFIRM = "Confirm"
-    const val STOP_ROADS = "Done with roads"
-    const val BUILD = "Build"
-    const val COUNTER = "Counter…"
-    const val SEND_COUNTER = "Send counter"
-    const val EVERYONE = "Everyone"
-    const val NO_DEAL = "No deal"
+    val SEA_ROBBER: String get() = str(R.string.katan_sea_robber)
+    val SHIP: String get() = str(R.string.katan_btn_ship)
+    val SHIP_COST_TEXT: String get() = cost(linkedMapOf(Resource.LUMBER to 1, Resource.WOOL to 1))
+    val RAID: String get() = str(R.string.katan_btn_raid)
+    val RAID_COST: String get() = cost(linkedMapOf(Resource.ORE to 1, Resource.WOOL to 1, Resource.GRAIN to 1))
+    val DIG: String get() = str(R.string.katan_btn_dig)
+    val DIG_COST: String get() = cost(linkedMapOf(Resource.BRICK to 1, Resource.ORE to 1))
+    val WONDER: String get() = str(R.string.katan_btn_wonder)
+    val WONDER_COST: String get() = str(R.string.katan_wonder_cost)
+    val GOLD_TITLE: String get() = str(R.string.katan_gold_title)
+    val GOLD_TAKE: String get() = str(R.string.katan_gold_take)
+    val ROLL: String get() = str(R.string.katan_btn_roll)
+    val END_TURN: String get() = str(R.string.katan_btn_end_turn)
+    val ROAD: String get() = str(R.string.katan_btn_road)
+    val SETTLEMENT: String get() = str(R.string.katan_btn_settlement)
+    val CITY: String get() = str(R.string.katan_btn_city)
+    val BUY_CARD: String get() = str(R.string.katan_btn_buy_card)
+    val PLAY_CARD: String get() = str(R.string.katan_btn_play_card)
+    val TRADE: String get() = str(R.string.katan_btn_trade)
+    val CANCEL: String get() = str(R.string.katan_btn_cancel)
+    val CONFIRM: String get() = str(R.string.katan_btn_confirm)
+    val STOP_ROADS: String get() = str(R.string.katan_btn_stop_roads)
+    val BUILD: String get() = str(R.string.katan_btn_build)
+    val COUNTER: String get() = str(R.string.katan_btn_counter)
+    val SEND_COUNTER: String get() = str(R.string.katan_btn_send_counter)
+    val EVERYONE: String get() = str(R.string.katan_everyone)
+    val NO_DEAL: String get() = str(R.string.katan_no_deal)
 
     /**
      * The empty second line of a button that has no cost, so every button in the
      * action bar is the same height. A non-breaking space: blank, but a line.
      */
-    const val NO_COST = "\u00A0"
-    const val YOUR_HAND = "Your hand"
-    const val CARDS = "cards"
-    const val ACCEPT = "Accept"
-    const val DECLINE = "Decline"
-    const val TRADE_WITH_PLAYER = "Offer to a player"
-    const val TRADE_WITH_BANK = "Trade with the bank"
-    const val YOU_GIVE = "You give"
-    const val YOU_GET = "You get"
-    const val SEND_OFFER = "Send offer"
+    const val NO_COST = " "
+    val YOUR_HAND: String get() = str(R.string.katan_your_hand)
+    val CARDS: String get() = str(R.string.katan_cards_word)
+    val ACCEPT: String get() = str(R.string.katan_btn_accept)
+    val DECLINE: String get() = str(R.string.katan_btn_decline)
+    val TRADE_WITH_PLAYER: String get() = str(R.string.katan_trade_with_player)
+    val TRADE_WITH_BANK: String get() = str(R.string.katan_trade_with_bank)
+    val YOU_GIVE: String get() = str(R.string.katan_you_give)
+    val YOU_GET: String get() = str(R.string.katan_you_get)
+    val SEND_OFFER: String get() = str(R.string.katan_send_offer)
 
     // --- Trade board and HUD -----------------------------------------------------
-    const val TAB_PLAYER = "Player"
-    const val TAB_BANK = "Bank"
-    const val YOU_RECEIVE_ROW = "You get"
-    const val YOU_GIVE_ROW = "You give"
-    const val TRADE_HINT_PLAYER = "Tap cards to build an offer. Tap a player to address it to them alone."
-    const val TRADE_HINT_BANK = "Tap what you give, then what you want."
-    const val TRADE_HINT_BANK_EMPTY = "You do not hold enough of any one resource to trade with the bank."
-    const val TRADE_HINT_COUNTER = "Change the terms, then send them back."
-    const val HIDE = "Hide"
-    const val DENY = "Deny"
-    const val CONFIRM_BUILD = "Place"
-    const val CANCEL_BUILD = "Cancel"
-    const val DRAG_HINT = "Drag a piece onto the board"
-    const val LOG_BUTTON = "Log"
-    const val CARDS_SHORT = "Cards"
-    const val BUY_SHORT = "Buy"
-    const val ROLL_SHORT = "Roll"
-    const val END_SHORT = "End"
-    const val DONE_SHORT = "Done"
-    const val LOG_TITLE = "Table log"
-    const val NO_LOG = "Nothing has happened yet."
-    const val END_GAME = "End game"
-    const val LOOK_AT_BOARD = "Look at the board"
-    const val LEAVE_GAME = "Leave the game"
+    val TAB_PLAYER: String get() = str(R.string.katan_tab_player)
+    val TAB_BANK: String get() = str(R.string.katan_tab_bank)
+    val YOU_RECEIVE_ROW: String get() = str(R.string.katan_you_get)
+    val YOU_GIVE_ROW: String get() = str(R.string.katan_you_give)
+    val TRADE_HINT_PLAYER: String get() = str(R.string.katan_trade_hint_player)
+    val TRADE_HINT_BANK: String get() = str(R.string.katan_trade_hint_bank)
+    val TRADE_HINT_BANK_EMPTY: String get() = str(R.string.katan_trade_hint_bank_empty)
+    val TRADE_HINT_COUNTER: String get() = str(R.string.katan_trade_hint_counter)
+    val HIDE: String get() = str(R.string.katan_btn_hide)
+    val DENY: String get() = str(R.string.katan_btn_deny)
+    val CONFIRM_BUILD: String get() = str(R.string.katan_btn_place)
+    val CANCEL_BUILD: String get() = str(R.string.katan_btn_cancel)
+    val DRAG_HINT: String get() = str(R.string.katan_drag_hint)
+    val LOG_BUTTON: String get() = str(R.string.katan_btn_log)
+    val CARDS_SHORT: String get() = str(R.string.katan_btn_cards_short)
+    val BUY_SHORT: String get() = str(R.string.katan_btn_buy_short)
+    val ROLL_SHORT: String get() = str(R.string.katan_btn_roll_short)
+    val END_SHORT: String get() = str(R.string.katan_btn_end_short)
+    val DONE_SHORT: String get() = str(R.string.katan_btn_done_short)
+    val LOG_TITLE: String get() = str(R.string.katan_log_title)
+    val NO_LOG: String get() = str(R.string.katan_no_log)
+    val END_GAME: String get() = str(R.string.katan_btn_end_game)
+    val LOOK_AT_BOARD: String get() = str(R.string.katan_look_at_board)
+    val LEAVE_GAME: String get() = str(R.string.katan_leave_game)
 
     // --- Traders & Barbarians ------------------------------------------------
-    const val BRIDGE = "Bridge"
-    const val BRIDGE_COST_TEXT = "1 lumber + 2 brick"
-    const val TB_ACTIONS = "Special"
-    const val TB_ACTIONS_SHORT = "T&B"
-    const val DONE_KNIGHTS = "Resolve battles"
-    const val DONE_WAGON = "End wagon"
-    const val BOOST_WAGON = "+2 MP (1 grain)"
-    const val RULES_BUTTON = "Rules"
-    const val GUIDE_BUTTON = "Guide"
-    const val DRAW_EVENT = "Draw event"
+    val BRIDGE: String get() = str(R.string.katan_btn_bridge)
+    val BRIDGE_COST_TEXT: String get() = cost(linkedMapOf(Resource.LUMBER to 1, Resource.BRICK to 2))
+    val TB_ACTIONS: String get() = str(R.string.katan_tb_actions)
+    val TB_ACTIONS_SHORT: String get() = str(R.string.katan_tb_actions_short)
+    val DONE_KNIGHTS: String get() = str(R.string.katan_done_knights)
+    val DONE_WAGON: String get() = str(R.string.katan_done_wagon)
+    val BOOST_WAGON: String get() = str(R.string.katan_boost_wagon)
+    val BOOST: String get() = str(R.string.katan_btn_boost)
+    val RULES_BUTTON: String get() = str(R.string.katan_btn_rules)
+    val GUIDE_BUTTON: String get() = str(R.string.katan_btn_guide)
+    val GUIDE_ON: String get() = str(R.string.katan_guide_on)
+    val DRAW_EVENT: String get() = str(R.string.katan_draw_event)
+    val SETTING_UP: String get() = str(R.string.katan_setting_up)
+    val BOARD_DESCRIPTION: String get() = str(R.string.katan_cd_board)
+
+    /** Display names for the Traders & Barbarians enums, whose own `title` fields stay English (they reach the saved log). */
+    fun eventCardTitle(type: EventCardType): String = str(
+        when (type) {
+            EventCardType.NONE -> R.string.katan_event_none
+            EventCardType.CALM_SEA -> R.string.katan_event_calm_sea
+            EventCardType.ROBBER_FLEES -> R.string.katan_event_robber_flees
+            EventCardType.TRADE_ADVANTAGE -> R.string.katan_event_trade_advantage
+            EventCardType.GOOD_NEIGHBORS -> R.string.katan_event_good_neighbors
+            EventCardType.EPIDEMIC -> R.string.katan_event_epidemic
+            EventCardType.EARTHQUAKE -> R.string.katan_event_earthquake
+            EventCardType.PLENTIFUL_YEAR -> R.string.katan_event_plentiful_year
+            EventCardType.TOURNAMENT -> R.string.katan_event_tournament
+            EventCardType.NEIGHBORLY_ASSISTANCE -> R.string.katan_event_neighborly_assistance
+            EventCardType.CONFLICT -> R.string.katan_event_conflict
+        },
+    )
+
+    fun eventCardSummary(type: EventCardType): String = str(
+        when (type) {
+            EventCardType.NONE -> R.string.katan_event_help_none
+            EventCardType.CALM_SEA -> R.string.katan_event_help_calm_sea
+            EventCardType.ROBBER_FLEES -> R.string.katan_event_help_robber_flees
+            EventCardType.TRADE_ADVANTAGE -> R.string.katan_event_help_trade_advantage
+            EventCardType.GOOD_NEIGHBORS -> R.string.katan_event_help_good_neighbors
+            EventCardType.EPIDEMIC -> R.string.katan_event_help_epidemic
+            EventCardType.EARTHQUAKE -> R.string.katan_event_help_earthquake
+            EventCardType.PLENTIFUL_YEAR -> R.string.katan_event_help_plentiful_year
+            EventCardType.TOURNAMENT -> R.string.katan_event_help_tournament
+            EventCardType.NEIGHBORLY_ASSISTANCE -> R.string.katan_event_help_neighborly_assistance
+            EventCardType.CONFLICT -> R.string.katan_event_help_conflict
+        },
+    )
+
+    fun fishAction(action: FishAction): String = str(
+        when (action) {
+            FishAction.MOVE_ROBBER -> R.string.katan_fish_move_robber
+            FishAction.STEAL_CARD -> R.string.katan_fish_steal_card
+            FishAction.TAKE_RESOURCE -> R.string.katan_fish_take_resource
+            FishAction.FREE_ROAD -> R.string.katan_fish_free_road
+            FishAction.BUY_DEV_CARD -> R.string.katan_fish_buy_dev
+        },
+    )
+
+    fun tbDevCard(type: TbDevCardType): String = str(
+        when (type) {
+            TbDevCardType.KNIGHTHOOD -> R.string.katan_tbdev_knighthood
+            TbDevCardType.SWIFT_KNIGHT -> R.string.katan_tbdev_swift_knight
+            TbDevCardType.TREASON -> R.string.katan_tbdev_treason
+            TbDevCardType.VICTORY_POINT -> R.string.katan_tbdev_victory_point
+        },
+    )
+
+    fun tbCommodity(commodity: TbCommodity): String = str(
+        when (commodity) {
+            TbCommodity.GLASS -> R.string.katan_tbc_glass
+            TbCommodity.MARBLE -> R.string.katan_tbc_marble
+            TbCommodity.TOOLS -> R.string.katan_tbc_tools
+            TbCommodity.SAND -> R.string.katan_tbc_sand
+        },
+    )
+
+    fun tbScenarioTitle(scenario: TbScenario): String = str(
+        when (scenario) {
+            TbScenario.NONE -> R.string.katan_tbs_none
+            TbScenario.FISHERMEN -> R.string.katan_tbs_fishermen
+            TbScenario.RIVERS -> R.string.katan_tbs_rivers
+            TbScenario.CARAVANS -> R.string.katan_tbs_caravans
+            TbScenario.BARBARIAN_ATTACK -> R.string.katan_tbs_barbarian_attack
+            TbScenario.TRADERS_AND_BARBARIANS -> R.string.katan_tbs_traders_and_barbarians
+        },
+    )
 
     // --- The prompt line ------------------------------------------------------
 
@@ -227,158 +325,166 @@ object CatanText {
         val turn = seats.label(state.turn)
 
         return when (state.phase) {
-            CatanPhase.GAME_OVER -> {
-                val winner = state.winner
-                if (winner == null) "The game is over." else "${seats.label(winner)} won the game."
-            }
+            CatanPhase.GAME_OVER -> gameOver(state, seats)
 
             CatanPhase.SETUP_FIRST, CatanPhase.SETUP_SECOND -> when {
-                !mine -> "${seats.label(onClock ?: state.turn)} is placing a settlement and a road…"
-                setupVertexChosen -> "Now tap the road to place beside that settlement."
-                state.phase == CatanPhase.SETUP_SECOND ->
-                    "Place your second settlement. It earns resources from the hexes around it."
-
-                else -> "Place a settlement, then a road."
+                !mine -> str(R.string.katan_p_setup_other, seats.label(onClock ?: state.turn))
+                setupVertexChosen -> str(R.string.katan_p_setup_road)
+                state.phase == CatanPhase.SETUP_SECOND -> str(R.string.katan_p_setup_second)
+                else -> str(R.string.katan_p_setup_first)
             }
 
             CatanPhase.AWAIT_ROLL ->
-                if (mine) "Your turn. Roll the dice." else "$turn is rolling…"
+                if (mine) str(R.string.katan_p_roll_mine) else str(R.string.katan_p_roll_other, turn)
 
             CatanPhase.DISCARDING -> {
                 val discarder = state.discardSeat
                 when {
-                    discarder == me -> "A seven! You hold ${state.resourceCount(me)} cards; " +
-                        "discard ${state.resourceCount(me) / 2}."
-
-                    discarder != null -> "A seven! ${seats.label(discarder)} must discard half."
-                    else -> "A seven! Discarding…"
+                    discarder == me -> str(R.string.katan_p_seven_you, state.resourceCount(me), state.resourceCount(me) / 2)
+                    discarder != null -> str(R.string.katan_p_seven_other, seats.label(discarder))
+                    else -> str(R.string.katan_p_seven_wait)
                 }
             }
 
             CatanPhase.ROBBER ->
                 if (mine) {
                     when {
-                        state.tb?.scenario == org.prolibertate.games.game.catan.TbScenario.TRADERS_AND_BARBARIANS ->
-                            "A seven! Tap a barbarian on an edge, then tap an empty edge to move it."
+                        state.tb?.scenario == TbScenario.TRADERS_AND_BARBARIANS -> str(R.string.katan_p_seven_tb)
                         state.isSea -> SEA_ROBBER
-                        else -> "Move the robber. Tap a hex."
+                        else -> str(R.string.katan_p_robber_mine)
                     }
                 } else {
-                    "$turn is moving the robber…"
+                    str(R.string.katan_p_robber_other, turn)
                 }
 
-            CatanPhase.GOLD ->
-                if (mine) {
-                    "Gold! Choose ${state.sea?.gold?.firstOrNull()?.count ?: 1} resource cards."
-                } else {
-                    "${seats.label(onClock ?: state.turn)} is choosing from the gold…"
-                }
+            CatanPhase.GOLD -> goldPrompt(state, seats, mine, onClock)
 
             CatanPhase.PLAYING -> when {
-                !mine -> "$turn is playing…"
-                movingShip -> "Tap the sea edge to sail the ship to."
-                building == BuildKind.SHIP -> "Tap a sea edge beside your fleet or a harbour town to launch a ship."
-                building == BuildKind.BRIDGE -> "Tap a river crossing to build a bridge (+3 gold)."
-                building == BuildKind.RAID -> "Tap a pirate fortress your ship lies beside to raid it."
-                building == BuildKind.DIG -> "Tap a canal tile beside one of your towns to dig a unit."
-                building == BuildKind.ROAD -> "Tap an edge to build a road."
-                building == BuildKind.SETTLEMENT -> "Tap an empty crossing to build a settlement."
-                building == BuildKind.CITY -> "Tap one of your settlements to upgrade it."
-                else -> "Your turn. Build, trade, or end the turn."
+                !mine -> str(R.string.katan_p_playing_other, turn)
+                movingShip -> str(R.string.katan_p_move_ship)
+                building == BuildKind.SHIP -> str(R.string.katan_p_build_ship)
+                building == BuildKind.BRIDGE -> str(R.string.katan_p_build_bridge)
+                building == BuildKind.RAID -> str(R.string.katan_p_build_raid)
+                building == BuildKind.DIG -> str(R.string.katan_p_build_dig)
+                building == BuildKind.ROAD -> str(R.string.katan_p_build_road)
+                building == BuildKind.SETTLEMENT -> str(R.string.katan_p_build_settlement)
+                building == BuildKind.CITY -> str(R.string.katan_p_build_city)
+                else -> str(R.string.katan_p_playing_mine)
             }
 
             CatanPhase.FREE_ROADS ->
                 if (mine) {
-                    "Road building: place ${state.pendingFreeRoads} more " +
-                        if (state.pendingFreeRoads == 1) "road." else "roads."
+                    plu(R.plurals.katan_p_free_roads_mine, state.pendingFreeRoads, state.pendingFreeRoads)
                 } else {
-                    "$turn is placing free roads…"
+                    str(R.string.katan_p_free_roads_other, turn)
                 }
 
-            CatanPhase.CHORE -> "Waiting for ${seats.label(onClock ?: state.turn)}…"
+            CatanPhase.CHORE -> str(R.string.katan_p_waiting_for, seats.label(onClock ?: state.turn))
 
             CatanPhase.TB_CARAVAN_BID ->
-                if (mine) "Caravan auction: bid wool or grain (or 0 to pass)." else "${seats.label(onClock ?: state.turn)} is bidding for the caravan…"
+                if (mine) str(R.string.katan_p_caravan_bid_mine) else str(R.string.katan_p_caravan_bid_other, seats.label(onClock ?: state.turn))
 
             CatanPhase.TB_CARAVAN_PLACE ->
-                if (mine) "You won the bid! Tap a highlighted edge to extend a caravan." else "${seats.label(onClock ?: state.turn)} is placing a camel…"
+                if (mine) str(R.string.katan_p_caravan_place_mine) else str(R.string.katan_p_caravan_place_other, seats.label(onClock ?: state.turn))
 
             CatanPhase.TB_NEUTRAL_PLACE -> when {
-                !mine -> "$turn is placing a neutral piece…"
-                setupVertexChosen -> "Tap an edge beside the neutral settlement for its road."
+                !mine -> str(R.string.katan_p_neutral_other, turn)
+                setupVertexChosen -> str(R.string.katan_p_neutral_road)
                 state.tb?.pendingNeutralKind == org.prolibertate.games.game.catan.NeutralPlaceKind.SETTLEMENT_AND_ROAD ->
-                    "Katan for Two: tap a corner to place a neutral settlement."
-                else -> "Katan for Two: tap an edge to place a neutral road."
+                    str(R.string.katan_p_neutral_settlement)
+                else -> str(R.string.katan_p_neutral_edge)
             }
 
             CatanPhase.TB_FORCED_TRADE ->
-                if (mine) "Forced Trade: choose ${state.tb?.forcedTradeGiveCount ?: 1} card(s) to give back." else "$turn is finishing a Forced Trade…"
+                if (mine) {
+                    val count = state.tb?.forcedTradeGiveCount ?: 1
+                    plu(R.plurals.katan_p_forced_trade_mine, count, count)
+                } else {
+                    str(R.string.katan_p_forced_trade_other, turn)
+                }
 
             CatanPhase.TB_WAGON_MOVE -> {
                 val mp = state.tb?.wagons?.getOrNull(state.turn)?.mpLeft ?: 0
-                if (mine) "Baggage train ($mp MP left): tap an adjacent corner to drive, or end wagon phase." else "$turn is driving their wagon…"
+                if (mine) str(R.string.katan_p_wagon_mine, mp) else str(R.string.katan_p_wagon_other, turn)
             }
 
             CatanPhase.TB_KNIGHT_MOVE ->
-                if (mine) "Knight movement: tap a knight to move it, or resolve coastal battles." else "$turn is positioning knights…"
+                if (mine) str(R.string.katan_p_knights_mine) else str(R.string.katan_p_knights_other, turn)
 
             CatanPhase.TB_EVENT_CHOICE ->
-                if (mine) "Event Card: make your choice in the dialog." else "${seats.label(onClock ?: state.turn)} is resolving an Event Card…"
+                if (mine) str(R.string.katan_p_event_mine) else str(R.string.katan_p_event_other, seats.label(onClock ?: state.turn))
 
             CatanPhase.TRADE_PENDING -> {
                 val offer = state.pendingTrade
                 when {
-                    offer == null -> "Waiting for a reply…"
+                    offer == null -> str(R.string.katan_p_wait_reply)
                     offer.asking == me -> if (offer.to == null) {
-                        "${seats.label(offer.by)} offers the table a trade. Accept, decline or counter."
+                        str(R.string.katan_p_offer_table, seats.label(offer.by))
                     } else {
-                        "${seats.label(offer.by)} offers you a trade. Accept, decline or counter."
+                        str(R.string.katan_p_offer_you, seats.label(offer.by))
                     }
 
-                    offer.by == me -> "Waiting for ${seats.label(offer.asking)} to answer your offer…"
-                    else -> "${seats.label(offer.by)}'s offer is with ${seats.label(offer.asking)}."
+                    offer.by == me -> str(R.string.katan_p_wait_answer, seats.label(offer.asking))
+                    else -> str(R.string.katan_p_offer_between, seats.label(offer.by), seats.label(offer.asking))
                 }
             }
 
             CatanPhase.TRADE_COUNTERS ->
-                if (mine) {
-                    "Nobody accepted, but there are counter-offers. Take one or turn them down."
-                } else {
-                    "$turn is weighing counter-offers…"
-                }
+                if (mine) str(R.string.katan_p_counters_mine) else str(R.string.katan_p_counters_other, turn)
         }
     }
+
+    private fun gameOver(state: CatanState, seats: CatanSeats): String {
+        val winner = state.winner
+        return when {
+            winner == null -> str(R.string.katan_p_over)
+            winner == seats.me -> str(R.string.katan_p_won_you)
+            else -> str(R.string.katan_p_won, seats.label(winner))
+        }
+    }
+
+    private fun goldPrompt(state: CatanState, seats: CatanSeats, mine: Boolean, onClock: Int?): String =
+        if (mine) {
+            val count = state.sea?.gold?.firstOrNull()?.count ?: 1
+            plu(R.plurals.katan_p_gold_mine, count, count)
+        } else {
+            str(R.string.katan_p_gold_other, seats.label(onClock ?: state.turn))
+        }
 
     /** "3 Lumber + 1 Brick" for a flat list of cards. */
     fun cards(cards: List<Resource>): String =
         cards.groupingBy { it }.eachCount().entries
             .sortedBy { it.key.ordinal }
             .joinToString(" + ") { (r, n) -> "$n ${resource(r)}" }
-            .ifEmpty { "nothing" }
+            .ifEmpty { str(R.string.katan_nothing) }
+
+    /** "To the table" / "to you" half of [tradeSummary]. */
+    val TRADE_TO_TABLE: String get() = str(R.string.katan_trade_to_table)
+    val TRADE_TO_YOU: String get() = str(R.string.katan_trade_to_you)
 
     fun tradeSummary(by: String, to: String, give: List<Resource>, get: List<Resource>): String =
-        "$by offers ${cards(give)} to $to for ${cards(get)}"
+        str(R.string.katan_trade_summary, by, cards(give), to, cards(get))
 
     /** One counter-offer as the offerer sees it: what that seat gives and wants. */
     fun counterSummary(by: String, give: List<Resource>, get: List<Resource>): String =
-        "$by gives ${cards(give)} for your ${cards(get)}"
+        str(R.string.katan_counter_summary, by, cards(give), cards(get))
 
     fun winnerHeadline(state: CatanState, seats: CatanSeats): String {
-        val winner = state.winner ?: return "Game over"
-        return if (winner == seats.me) "You won!" else "${seats.label(winner)} won"
+        val winner = state.winner ?: return str(R.string.katan_game_over)
+        return if (winner == seats.me) str(R.string.katan_headline_won_you) else str(R.string.katan_headline_won, seats.label(winner))
     }
 
     // --- Cities & Knights ----------------------------------------------------
 
     fun good(good: Good): String = when (good) {
-        Good.LUMBER -> "Lumber"
-        Good.BRICK -> "Brick"
-        Good.WOOL -> "Wool"
-        Good.GRAIN -> "Grain"
-        Good.ORE -> "Ore"
-        Good.CLOTH -> "Cloth"
-        Good.COIN -> "Coin"
-        Good.PAPER -> "Paper"
+        Good.LUMBER -> resource(Resource.LUMBER)
+        Good.BRICK -> resource(Resource.BRICK)
+        Good.WOOL -> resource(Resource.WOOL)
+        Good.GRAIN -> resource(Resource.GRAIN)
+        Good.ORE -> resource(Resource.ORE)
+        Good.CLOTH -> str(R.string.katan_good_cloth)
+        Good.COIN -> str(R.string.katan_good_coin)
+        Good.PAPER -> str(R.string.katan_good_paper)
     }
 
     /** "2 Lumber + 1 Cloth" for a flat list of goods. */
@@ -386,71 +492,128 @@ object CatanText {
         cards.groupingBy { it }.eachCount().entries
             .sortedBy { it.key.ordinal }
             .joinToString(" + ") { (g, n) -> "$n ${good(g)}" }
-            .ifEmpty { "nothing" }
+            .ifEmpty { str(R.string.katan_nothing) }
 
-    fun track(track: Track): String = when (track) {
-        Track.TRADE -> "Trade"
-        Track.POLITICS -> "Politics"
-        Track.SCIENCE -> "Science"
-    }
+    fun track(track: Track): String = str(
+        when (track) {
+            Track.TRADE -> R.string.katan_track_trade
+            Track.POLITICS -> R.string.katan_track_politics
+            Track.SCIENCE -> R.string.katan_track_science
+        },
+    )
+
+    /** The one- or two-letter tag of a track, for the cramped player cards. */
+    fun trackInitial(track: Track): String = str(
+        when (track) {
+            Track.TRADE -> R.string.katan_track_initial_trade
+            Track.POLITICS -> R.string.katan_track_initial_politics
+            Track.SCIENCE -> R.string.katan_track_initial_science
+        },
+    )
+
+    /** "Trade metropolis" and its siblings. */
+    fun metropolis(track: Track): String = str(
+        when (track) {
+            Track.TRADE -> R.string.katan_metropolis_trade
+            Track.POLITICS -> R.string.katan_metropolis_politics
+            Track.SCIENCE -> R.string.katan_metropolis_science
+        },
+    )
 
     /** What the third level of a track gives, for the improvement dialog. */
-    fun trackPower(track: Track): String = when (track) {
-        Track.TRADE -> "From level 3, trade commodities with the bank two for one."
-        Track.POLITICS -> "From level 3, knights can be promoted to mighty."
-        Track.SCIENCE -> "From level 3, when the dice pay you nothing, take any resource."
-    }
+    fun trackPower(track: Track): String = str(
+        when (track) {
+            Track.TRADE -> R.string.katan_track_power_trade
+            Track.POLITICS -> R.string.katan_track_power_politics
+            Track.SCIENCE -> R.string.katan_track_power_science
+        },
+    )
 
-    fun knightName(level: Int): String = when (level) {
-        1 -> "Basic knight"
-        2 -> "Strong knight"
-        else -> "Mighty knight"
-    }
+    fun knightName(level: Int): String = str(
+        when (level) {
+            1 -> R.string.katan_knight_basic
+            2 -> R.string.katan_knight_strong
+            else -> R.string.katan_knight_mighty
+        },
+    )
 
     fun event(face: EventFace?): String = when (face) {
         null -> "–"
-        EventFace.SHIP -> "Ship"
-        EventFace.TRADE -> "Trade"
-        EventFace.POLITICS -> "Politics"
-        EventFace.SCIENCE -> "Science"
+        EventFace.SHIP -> str(R.string.katan_event_ship)
+        EventFace.TRADE -> track(Track.TRADE)
+        EventFace.POLITICS -> track(Track.POLITICS)
+        EventFace.SCIENCE -> track(Track.SCIENCE)
     }
 
-    fun progress(kind: ProgressType): String = CatanCk.progressName(kind)
+    fun progress(kind: ProgressType): String = str(
+        when (kind) {
+            ProgressType.ALCHEMIST -> R.string.katan_prog_alchemist
+            ProgressType.CRANE -> R.string.katan_prog_crane
+            ProgressType.ENGINEER -> R.string.katan_prog_engineer
+            ProgressType.INVENTOR -> R.string.katan_prog_inventor
+            ProgressType.IRRIGATION -> R.string.katan_prog_irrigation
+            ProgressType.MEDICINE -> R.string.katan_prog_medicine
+            ProgressType.MINING -> R.string.katan_prog_mining
+            ProgressType.PRINTER -> R.string.katan_prog_printer
+            ProgressType.ROAD_BUILDING -> R.string.katan_prog_road_building
+            ProgressType.SMITH -> R.string.katan_prog_smith
+            ProgressType.BISHOP -> R.string.katan_prog_bishop
+            ProgressType.CONSTITUTION -> R.string.katan_prog_constitution
+            ProgressType.DESERTER -> R.string.katan_prog_deserter
+            ProgressType.DIPLOMAT -> R.string.katan_prog_diplomat
+            ProgressType.INTRIGUE -> R.string.katan_prog_intrigue
+            ProgressType.SABOTEUR -> R.string.katan_prog_saboteur
+            ProgressType.SPY -> R.string.katan_prog_spy
+            ProgressType.WARLORD -> R.string.katan_prog_warlord
+            ProgressType.WEDDING -> R.string.katan_prog_wedding
+            ProgressType.COMMERCIAL_HARBOR -> R.string.katan_prog_commercial_harbor
+            ProgressType.MASTER_MERCHANT -> R.string.katan_prog_master_merchant
+            ProgressType.MERCHANT -> R.string.katan_prog_merchant
+            ProgressType.MERCHANT_FLEET -> R.string.katan_prog_merchant_fleet
+            ProgressType.RESOURCE_MONOPOLY -> R.string.katan_prog_resource_monopoly
+            ProgressType.TRADE_MONOPOLY -> R.string.katan_prog_trade_monopoly
+        },
+    )
 
-    fun progressHelp(kind: ProgressType): String = when (kind) {
-        ProgressType.ALCHEMIST -> "Before rolling, choose what the two number dice show."
-        ProgressType.CRANE -> "Your next city improvement costs one commodity less."
-        ProgressType.ENGINEER -> "Raise a wall round one of your cities for free."
-        ProgressType.INVENTOR -> "Swap two number tokens (not 2, 6, 8 or 12)."
-        ProgressType.IRRIGATION -> "Take 2 grain for each fields hex beside your settlements and cities."
-        ProgressType.MEDICINE -> "Upgrade a settlement to a city for 2 ore and 1 grain."
-        ProgressType.MINING -> "Take 2 ore for each mountains hex beside your settlements and cities."
-        ProgressType.PRINTER -> "One victory point."
-        ProgressType.ROAD_BUILDING -> "Build two roads for free."
-        ProgressType.SMITH -> "Promote up to two of your knights one level for free."
-        ProgressType.BISHOP -> "Move the robber and take a card from every player beside its new hex."
-        ProgressType.CONSTITUTION -> "One victory point."
-        ProgressType.DESERTER -> "Another player removes a knight; you place a free one of the same strength."
-        ProgressType.DIPLOMAT -> "Remove an open road. If it was yours, build it again anywhere for free."
-        ProgressType.INTRIGUE -> "Drive an opponent's knight off a crossing beside one of your roads."
-        ProgressType.SABOTEUR -> "Every player with as many points as you or more discards half their cards."
-        ProgressType.SPY -> "Look at another player's progress cards and take one."
-        ProgressType.WARLORD -> "Wake all your knights without paying grain."
-        ProgressType.WEDDING -> "Every player with more points gives you 2 cards."
-        ProgressType.COMMERCIAL_HARBOR -> "Offer a resource to each player; each swaps it for a commodity."
-        ProgressType.MASTER_MERCHANT -> "Take 2 cards from a player with more points."
-        ProgressType.MERCHANT -> "Put the merchant beside your settlement: trade that resource 2:1 and score a point."
-        ProgressType.MERCHANT_FLEET -> "This turn, trade one chosen card type with the bank two for one."
-        ProgressType.RESOURCE_MONOPOLY -> "Name a resource. Every other player gives you 2 of it."
-        ProgressType.TRADE_MONOPOLY -> "Name a commodity. Every other player gives you 1 of it."
-    }
+    fun progressHelp(kind: ProgressType): String = str(
+        when (kind) {
+            ProgressType.ALCHEMIST -> R.string.katan_prog_help_alchemist
+            ProgressType.CRANE -> R.string.katan_prog_help_crane
+            ProgressType.ENGINEER -> R.string.katan_prog_help_engineer
+            ProgressType.INVENTOR -> R.string.katan_prog_help_inventor
+            ProgressType.IRRIGATION -> R.string.katan_prog_help_irrigation
+            ProgressType.MEDICINE -> R.string.katan_prog_help_medicine
+            ProgressType.MINING -> R.string.katan_prog_help_mining
+            ProgressType.PRINTER -> R.string.katan_prog_help_printer
+            ProgressType.ROAD_BUILDING -> R.string.katan_prog_help_road_building
+            ProgressType.SMITH -> R.string.katan_prog_help_smith
+            ProgressType.BISHOP -> R.string.katan_prog_help_bishop
+            ProgressType.CONSTITUTION -> R.string.katan_prog_help_constitution
+            ProgressType.DESERTER -> R.string.katan_prog_help_deserter
+            ProgressType.DIPLOMAT -> R.string.katan_prog_help_diplomat
+            ProgressType.INTRIGUE -> R.string.katan_prog_help_intrigue
+            ProgressType.SABOTEUR -> R.string.katan_prog_help_saboteur
+            ProgressType.SPY -> R.string.katan_prog_help_spy
+            ProgressType.WARLORD -> R.string.katan_prog_help_warlord
+            ProgressType.WEDDING -> R.string.katan_prog_help_wedding
+            ProgressType.COMMERCIAL_HARBOR -> R.string.katan_prog_help_commercial_harbor
+            ProgressType.MASTER_MERCHANT -> R.string.katan_prog_help_master_merchant
+            ProgressType.MERCHANT -> R.string.katan_prog_help_merchant
+            ProgressType.MERCHANT_FLEET -> R.string.katan_prog_help_merchant_fleet
+            ProgressType.RESOURCE_MONOPOLY -> R.string.katan_prog_help_resource_monopoly
+            ProgressType.TRADE_MONOPOLY -> R.string.katan_prog_help_trade_monopoly
+        },
+    )
 
-    const val IMPROVE = "Improve"
-    const val KNIGHTS = "Knights"
-    const val CARDS_BUTTON = "Progress"
-    const val WALL = "Wall"
-    const val KNIGHT = "Knight"
-    const val STOP_SMITH = "Done promoting"
+    val IMPROVE: String get() = str(R.string.katan_btn_improve)
+    val KNIGHTS: String get() = str(R.string.katan_btn_knights)
+    val CARDS_BUTTON: String get() = str(R.string.katan_btn_progress)
+    val WALL: String get() = str(R.string.katan_btn_wall)
+    val KNIGHT: String get() = str(R.string.katan_btn_knight)
+    val STOP_SMITH: String get() = str(R.string.katan_btn_stop_smith)
+
+    /** "3 held" under the progress button. */
+    fun progressHeld(count: Int): String = str(R.string.katan_progress_held, count)
 
     val KNIGHT_COST: String get() = cost(CatanCk.KNIGHT_COST)
     val ACTIVATE_COST: String get() = cost(CatanCk.ACTIVATE_COST)
@@ -472,108 +635,93 @@ object CatanText {
         val ck = state.ck!!
 
         return when (state.phase) {
-            CatanPhase.GOLD ->
-                if (mine) {
-                    "Gold! Choose ${state.sea?.gold?.firstOrNull()?.count ?: 1} resource cards."
-                } else {
-                    "${seats.label(onClock ?: state.turn)} is choosing from the gold…"
-                }
+            CatanPhase.GOLD -> goldPrompt(state, seats, mine, onClock)
 
-            CatanPhase.GAME_OVER -> {
-                val winner = state.winner
-                if (winner == null) "The game is over." else "${seats.label(winner)} won the game."
-            }
+            CatanPhase.GAME_OVER -> gameOver(state, seats)
 
             CatanPhase.SETUP_FIRST, CatanPhase.SETUP_SECOND -> when {
-                !mine -> "${seats.label(onClock ?: state.turn)} is placing a settlement and a road…"
-                setupVertexChosen -> "Now tap the road to place beside that settlement."
-                state.phase == CatanPhase.SETUP_SECOND ->
-                    "Place your second piece: it is a city, and earns resources from the hexes around it."
-
-                else -> "Place a settlement, then a road."
+                !mine -> str(R.string.katan_p_setup_other, seats.label(onClock ?: state.turn))
+                setupVertexChosen -> str(R.string.katan_p_setup_road)
+                state.phase == CatanPhase.SETUP_SECOND -> str(R.string.katan_p_ck_setup_second)
+                else -> str(R.string.katan_p_setup_first)
             }
 
             CatanPhase.AWAIT_ROLL -> when {
-                !mine -> "$turn is rolling…"
+                !mine -> str(R.string.katan_p_roll_other, turn)
                 armed != null -> armedPrompt(armed)
-                movingKnight -> "Tap where the knight should go."
-                else -> "Your turn. Roll the dice, or wake knights and play progress cards first."
+                movingKnight -> str(R.string.katan_p_ck_knight_go)
+                else -> str(R.string.katan_p_ck_roll_mine)
             }
 
             CatanPhase.ROBBER -> when {
-                !mine -> "$turn is moving the robber…"
-                ck.bishop -> "The bishop: tap a hex. Everyone beside it pays you a card."
+                !mine -> str(R.string.katan_p_robber_other, turn)
+                ck.bishop -> str(R.string.katan_p_ck_bishop)
                 state.isSea -> SEA_ROBBER
-                else -> "Move the robber. Tap a hex."
+                else -> str(R.string.katan_p_robber_mine)
             }
 
             CatanPhase.PLAYING -> when {
-                !mine -> "$turn is playing…"
+                !mine -> str(R.string.katan_p_playing_other, turn)
                 armed != null -> armedPrompt(armed)
-                movingKnight -> "Tap where the knight should go."
-                movingShip -> "Tap the sea edge to sail the ship to."
-                building == BuildKind.SHIP -> "Tap a sea edge beside your fleet or a harbour town to launch a ship."
-                building == BuildKind.RAID -> "Tap a pirate fortress your ship lies beside to raid it."
-                building == BuildKind.DIG -> "Tap a canal tile beside one of your towns to dig a unit."
-                building == BuildKind.ROAD -> "Tap an edge to build a road."
-                building == BuildKind.SETTLEMENT -> "Tap an empty crossing to build a settlement."
-                building == BuildKind.CITY -> "Tap one of your settlements to upgrade it."
-                building == BuildKind.WALL -> "Tap one of your cities to raise a wall."
-                building == BuildKind.KNIGHT -> "Tap an empty crossing at the end of your road to hire a knight."
-                else -> "Your turn. Build, improve, trade, or end the turn. Tap a knight to use it."
+                movingKnight -> str(R.string.katan_p_ck_knight_go)
+                movingShip -> str(R.string.katan_p_move_ship)
+                building == BuildKind.SHIP -> str(R.string.katan_p_build_ship)
+                building == BuildKind.RAID -> str(R.string.katan_p_build_raid)
+                building == BuildKind.DIG -> str(R.string.katan_p_build_dig)
+                building == BuildKind.ROAD -> str(R.string.katan_p_build_road)
+                building == BuildKind.SETTLEMENT -> str(R.string.katan_p_build_settlement)
+                building == BuildKind.CITY -> str(R.string.katan_p_build_city)
+                building == BuildKind.WALL -> str(R.string.katan_p_build_wall)
+                building == BuildKind.KNIGHT -> str(R.string.katan_p_build_knight)
+                else -> str(R.string.katan_p_ck_playing_mine)
             }
 
             CatanPhase.FREE_ROADS ->
                 if (mine) {
-                    "Place ${state.pendingFreeRoads} free " +
-                        if (state.pendingFreeRoads == 1) "road." else "roads."
+                    plu(R.plurals.katan_p_ck_free_roads_mine, state.pendingFreeRoads, state.pendingFreeRoads)
                 } else {
-                    "$turn is placing free roads…"
+                    str(R.string.katan_p_free_roads_other, turn)
                 }
 
             CatanPhase.TRADE_PENDING -> {
                 val offer = ck.goodsOffer
                 val asking = offer?.asking?.takeIf { it >= 0 }
                 when {
-                    offer == null || asking == null -> "Waiting for a reply…"
-                    asking == me -> "${seats.label(offer.by)} offers you a trade."
-                    offer.by == me -> "Waiting for ${seats.label(asking)} to answer your offer…"
-                    else -> "${seats.label(offer.by)} has offered ${seats.label(asking)} a trade."
+                    offer == null || asking == null -> str(R.string.katan_p_wait_reply)
+                    asking == me -> str(R.string.katan_p_ck_offer_you, seats.label(offer.by))
+                    offer.by == me -> str(R.string.katan_p_wait_answer, seats.label(asking))
+                    else -> str(R.string.katan_p_ck_offer_between, seats.label(offer.by), seats.label(asking))
                 }
             }
 
             CatanPhase.TRADE_COUNTERS ->
-                if (mine) {
-                    "Nobody accepted, but there are counter-offers. Take one or turn them down."
-                } else {
-                    "$turn is weighing counter-offers…"
-                }
+                if (mine) str(R.string.katan_p_counters_mine) else str(R.string.katan_p_counters_other, turn)
 
-            CatanPhase.DISCARDING -> "Discarding…"
+            CatanPhase.DISCARDING -> str(R.string.katan_p_discarding)
 
             CatanPhase.CHORE -> {
                 val chore = ck.chores.firstOrNull()
                 val who = seats.label(chore?.seat ?: state.turn)
                 if (chore == null || chore.seat != me) {
                     when (chore) {
-                        is PillageChore -> "The barbarians have landed. $who must give up a city."
-                        is DiscardChore -> "$who must discard ${chore.count} cards."
-                        else -> "Waiting for $who…"
+                        is PillageChore -> str(R.string.katan_p_chore_pillage_other, who)
+                        is DiscardChore -> plu(R.plurals.katan_p_chore_discard_other, chore.count, who, chore.count)
+                        else -> str(R.string.katan_p_waiting_for, who)
                     }
                 } else {
                     when (chore) {
-                        is DiscardChore -> "Discard ${chore.count} cards."
-                        is GiveChore -> "Give ${chore.count} card${if (chore.count == 1) "" else "s"} to ${seats.lower(chore.to)}."
-                        is PillageChore -> "The barbarians won. Tap a city of yours to give up."
-                        is PickDeckChore -> "Choose a progress deck to draw from."
-                        is DropProgressChore -> "You hold too many progress cards. Give one back."
-                        is MetropolisChore -> "Tap the city that will bear the ${track(chore.track).lowercase()} metropolis."
-                        is AqueductChore -> "Your aqueduct pays. Take any resource."
-                        is RelocateChore -> "Your knight was driven off. Tap where it goes."
-                        is RemoveKnightChore -> "Tap one of your knights to remove."
-                        is PlaceKnightChore -> "Tap where your free ${knightName(chore.level).lowercase()} stands."
-                        is SpyChore -> "Choose a progress card to take."
-                        is SmithChore -> "Tap a knight to promote (${chore.left} left), or stop."
+                        is DiscardChore -> plu(R.plurals.katan_p_chore_discard_mine, chore.count, chore.count)
+                        is GiveChore -> plu(R.plurals.katan_p_chore_give_mine, chore.count, chore.count, seats.lower(chore.to))
+                        is PillageChore -> str(R.string.katan_p_chore_pillage_mine)
+                        is PickDeckChore -> str(R.string.katan_p_chore_pick_deck)
+                        is DropProgressChore -> str(R.string.katan_p_chore_drop_progress)
+                        is MetropolisChore -> str(R.string.katan_p_chore_metropolis, metropolis(chore.track).lowercase())
+                        is AqueductChore -> str(R.string.katan_p_chore_aqueduct)
+                        is RelocateChore -> str(R.string.katan_p_chore_relocate)
+                        is RemoveKnightChore -> str(R.string.katan_p_chore_remove_knight)
+                        is PlaceKnightChore -> str(R.string.katan_p_chore_place_knight, knightName(chore.level).lowercase())
+                        is SpyChore -> str(R.string.katan_p_chore_spy)
+                        is SmithChore -> str(R.string.katan_p_chore_smith, chore.left)
                     }
                 }
             }
@@ -585,20 +733,22 @@ object CatanText {
             CatanPhase.TB_WAGON_MOVE,
             CatanPhase.TB_KNIGHT_MOVE,
             CatanPhase.TB_EVENT_CHOICE,
-            -> "Waiting for ${seats.label(onClock ?: state.turn)}…"
+            -> str(R.string.katan_p_waiting_for, seats.label(onClock ?: state.turn))
         }
     }
 
-    private fun armedPrompt(kind: ProgressType): String = when (kind) {
-        ProgressType.ENGINEER -> "Engineer: tap a city to wall."
-        ProgressType.MEDICINE -> "Medicine: tap a settlement to upgrade."
-        ProgressType.MERCHANT -> "Merchant: tap a hex beside one of your buildings."
-        ProgressType.DIPLOMAT -> "Diplomat: tap an open road to remove."
-        ProgressType.INTRIGUE -> "Intrigue: tap an enemy knight beside your road."
-        ProgressType.INVENTOR -> "Inventor: tap two hexes to swap their tokens."
-        else -> "Tap the board."
-    }
+    private fun armedPrompt(kind: ProgressType): String = str(
+        when (kind) {
+            ProgressType.ENGINEER -> R.string.katan_p_armed_engineer
+            ProgressType.MEDICINE -> R.string.katan_p_armed_medicine
+            ProgressType.MERCHANT -> R.string.katan_p_armed_merchant
+            ProgressType.DIPLOMAT -> R.string.katan_p_armed_diplomat
+            ProgressType.INTRIGUE -> R.string.katan_p_armed_intrigue
+            ProgressType.INVENTOR -> R.string.katan_p_armed_inventor
+            else -> R.string.katan_p_armed_default
+        },
+    )
 
     /** "6 steps away", "1 step away" for the barbarian ship. */
-    fun barbarianSteps(steps: Int): String = "$steps ${if (steps == 1) "step" else "steps"} away"
+    fun barbarianSteps(steps: Int): String = plu(R.plurals.katan_barbarian_steps, steps, steps)
 }

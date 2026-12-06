@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -42,7 +44,7 @@ class Updater(private val activity: Activity) {
                 installedVersionCode = installedVersionCode(),
             )
         } catch (e: Exception) {
-            UpdateVerdict.Refused(e.message ?: "Update check failed.")
+            UpdateVerdict.Refused(e.message ?: AppText.get(R.string.update_check_failed))
         }
     }
 
@@ -98,7 +100,7 @@ class Updater(private val activity: Activity) {
             withContext(Dispatchers.Main) { launchInstaller(target) }
             null
         } catch (e: Exception) {
-            e.message ?: "Download failed."
+            e.message ?: AppText.get(R.string.update_download_failed)
         }
     }
 
@@ -133,7 +135,7 @@ class Updater(private val activity: Activity) {
         activity.packageManager.getPackageInfo(activity.packageName, 0).versionCode
 
     fun installedVersionName(): String =
-        activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "unknown"
+        activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: AppText.get(R.string.update_version_unknown)
 
     private companion object {
         const val BASE_URL = "https://apps.saskvalleytech.com/plg"

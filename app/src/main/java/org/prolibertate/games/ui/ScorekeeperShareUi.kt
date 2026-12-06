@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,8 +76,7 @@ internal fun JoinPane(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Join a sheet somebody else is keeping. The host is asked to let " +
-                "you in, and once you are, you see the same sheet they do.",
+            text = stringResource(R.string.score_join_intro),
             style = MaterialTheme.typography.bodyMedium,
         )
         shared.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -108,12 +108,12 @@ internal fun JoinPane(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Searching for shared sheets…",
+                            text = stringResource(R.string.score_searching),
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
                     Text(
-                        text = "Make sure the host has tapped Share.",
+                        text = stringResource(R.string.score_make_sure),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -145,7 +145,7 @@ internal fun JoinPane(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(host.name, fontWeight = FontWeight.Bold)
                             Text(
-                                text = "over ${host.kind.label}",
+                                text = stringResource(R.string.score_over_transport, host.kind.label),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -166,9 +166,9 @@ internal fun JoinPane(
         // Always offered, for the same reason the game lobby always offers it:
         // over a phone's hotspot nothing is found, and a list that only says
         // "no sheets" leaves nowhere to go.
-        Text("Join by address", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.score_join_by_address), fontWeight = FontWeight.Bold)
         Text(
-            text = "The host's screen shows where it is, under Sharing.",
+            text = stringResource(R.string.score_join_by_address_hint),
             style = MaterialTheme.typography.bodySmall,
         )
         Row(
@@ -187,7 +187,7 @@ internal fun JoinPane(
             Button(
                 onClick = { session.joinAt(typed, playerName) },
                 enabled = typed.isNotBlank(),
-            ) { Text("Connect") }
+            ) { Text(stringResource(R.string.score_connect)) }
         }
     }
 }
@@ -211,20 +211,20 @@ internal fun WaitingPane(
         }
         Text(
             text = when {
-                shared.refused -> shared.message ?: "The host declined."
-                shared.awaiting -> "Waiting for ${shared.hostName} to let you in…"
-                else -> "Waiting for ${shared.hostName} to set up the sheet…"
+                shared.refused -> shared.message ?: stringResource(R.string.score_r_declined)
+                shared.awaiting -> stringResource(R.string.score_waiting_let_in, shared.hostName)
+                else -> stringResource(R.string.score_waiting_setup, shared.hostName)
             },
             style = MaterialTheme.typography.titleMedium,
         )
         if (shared.awaiting) {
             Text(
-                text = "They will see a request with your name on it.",
+                text = stringResource(R.string.score_waiting_they_see),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        OutlinedButton(onClick = onLeave) { Text(if (shared.refused) "Back" else "Cancel") }
+        OutlinedButton(onClick = onLeave) { Text(stringResource(if (shared.refused) R.string.score_back else R.string.score_cancel)) }
     }
 }
 
@@ -245,7 +245,7 @@ internal fun ConnectionBanner(shared: ScorekeeperSession.State, onSync: () -> Un
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = shared.message ?: "Not connected to the host.",
+                text = shared.message ?: stringResource(R.string.score_not_connected),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f),
             )
@@ -256,7 +256,7 @@ internal fun ConnectionBanner(shared: ScorekeeperSession.State, onSync: () -> Un
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Reconnect")
+                Text(stringResource(R.string.score_reconnect))
             }
         }
     }
@@ -277,10 +277,10 @@ internal fun JoinRequestDialog(
 ) {
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("${request.name} wants to join") },
-        text = { Text("Let them see this sheet and add scores to it?") },
-        confirmButton = { TextButton(onClick = onAllow) { Text("Allow") } },
-        dismissButton = { TextButton(onClick = onDeny) { Text("Deny") } },
+        title = { Text(stringResource(R.string.score_join_request_title, request.name)) },
+        text = { Text(stringResource(R.string.score_join_request_body)) },
+        confirmButton = { TextButton(onClick = onAllow) { Text(stringResource(R.string.score_allow)) } },
+        dismissButton = { TextButton(onClick = onDeny) { Text(stringResource(R.string.score_deny)) } },
     )
 }
 
@@ -305,25 +305,25 @@ internal fun ShareDialog(
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Sharing this sheet") },
+        title = { Text(stringResource(R.string.score_share_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Others nearby can find it under Scorekeeper → Join a shared sheet.",
+                    text = stringResource(R.string.score_share_find),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 shared.endpoint?.primary?.let { where ->
-                    Text("This phone is at", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.score_share_phone_at), style = MaterialTheme.typography.labelSmall)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = if (copied) "$where · Copied" else where,
+                            text = if (copied) stringResource(R.string.score_share_copied, where) else where,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f),
                         )
@@ -333,25 +333,24 @@ internal fun ShareDialog(
                         }) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_ui_copy),
-                                contentDescription = "Copy address",
+                                contentDescription = stringResource(R.string.score_cd_copy_address),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
                     Text(
-                        text = "If the other phone doesn't find it on its own — which happens " +
-                            "over a phone's hotspot — type that into its Join screen.",
+                        text = stringResource(R.string.score_share_hotspot_hint),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 Text(
-                    text = "Links received: ${shared.connections} · join requests: ${shared.hellos}",
+                    text = stringResource(R.string.score_share_links, shared.connections, shared.hellos),
                     style = MaterialTheme.typography.labelSmall,
                 )
                 HorizontalDivider()
-                Text("On the sheet", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.score_on_sheet), fontWeight = FontWeight.Bold)
                 if (shared.guests.isEmpty()) {
-                    Text("Nobody else yet.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.score_nobody_yet), style = MaterialTheme.typography.bodySmall)
                 }
                 shared.guests.forEach { guest ->
                     Row(
@@ -374,17 +373,17 @@ internal fun ShareDialog(
                                         ),
                                 )
                                 Text(
-                                    text = if (guest.online) "Connected" else "Connection lost",
+                                    text = stringResource(if (guest.online) R.string.score_guest_connected else R.string.score_guest_lost),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
                         }
-                        TextButton(onClick = { onRemove(guest.id) }) { Text("Remove") }
+                        TextButton(onClick = { onRemove(guest.id) }) { Text(stringResource(R.string.score_remove)) }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onStop) { Text("Stop sharing") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.score_done)) } },
+        dismissButton = { TextButton(onClick = onStop) { Text(stringResource(R.string.score_stop_sharing)) } },
     )
 }

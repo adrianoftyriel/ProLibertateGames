@@ -1,5 +1,7 @@
 package org.prolibertate.games.net
 
+import org.prolibertate.games.i18n.EnglishStringsRule
+import org.junit.Rule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,6 +55,8 @@ import java.net.Socket
  * is the gap [Table.start] leaves open on purpose.
  */
 class MatchControllerNetworkTest {
+    @get:Rule val strings = EnglishStringsRule()
+
 
     private val tables = mutableListOf<Table<*, *>>()
 

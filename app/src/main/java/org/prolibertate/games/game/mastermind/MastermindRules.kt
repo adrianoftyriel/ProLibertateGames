@@ -1,5 +1,7 @@
 package org.prolibertate.games.game.mastermind
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -195,9 +197,13 @@ object MastermindRules : GameRules<MastermindState, MastermindMove> {
 
     override fun summary(state: MastermindState): String = state.outcome?.label ?: when {
         state.phase == MastermindPhase.SETTING ->
-            "Setting the codes — ${state.declared.count { it }} of 2 chosen"
+            AppText.get(R.string.gamesc_mm_summary_setting, state.declared.count { it })
 
-        else -> "Guess ${state.guesses[state.turn].size + 1} of ${state.options.maxGuesses}"
+        else -> AppText.get(
+            R.string.gamesc_mm_summary_guess,
+            state.guesses[state.turn].size + 1,
+            state.options.maxGuesses,
+        )
     }
 
     /**

@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game.catan
 
+import org.junit.Rule
+import org.prolibertate.games.i18n.EnglishStringsRule
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -27,6 +29,9 @@ import org.prolibertate.games.game.engine.TableConfig
 
 /** What the screen offers on a Seafarers board: ships, the pirate, and gold. */
 class CatanSeafarersInteractionTest {
+    @get:Rule
+    val strings = EnglishStringsRule()
+
 
     private fun fresh(): CatanState {
         val options = CatanOptions(playerCount = 3, pointsToWin = 12, expansions = setOf(CatanExpansion.SEAFARERS))

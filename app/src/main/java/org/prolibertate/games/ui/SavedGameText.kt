@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
 import org.prolibertate.games.game.engine.SavedMatch
 
 /** How long ago something happened, in the words a person would use. */
@@ -9,16 +11,16 @@ fun agoText(nowMillis: Long, thenMillis: Long): String {
     val hours = minutes / 60
     val days = hours / 24
     return when {
-        seconds < 45 -> "just now"
-        minutes < 2 -> "a minute ago"
-        minutes < 60 -> "$minutes minutes ago"
-        hours < 2 -> "an hour ago"
-        hours < 24 -> "$hours hours ago"
-        days < 2 -> "yesterday"
-        else -> "$days days ago"
+        seconds < 45 -> AppText.get(R.string.shell_ago_now)
+        minutes < 2 -> AppText.get(R.string.shell_ago_minute)
+        minutes < 60 -> AppText.plural(R.plurals.shell_ago_minutes, minutes.toInt(), minutes.toInt())
+        hours < 2 -> AppText.get(R.string.shell_ago_hour)
+        hours < 24 -> AppText.plural(R.plurals.shell_ago_hours, hours.toInt(), hours.toInt())
+        days < 2 -> AppText.get(R.string.shell_ago_yesterday)
+        else -> AppText.plural(R.plurals.shell_ago_days, days.toInt(), days.toInt())
     }
 }
 
 /** "Chess · saved 5 minutes ago" for a menu line. */
 fun savedLine(title: String, match: SavedMatch, nowMillis: Long): String =
-    "$title · saved ${agoText(nowMillis, match.savedAtMillis)}"
+    AppText.get(R.string.shell_saved_line, title, agoText(nowMillis, match.savedAtMillis))

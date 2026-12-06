@@ -1,5 +1,9 @@
 package org.prolibertate.games.ui.game
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import org.prolibertate.games.R
+import org.prolibertate.games.i18n.AppText
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -87,13 +91,13 @@ fun WizardScreen(
     var confirmingEnd by remember { mutableStateOf(false) }
 
     val endGameAction: @Composable () -> Unit = {
-        TextButton(onClick = { confirmingEnd = true }) { Text("End game") }
+        TextButton(onClick = { confirmingEnd = true }) { Text(stringResource(R.string.cardsa_end_game)) }
     }
     val dialogs: @Composable () -> Unit = {
         abandoned?.let { PatienceLeftDialog(it, onExit, controller::dismissAbandoned) }
         if (confirmingEnd) {
             PatienceEndDialog(
-                what = "The game ends here. Anyone else at the table is told you have left.",
+                what = stringResource(R.string.cardsa_end_game_what),
                 onEnd = onExit,
                 onKeepPlaying = { confirmingEnd = false },
             )
@@ -106,7 +110,7 @@ fun WizardScreen(
     if (current == null) {
         ScreenScaffold(title = "Wizard", onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
-            Box(modifier, contentAlignment = Alignment.Center) { Text("Dealing…") }
+            Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.cardsa_dealing)) }
         }
         return
     }
@@ -161,12 +165,13 @@ private fun RoundBar(state: WizardState, localSeat: Int) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Round ${state.round + 1} of ${state.options.totalRounds()}" +
-                    " — ${state.cardsThisRound} card(s)",
+                text = stringResource(R.string.cardsa_round_of, state.round + 1, state.options.totalRounds()) +
+                    " — " +
+                    pluralStringResource(R.plurals.cardsa_wizard_cards_count, state.cardsThisRound, state.cardsThisRound),
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Your score: ${state.scores[localSeat]}",
+                text = stringResource(R.string.cardsa_your_score, state.scores[localSeat]),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -189,19 +194,19 @@ private fun RoundBar(state: WizardState, localSeat: Int) {
                     val suitColor = if (suit.isRed) CardRed else CardBlack
                     Icon(
                         painter = painterResource(suit.iconRes()),
-                        contentDescription = suit.name,
+                        contentDescription = cardsaSuitName(suit),
                         tint = suitColor,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "Trump",
+                        text = stringResource(R.string.cardsa_trump),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = CardBlack,
                     )
                 } else {
                     Text(
-                        text = "No trump",
+                        text = stringResource(R.string.cardsa_no_trump),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = CardBlack,
@@ -227,7 +232,7 @@ private fun BidTally(state: WizardState, localSeat: Int) {
             val won = state.tricksWon[seat]
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = if (seat == localSeat) "You" else seatLabel(seat, localSeat),
+                    text = seatLabel(seat, localSeat),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (seat == state.turn) FontWeight.Bold else FontWeight.Normal,
                 )
@@ -249,7 +254,7 @@ private fun BidTally(state: WizardState, localSeat: Int) {
 
 /** Seats are named by how far round the table they sit from you. */
 private fun seatLabel(seat: Int, localSeat: Int): String =
-    if (seat == localSeat) "You" else "Seat $seat"
+    if (seat == localSeat) AppText.get(R.string.cardsa_you) else AppText.get(R.string.cardsa_seat_n, seat)
 
 @Composable
 private fun TrickArea(
@@ -308,9 +313,9 @@ private fun TrickArea(
         if (cardsOnTable.isEmpty()) {
             Text(
                 text = when {
-                    state.phase == WizardPhase.BIDDING -> "Bidding"
-                    state.turn == localSeat -> "Lead a card"
-                    else -> "Waiting…"
+                    state.phase == WizardPhase.BIDDING -> stringResource(R.string.cardsa_wizard_bid_pending)
+                    state.turn == localSeat -> stringResource(R.string.cardsa_lead_a_card)
+                    else -> stringResource(R.string.cardsa_waiting)
                 },
                 color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.align(Alignment.Center),
@@ -380,7 +385,7 @@ private fun TrickArea(
 
         if (sweeping && state.lastTrickWinner != null) {
             Text(
-                text = "${seatLabel(state.lastTrickWinner!!, localSeat)} takes it",
+                text = stringResource(R.string.cardsa_takes_it, seatLabel(state.lastTrickWinner!!, localSeat)),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.align(Alignment.Center).alpha(1f - sweep),
@@ -394,8 +399,8 @@ private fun TrickArea(
  * they say what they do instead.
  */
 private fun specialCaption(card: Card): String? = when {
-    isWizardCard(card) -> "WIZARD"
-    isJester(card) -> "JESTER"
+    isWizardCard(card) -> AppText.get(R.string.cardsa_wizard_caption_wizard)
+    isJester(card) -> AppText.get(R.string.cardsa_wizard_caption_jester)
     else -> null
 }
 
@@ -409,7 +414,7 @@ private fun BiddingControls(
 ) {
     if (legal.isEmpty()) {
         Text(
-            text = "Waiting for ${seatLabel(state.turn, localSeat).lowercase()} to bid…",
+            text = stringResource(R.string.cardsa_waiting_for_bid, seatLabel(state.turn, localSeat)),
             style = MaterialTheme.typography.bodySmall,
         )
         return
@@ -418,14 +423,14 @@ private fun BiddingControls(
     val trumpChoices = legal.filterIsInstance<ChooseTrump>()
     if (trumpChoices.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("A wizard was turned — you name trump", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.cardsa_wizard_wizard_turned), fontWeight = FontWeight.Bold)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 trumpChoices.forEach { move ->
                     Button(onClick = { onMove(move) }) {
-                        Text("${move.suit.symbol} ${move.suit.name.lowercase()}")
+                        Text("${move.suit.symbol} ${cardsaSuitName(move.suit).lowercase(AppText.locale)}")
                     }
                 }
             }
@@ -438,17 +443,16 @@ private fun BiddingControls(
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            text = "How many of the ${state.cardsThisRound} tricks will you take?",
+            text = pluralStringResource(R.plurals.cardsa_wizard_how_many, state.cardsThisRound, state.cardsThisRound),
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "Bid so far: $bidSoFar. Hit your bid exactly for 20 plus 10 a trick; " +
-                "miss it and it costs 10 for every trick either way.",
+            text = stringResource(R.string.cardsa_wizard_bid_rules, bidSoFar),
             style = MaterialTheme.typography.bodySmall,
         )
         if (state.options.screwTheDealer && state.turn == state.dealer) {
             Text(
-                text = "Screw the dealer: you may not make the bids add up.",
+                text = stringResource(R.string.cardsa_wizard_screw_dealer),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -476,7 +480,7 @@ private fun HandRow(
 
     Column {
         Text(
-            text = if (playable.isNotEmpty()) "Your turn" else "Your hand",
+            text = stringResource(if (playable.isNotEmpty()) R.string.cardsa_your_turn else R.string.cardsa_your_hand),
             style = MaterialTheme.typography.labelLarge,
         )
         Row(
@@ -525,27 +529,27 @@ private fun RoundScoreDialog(
         title = {
             Text(
                 if (finalRound) {
-                    "Final score"
+                    stringResource(R.string.cardsa_wizard_final_score)
                 } else {
-                    "Round ${state.round + 1} of ${state.options.totalRounds()}"
+                    stringResource(R.string.cardsa_round_of, state.round + 1, state.options.totalRounds())
                 }
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    Text("Player", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                    Text("Bid", fontWeight = FontWeight.Bold)
-                    Text("  Took", fontWeight = FontWeight.Bold)
-                    Text("  Round", fontWeight = FontWeight.Bold)
-                    Text("  Total", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.cardsa_col_player), modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.cardsa_wizard_col_bid), fontWeight = FontWeight.Bold)
+                    Text("  " + stringResource(R.string.cardsa_wizard_col_took), fontWeight = FontWeight.Bold)
+                    Text("  " + stringResource(R.string.cardsa_wizard_col_round), fontWeight = FontWeight.Bold)
+                    Text("  " + stringResource(R.string.cardsa_col_total), fontWeight = FontWeight.Bold)
                 }
                 standings.forEach { seat ->
                     val you = seat == localSeat
                     val weight = if (you) FontWeight.Bold else FontWeight.Normal
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = if (you) "You" else "Seat $seat",
+                            text = if (you) stringResource(R.string.cardsa_you) else stringResource(R.string.cardsa_seat_n, seat),
                             modifier = Modifier.weight(1f),
                             fontWeight = weight,
                         )
@@ -557,9 +561,9 @@ private fun RoundScoreDialog(
                 }
                 Text(
                     text = if (finalRound) {
-                        "Highest score wins — seat ${standings.first()} takes it."
+                        stringResource(R.string.cardsa_wizard_highest_wins_seat, standings.first())
                     } else {
-                        "Highest score wins."
+                        stringResource(R.string.cardsa_wizard_highest_wins)
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -570,7 +574,9 @@ private fun RoundScoreDialog(
                 dismissed = true
                 if (finalRound) onExit() else onContinue()
             }) {
-                Text(if (finalRound) "Back to the menu" else "Deal the next round")
+                Text(
+                    stringResource(if (finalRound) R.string.cardsa_back_to_menu else R.string.cardsa_deal_next_round),
+                )
             }
         },
     )

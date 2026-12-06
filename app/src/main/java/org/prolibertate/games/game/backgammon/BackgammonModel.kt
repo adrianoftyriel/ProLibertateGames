@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.backgammon
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
+import androidx.annotation.StringRes
 import kotlinx.serialization.Serializable
 
 /**
@@ -65,18 +68,21 @@ enum class BackgammonOutcome(val label: String, val points: Int) {
 
 /** How hard the computer thinks about it. */
 @Serializable
-enum class BackgammonLevel(val label: String) {
+enum class BackgammonLevel(@StringRes private val labelRes: Int) {
     /** Takes the first playable thing it finds a reason for. */
-    CASUAL("Casual"),
+    CASUAL(R.string.gamesb_level_casual),
 
     /** Weighs every way the turn could be played and takes the best. */
-    CLUB("Club"),
+    CLUB(R.string.gamesb_level_club),
 
     /**
      * The same, and then weighs what the dice might do to it next — every one
      * of the twenty-one distinct rolls, and the best reply to each.
      */
-    STRONG("Strong"),
+    STRONG(R.string.gamesb_level_strong);
+
+    /** The level's name in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 @Serializable

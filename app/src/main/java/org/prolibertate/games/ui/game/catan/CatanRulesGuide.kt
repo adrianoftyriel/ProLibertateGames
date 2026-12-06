@@ -23,12 +23,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.prolibertate.games.R
 import org.prolibertate.games.game.catan.CatanOptions
 import org.prolibertate.games.game.catan.TbScenario
 import org.prolibertate.games.game.catan.TbVariant
+import org.prolibertate.games.i18n.AppText
 
 /**
  * In-app Rules Reference for Katan and all Traders & Barbarians variants & scenarios.
@@ -36,18 +41,26 @@ import org.prolibertate.games.game.catan.TbVariant
  */
 object CatanRulesGuide {
 
-    enum class Topic(val title: String) {
-        ACTIVE("This Game"),
-        BASE("Base Rules"),
-        VARIANTS("T&B Variants"),
-        SCENARIOS("T&B Scenarios"),
-        QUICK_REF("Quick Reference"),
+    enum class Topic(@StringRes private val titleRes: Int) {
+        ACTIVE(R.string.katanb_topic_active),
+        BASE(R.string.katanb_topic_base),
+        VARIANTS(R.string.katanb_topic_variants),
+        SCENARIOS(R.string.katanb_topic_scenarios),
+        QUICK_REF(R.string.katanb_topic_quickref);
+
+        val title: String get() = AppText.get(titleRes)
     }
 
     data class Section(
         val heading: String,
         val bullets: List<String>,
     )
+
+    private fun t(@StringRes id: Int, vararg args: Any): String = AppText.get(id, *args)
+
+    /** A section whose heading and bullets are all resources. */
+    private fun section(@StringRes heading: Int, vararg bullets: Int): Section =
+        Section(t(heading), bullets.map { t(it) })
 
     fun sectionsFor(topic: Topic, options: CatanOptions?): List<Section> = when (topic) {
         Topic.ACTIVE -> activeSections(options)
@@ -61,11 +74,11 @@ object CatanRulesGuide {
         if (options == null || !options.tradersAndBarbarians) {
             return listOf(
                 Section(
-                    "Active Mode: Base Katan",
+                    t(R.string.katanb_rg_active_base_head),
                     listOf(
-                        "First player to reach ${options?.pointsToWin ?: 10} victory points on their turn wins.",
-                        "Build roads, settlements (1 VP), cities (2 VP), and buy development cards.",
-                        "Hold at least 5 connected roads for Longest Road (+5 VP) or play 3 knights for Largest Army (+5 VP).",
+                        t(R.string.katanb_rg_active_base_1, options?.pointsToWin ?: 10),
+                        t(R.string.katanb_rg_active_base_2),
+                        t(R.string.katanb_rg_active_base_3),
                     ),
                 ),
             ) + baseSections()
@@ -73,19 +86,22 @@ object CatanRulesGuide {
 
         val list = mutableListOf<Section>()
         list += Section(
-            "Match Overview",
+            t(R.string.katanb_rg_overview_head),
             listOf(
-                "Target: ${options.pointsToWin} Victory Points (${options.playerCount} players).",
+                t(R.string.katanb_rg_overview_target, options.pointsToWin, options.playerCount),
                 if (options.tbScenario == TbScenario.NONE) {
-                    "Scenario: Standard Island (variants only)."
+                    t(R.string.katanb_rg_overview_std)
                 } else {
-                    "Scenario: ${options.tbScenario.title}."
+                    t(R.string.katanb_rg_overview_scenario, options.tbScenario.title)
                 },
-                "Enabled Variants: " + if (options.tbVariants.isEmpty()) {
-                    "None"
-                } else {
-                    options.tbVariants.joinToString(", ") { it.title }
-                },
+                t(
+                    R.string.katanb_rg_overview_variants,
+                    if (options.tbVariants.isEmpty()) {
+                        t(R.string.katanb_rg_none)
+                    } else {
+                        options.tbVariants.joinToString(", ") { it.title }
+                    },
+                ),
             ),
         )
         if (options.tbScenario != TbScenario.NONE) {
@@ -98,58 +114,42 @@ object CatanRulesGuide {
     }
 
     private fun baseSections(): List<Section> = listOf(
-        Section(
-            "Turn Sequence",
-            listOf(
-                "1. Roll the dice (or draw an Event Card). Every land hex matching the number pays 1 card per settlement and 2 per city.",
-                "2. On a 7, players with more than 7 cards discard half; the active player moves the robber and steals 1 random card from an adjacent owner.",
-                "3. Trade with other players, trade with the bank (4:1, or 3:1 / 2:1 at harbours), build pieces, and play up to 1 development card.",
-            ),
+        section(
+            R.string.katanb_rg_turn_head,
+            R.string.katanb_rg_turn_1,
+            R.string.katanb_rg_turn_2,
+            R.string.katanb_rg_turn_3,
         ),
-        Section(
-            "Winning",
-            listOf(
-                "Settlements = 1 VP, Cities = 2 VP, Victory Point cards = 1 VP (hidden until you win on your turn).",
-                "Longest Road (5+ connected roads) and Largest Army (3+ played knights) grant bonus VP.",
-            ),
-        ),
+        section(R.string.katanb_rg_win_head, R.string.katanb_rg_win_1, R.string.katanb_rg_win_2),
     )
 
     private fun variantSections(only: Set<TbVariant>?): List<Section> {
         val all = mapOf(
-            TbVariant.FRIENDLY_ROBBER to Section(
-                "Variant: Friendly Robber",
-                listOf(
-                    "You may not place the robber on any hex bordering a player with 2 or fewer public VP.",
-                    "You cannot steal from a player with 2 or fewer public VP.",
-                    "If no legal hex exists, move the robber to the desert/lake without stealing.",
-                ),
+            TbVariant.FRIENDLY_ROBBER to section(
+                R.string.katanb_rg_fr_head,
+                R.string.katanb_rg_fr_1,
+                R.string.katanb_rg_fr_2,
+                R.string.katanb_rg_fr_3,
             ),
-            TbVariant.EVENT_CARDS to Section(
-                "Variant: Event Cards",
-                listOf(
-                    "Replaces the 2d6 dice roll with a 36-card deck matching exact 2d6 probabilities, plus a New Year reshuffle card near the bottom.",
-                    "Each turn, flip the top card, resolve its event text, and then produce resources for its number.",
-                    "Events include Calm Sea, Robber Flees!, Trade Advantage, Good Neighbors, Epidemic (cities pay 1), Earthquake (lose 1 open road), Plentiful Year, Tournament, Neighborly Assistance, and Conflict.",
-                ),
+            TbVariant.EVENT_CARDS to section(
+                R.string.katanb_rg_ev_head,
+                R.string.katanb_rg_ev_1,
+                R.string.katanb_rg_ev_2,
+                R.string.katanb_rg_ev_3,
             ),
-            TbVariant.HARBORMASTER to Section(
-                "Variant: The Harbormaster",
-                listOf(
-                    "Each settlement on a harbour counts 1 harbour point; each city counts 2.",
-                    "The first player to reach 3 harbour points claims the Harbormaster title (+2 VP).",
-                    "Another player steals it only by reaching strictly more harbour points than the current holder.",
-                ),
+            TbVariant.HARBORMASTER to section(
+                R.string.katanb_rg_hm_head,
+                R.string.katanb_rg_hm_1,
+                R.string.katanb_rg_hm_2,
+                R.string.katanb_rg_hm_3,
             ),
-            TbVariant.TWO_PLAYER to Section(
-                "Variant: Katan for Two",
-                listOf(
-                    "Two neutral towns start on the island to preserve competition for space.",
-                    "Neutral Building: Whenever you build a non-free road, place 1 neutral road. Whenever you build a settlement, place 1 neutral settlement and road.",
-                    "Double Roll: You roll twice for production every turn; if the second roll matches the first number, it rerolls automatically.",
-                    "Trade Tokens: Start with 5 tokens. Gain +1 for settling on the coast, +2 beside the desert, +3 for both. Once per turn, discard 1 played knight for +2 tokens.",
-                    "Spend 1 token (if tied/trailing in VP) or 2 tokens (if leading) for Forced Trade (draw up to 2 random cards and give back the same count) or to send the robber back to the desert.",
-                ),
+            TbVariant.TWO_PLAYER to section(
+                R.string.katanb_rg_k2_head,
+                R.string.katanb_rg_k2_1,
+                R.string.katanb_rg_k2_2,
+                R.string.katanb_rg_k2_3,
+                R.string.katanb_rg_k2_4,
+                R.string.katanb_rg_k2_5,
             ),
         )
         val keys = only ?: TbVariant.entries.toSet()
@@ -158,86 +158,70 @@ object CatanRulesGuide {
 
     private fun scenarioSections(only: TbScenario?): List<Section> {
         val all = mapOf(
-            TbScenario.FISHERMEN to Section(
-                "Scenario 1: The Fishermen of Katan (10 VP)",
-                listOf(
-                    "The desert becomes the Lake (produces fish tokens on 2, 3, 11, 12). Six coastal Fishing Grounds produce on 4, 5, 6, 8, 9, 10.",
-                    "Fish tokens are worth 1, 2, or 3 fish. You may hold at most 7 fish tokens at a time.",
-                    "Spend Fish on your turn: 2 = move robber off board; 3 = steal 1 random card; 4 = take 1 resource from bank; 5 = build 1 free road; 7 = draw 1 dev card.",
-                    "The Old Boot: Does not count against your 7-token cap, but while holding it you need +1 extra VP to win! Pass it on your turn to any player with equal or greater visible VP.",
-                ),
+            TbScenario.FISHERMEN to section(
+                R.string.katanb_rg_s1_head,
+                R.string.katanb_rg_s1_1,
+                R.string.katanb_rg_s1_2,
+                R.string.katanb_rg_s1_3,
+                R.string.katanb_rg_s1_4,
             ),
-            TbScenario.RIVERS to Section(
-                "Scenario 2: The Rivers of Katan (10 VP)",
-                listOf(
-                    "A 3-hex and a 4-hex river cross the island, ending in two non-producing Swamp hexes. Tokens 2 and 12 are combined (2/12).",
-                    "Gold Income: Building a road or settlement bordering a river earns +1 gold. Building a Bridge (1 lumber + 2 brick, max 3 per player) across a river crossing earns +3 gold and counts as a road.",
-                    "Gold Trade: Up to twice per turn, spend 2 gold for any 1 resource from the bank.",
-                    "Wealthiest Settler (+1 VP): Held by the sole leader in gold (> 0).",
-                    "Poor Settler (-2 VP): Imposed on every player tied for the fewest gold coins!",
-                ),
+            TbScenario.RIVERS to section(
+                R.string.katanb_rg_s2_head,
+                R.string.katanb_rg_s2_1,
+                R.string.katanb_rg_s2_2,
+                R.string.katanb_rg_s2_3,
+                R.string.katanb_rg_s2_4,
+                R.string.katanb_rg_s2_5,
             ),
-            TbScenario.CARAVANS to Section(
-                "Scenario 3: The Caravans (12 VP)",
-                listOf(
-                    "Three camel caravans begin at the central Oasis. Whenever any player builds a settlement or city, a Caravan Auction starts.",
-                    "In turn order, each player bids Wool and/or Grain cards (or passes). The highest bidder pays their cards and places the next camel extending any caravan (no branching).",
-                    "Longest Road: Any road sharing an edge with a camel counts as 2 road segments.",
-                    "Town Bonus: Any settlement or city adjacent to 2 or more camel edges scores +1 bonus VP.",
-                ),
+            TbScenario.CARAVANS to section(
+                R.string.katanb_rg_s3_head,
+                R.string.katanb_rg_s3_1,
+                R.string.katanb_rg_s3_2,
+                R.string.katanb_rg_s3_3,
+                R.string.katanb_rg_s3_4,
             ),
-            TbScenario.BARBARIAN_ATTACK to Section(
-                "Scenario 4: Barbarian Attack (12 VP)",
-                listOf(
-                    "Castle sits in the center. Every time a settlement or city is built, 3 barbarians land on coastal hexes (3 rolls, rerolling 7; max 3 barbarians per hex).",
-                    "Conquered Hexes: A coastal hex with 3 barbarians is conquered and produces nothing. Buildings touching only conquered hexes score 0 VP until liberated.",
-                    "Scenario Cards: Knighthood (place knight at Castle), Swift Knight (place anywhere), Treason (+2 gold and move 2 barbarians), and Victory Point.",
-                    "Knight Movement & Battles: At the end of your turn, move knights up to 3 edges (or 5 for 1 grain). If knights around a coastal hex outnumber barbarians, they capture all barbarians (2 prisoners = +1 VP, plus +1 gold each). Each participating knight rolls: 1–3 is lost, 4–6 survives.",
-                ),
+            TbScenario.BARBARIAN_ATTACK to section(
+                R.string.katanb_rg_s4_head,
+                R.string.katanb_rg_s4_1,
+                R.string.katanb_rg_s4_2,
+                R.string.katanb_rg_s4_3,
+                R.string.katanb_rg_s4_4,
             ),
-            TbScenario.TRADERS_AND_BARBARIANS to Section(
-                "Scenario 5: Traders & Barbarians (13 VP)",
-                listOf(
-                    "Three trade hexes—Castle, Glassworks, and Quarry—sit on the island; 3 barbarians patrol roads. On a 7, move a barbarian to another edge and steal 1 card.",
-                    "Baggage Train (Levels 1–5): Upgrade during your turn to gain more movement points (4/5/6/7/8 MP), higher gold payouts (1–5 gold per delivery), and better barbarian drive-off rolls (L2: 6, L3: 5+, L4: 4+, L5: 3+ and +1 VP).",
-                    "Wagon Phase: At the end of your turn, drive along edges (own road: 1 MP, opponent road: 1 MP + 1 gold toll, no road: 2 MP, barbarian: +2 MP). Once per turn, spend 1 grain for +2 MP.",
-                    "Deliveries: Entering your cargo's destination hex scores +1 VP, awards gold, and loads your next trade mission.",
-                ),
+            TbScenario.TRADERS_AND_BARBARIANS to section(
+                R.string.katanb_rg_s5_head,
+                R.string.katanb_rg_s5_1,
+                R.string.katanb_rg_s5_2,
+                R.string.katanb_rg_s5_3,
+                R.string.katanb_rg_s5_4,
             ),
         )
         return if (only != null) listOfNotNull(all[only]) else TbScenario.entries.mapNotNull { all[it] }
     }
 
     private fun quickRefSections(): List<Section> = listOf(
-        Section(
-            "Building & Upgrade Costs",
-            listOf(
-                "Road: 1 Lumber + 1 Brick",
-                "Bridge (Rivers): 1 Lumber + 2 Brick (yields +3 gold, max 3)",
-                "Settlement: 1 Lumber + 1 Brick + 1 Wool + 1 Grain",
-                "City: 2 Grain + 3 Ore",
-                "Dev / Scenario Card: 1 Wool + 1 Grain + 1 Ore",
-                "Baggage Train L2 & L3: 1 Lumber + 1 Ore + 1 Wool",
-                "Baggage Train L4 & L5: 2 Lumber + 1 Ore + 1 Wool",
-            ),
+        section(
+            R.string.katanb_rg_q_cost_head,
+            R.string.katanb_rg_q_cost_1,
+            R.string.katanb_rg_q_cost_2,
+            R.string.katanb_rg_q_cost_3,
+            R.string.katanb_rg_q_cost_4,
+            R.string.katanb_rg_q_cost_5,
+            R.string.katanb_rg_q_cost_6,
+            R.string.katanb_rg_q_cost_7,
         ),
-        Section(
-            "Fishermen Spending Table",
-            listOf(
-                "2 Fish: Move robber off the island",
-                "3 Fish: Steal 1 random card from an opponent",
-                "4 Fish: Take 1 resource of choice from the bank",
-                "5 Fish: Build 1 free road",
-                "7 Fish: Draw 1 development card",
-            ),
+        section(
+            R.string.katanb_rg_q_fish_head,
+            R.string.katanb_rg_q_fish_1,
+            R.string.katanb_rg_q_fish_2,
+            R.string.katanb_rg_q_fish_3,
+            R.string.katanb_rg_q_fish_4,
+            R.string.katanb_rg_q_fish_5,
         ),
-        Section(
-            "Default Victory Point Targets",
-            listOf(
-                "Base / Fishermen / Rivers: 10 VP",
-                "Caravans / Barbarian Attack: 12 VP",
-                "Traders & Barbarians (flagship): 13 VP",
-            ),
+        section(
+            R.string.katanb_rg_q_vp_head,
+            R.string.katanb_rg_q_vp_1,
+            R.string.katanb_rg_q_vp_2,
+            R.string.katanb_rg_q_vp_3,
         ),
     )
 }
@@ -253,13 +237,14 @@ fun CatanRulesDialog(
             if (activeOptions != null) CatanRulesGuide.Topic.ACTIVE else CatanRulesGuide.Topic.BASE,
         )
     }
-    val sections = remember(selectedTopic, activeOptions) {
+    val language = LocalContext.current
+    val sections = remember(selectedTopic, activeOptions, language) {
         CatanRulesGuide.sectionsFor(selectedTopic, activeOptions)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Katan Rules Reference") },
+        title = { Text(stringResource(R.string.katanb_rg_title)) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -313,7 +298,7 @@ fun CatanRulesDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.katanb_close)) }
         },
     )
 }

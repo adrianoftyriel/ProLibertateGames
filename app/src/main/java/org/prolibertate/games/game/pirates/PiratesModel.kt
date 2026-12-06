@@ -1,5 +1,8 @@
 package org.prolibertate.games.game.pirates
 
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.R
+import androidx.annotation.StringRes
 import kotlinx.serialization.Serializable
 
 /**
@@ -87,19 +90,27 @@ fun pointFromName(name: String): Int? =
 enum class PiratesPhase { PLAYING, GAME_OVER }
 
 @Serializable
-enum class PiratesOutcome(val label: String) {
-    BULGARS_STORM("The Bulgars win — the stronghold is full of them"),
-    BULGARS_PEN_IN("The Bulgars win — the pirates have nowhere left to go"),
-    PIRATES_CUT_DOWN("The pirates win — too few Bulgars are left to fill the stronghold"),
-    DRAW_STALEMATE("A draw — neither side has got anywhere in a long time"),
+enum class PiratesOutcome(@StringRes private val labelRes: Int) {
+    BULGARS_STORM(R.string.gamesc_pir_outcome_storm),
+    BULGARS_PEN_IN(R.string.gamesc_pir_outcome_pen_in),
+    PIRATES_CUT_DOWN(R.string.gamesc_pir_outcome_cut_down),
+    DRAW_STALEMATE(R.string.gamesc_pir_outcome_stalemate),
+    ;
+
+    /** Shown to the user, in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 /** How hard the computer thinks about it. */
 @Serializable
-enum class PiratesLevel(val label: String, val depth: Int) {
-    CASUAL("Casual", depth = 2),
-    CLUB("Club", depth = 4),
-    STRONG("Strong", depth = 6),
+enum class PiratesLevel(@StringRes private val labelRes: Int, val depth: Int) {
+    CASUAL(R.string.gamesc_level_casual, depth = 2),
+    CLUB(R.string.gamesc_level_club, depth = 4),
+    STRONG(R.string.gamesc_level_strong, depth = 6),
+    ;
+
+    /** Shown to the user, in the selected language. */
+    val label: String get() = AppText.get(labelRes)
 }
 
 @Serializable
