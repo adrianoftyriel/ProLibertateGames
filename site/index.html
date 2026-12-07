@@ -57,7 +57,7 @@
     border-bottom: 1.5px solid var(--gold);
   }
   main {
-    max-width: 36rem;
+    max-width: 38rem;
     margin: 2.5rem auto;
     padding: 0 1.25rem;
   }
@@ -120,12 +120,18 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    margin-bottom: 0.65rem;
+    margin-bottom: 0.5rem;
   }
   .card h2 {
     margin: 0;
     font-family: Georgia, "Times New Roman", serif;
     font-size: 1.25rem;
+  }
+  .version-tag {
+    margin: 0 0 0.75rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+    font-weight: 600;
   }
   .badge {
     font-size: 0.75rem;
@@ -143,16 +149,20 @@
     background: var(--emerald);
     color: #fff;
   }
-  .dl-row {
-    margin: 0.5rem 0 0.65rem;
+  .dl-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin: 0.35rem 0 0.85rem;
   }
   a.dl {
     display: inline-block;
-    padding: 0.6rem 1.15rem;
+    padding: 0.55rem 1rem;
     border-radius: 0.5rem;
     background: var(--emerald);
     color: #fff;
     font-weight: 600;
+    font-size: 0.95rem;
     text-decoration: none;
     border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
     transition: background-color 0.15s ease;
@@ -166,10 +176,16 @@
   }
   .dev-btn:hover {
     filter: brightness(0.95);
+    background: var(--gold);
+  }
+  .direct-links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
   }
   .direct-link {
     display: block;
-    font-size: 0.85rem;
+    font-size: 0.82rem;
     color: var(--muted);
     word-break: break-all;
   }
@@ -197,11 +213,16 @@
     </svg>
     <div>
       <h1>Pro Libertate Games</h1>
-      <p class="subtitle">Classic card, dice, puzzle &amp; board games for Android</p>
+      <p class="subtitle">Classic card, dice, puzzle &amp; board games for Android, Linux &amp; Windows</p>
     </div>
   </header>
 
-  <p class="notice">Direct Android APK downloads. Enable <em>Install unknown apps</em> for your browser when sideloading.</p>
+  <p class="notice">
+    Self-contained builds with no external runtime required.
+    On Android, enable <em>Install unknown apps</em> for your browser.
+    On Linux, run <code>chmod +x</code> on the AppImage.
+    On Windows, extract the ZIP folder and run <em>ProLibertateGames</em>.
+  </p>
 
   <section class="card" id="production">
     <div class="card-head">
@@ -229,23 +250,47 @@ for (const [channel, path] of [["production", "prod"], ["dev", "dev"]]) {
     .then(r => r.ok ? r.json() : Promise.reject())
     .then(j => {
       box.replaceChildren(head);
-      const row = document.createElement("p");
-      row.className = "dl-row";
-      const dl = document.createElement("a");
-      dl.className = channel === "dev" ? "dl dev-btn" : "dl";
-      dl.href = j.apkUrl;
-      dl.textContent = `Download ${j.tag}`;
-      row.appendChild(dl);
 
-      const small = document.createElement("small");
-      small.className = "direct-link";
-      small.append("Direct permalink: ");
-      const direct = document.createElement("a");
-      direct.href = `${root}/${path}/ProLibertateGames.apk`;
-      direct.textContent = `${root}/${path}/ProLibertateGames.apk`;
-      small.appendChild(direct);
+      const ver = document.createElement("p");
+      ver.className = "version-tag";
+      ver.textContent = `Latest release: ${j.tag}`;
 
-      box.append(row, small);
+      const grid = document.createElement("div");
+      grid.className = "dl-grid";
+      const links = document.createElement("div");
+      links.className = "direct-links";
+
+      const addTarget = (label, url, permalinkHref, permalinkText) => {
+        const dl = document.createElement("a");
+        dl.className = channel === "dev" ? "dl dev-btn" : "dl";
+        dl.href = url;
+        dl.textContent = label;
+        grid.appendChild(dl);
+
+        if (permalinkHref) {
+          const small = document.createElement("small");
+          small.className = "direct-link";
+          small.append(`${label} permalink: `);
+          const direct = document.createElement("a");
+          direct.href = permalinkHref;
+          direct.textContent = permalinkText || permalinkHref;
+          small.appendChild(direct);
+          links.appendChild(small);
+        }
+      };
+
+      if (j.apkUrl) {
+        const apkPermalink = `${root}/${path}/ProLibertateGames.apk`;
+        addTarget("Android (.apk)", j.apkUrl, apkPermalink, apkPermalink);
+      }
+      if (j.desktop?.linux?.url) {
+        addTarget("Linux (.AppImage)", j.desktop.linux.url, j.desktop.linux.permalink, j.desktop.linux.permalink);
+      }
+      if (j.desktop?.windows?.url) {
+        addTarget("Windows (.zip)", j.desktop.windows.url, j.desktop.windows.permalink, j.desktop.windows.permalink);
+      }
+
+      box.append(ver, grid, links);
     })
     .catch(() => {
       box.replaceChildren(head);

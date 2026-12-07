@@ -1,12 +1,17 @@
 package org.prolibertate.games
 
+import android.content.Context
 import android.os.Bundle
 import android.provider.Settings as AndroidSettings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.lifecycleScope
+import org.prolibertate.games.game.engine.SavedGameStore
 import org.prolibertate.games.i18n.LocalizedApp
 import org.prolibertate.games.net.LanTransport
 import org.prolibertate.games.net.LobbyController
@@ -21,7 +26,10 @@ import org.prolibertate.games.ui.theme.ProLibertateTheme
 import org.prolibertate.games.update.Updater
 import java.io.File
 import java.util.UUID
-import org.prolibertate.games.game.engine.SavedGameStore
+
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val Context.scorekeeperDataStore: DataStore<Preferences> by preferencesDataStore(name = "scorekeeper")
+private val Context.yahtzeeStatsDataStore: DataStore<Preferences> by preferencesDataStore(name = "yahtzee_stats")
 
 class MainActivity : ComponentActivity() {
 
@@ -36,10 +44,10 @@ class MainActivity : ComponentActivity() {
         val scoreLan = LanTransport(applicationContext)
 
         env = AppEnv(
-            settingsRepository = SettingsRepository(applicationContext),
+            settingsRepository = SettingsRepository(applicationContext.settingsDataStore),
             updater = Updater(this),
-            lobby = LobbyController(applicationContext, lifecycleScope),
-            scorekeeper = ScorekeeperRepository(applicationContext),
+            lobby = LobbyController(LanTransport(applicationContext), lifecycleScope),
+            scorekeeper = ScorekeeperRepository(applicationContext.scorekeeperDataStore),
             scoreSession = ScorekeeperSession(
                 transport = scoreLan,
                 endpoint = scoreLan.endpoint,
@@ -48,7 +56,7 @@ class MainActivity : ComponentActivity() {
             ),
             peerId = peerId,
             saves = SavedGameStore(File(filesDir, "saved-games")),
-            yahtzeeStats = YahtzeeStatsRepository(applicationContext),
+            yahtzeeStats = YahtzeeStatsRepository(applicationContext.yahtzeeStatsDataStore),
             soundPlayer = AndroidSoundPlayer(applicationContext),
         )
 

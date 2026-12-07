@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # Assembles the Cloudflare Pages site for apps.saskvalleytech.com/plg into ./pages-out.
 #
-# Usage: stage-pages-site.sh <prod|dev> <tag> <apk-path>
+# Usage: stage-pages-site.sh <prod|dev> <tag> <apk-path> [linux-path] [windows-path]
 #
 # A Pages deploy replaces the whole site, and both channels live in one site,
 # so this stages the channel being published and then re-fetches the *other*
 # channel's current files from the live site so the deploy does not erase them.
 set -euo pipefail
 
-channel="$1"; tag="$2"; apk="$3"
+channel="$1"
+tag="$2"
+apk="$3"
+linux_file="${4:-}"
+windows_file="${5:-}"
 base="${PAGES_BASE_URL:-https://apps.saskvalleytech.com/plg}"
+r2_base="${PLG_R2_PUBLIC_URL:-}"
+r2_base="${r2_base%/}"
 out="pages-out"
 limit=$((25 * 1024 * 1024)) # Cloudflare Pages: 25 MiB per file
 
@@ -22,9 +28,47 @@ cp site/index.html site/404.html site/_headers "$out/"
 name="$(basename "$apk")"
 cp "$apk" "$out/$channel/$name"
 cp "$apk" "$out/$channel/ProLibertateGames.apk"
+
+linux_name=""
+linux_sha=""
+if [ -n "$linux_file" ] && [ -f "$linux_file" ]; then
+  linux_name="$(basename "$linux_file")"
+  linux_sha="$(sha256sum "$linux_file" | awk '{print $1}')"
+fi
+
+windows_name=""
+windows_sha=""
+if [ -n "$windows_file" ] && [ -f "$windows_file" ]; then
+  windows_name="$(basename "$windows_file")"
+  windows_sha="$(sha256sum "$windows_file" | awk '{print $1}')"
+fi
+
 # node rather than jq: the Gitea runner's image has node but not jq.
-node -e 'console.log(JSON.stringify({tag: process.argv[1], apkName: process.argv[2], apkUrl: process.argv[3], channel: process.argv[4]}, null, 2))' \
-  "$tag" "$name" "$base/$channel/$name" "$channel" > "$out/$channel/latest.json"
+node -e '
+const [tag, apkName, apkUrl, channel, r2Base, linuxName, linuxSha, winName, winSha] = process.argv.slice(1);
+const manifest = { tag, apkName, apkUrl, channel };
+if (r2Base && (linuxName || winName)) {
+  manifest.desktop = {};
+  if (linuxName) {
+    manifest.desktop.linux = {
+      name: linuxName,
+      url: `${r2Base}/${channel}/${linuxName}`,
+      permalink: `${r2Base}/${channel}/ProLibertateGames-linux-x86_64.AppImage`,
+      sha256: linuxSha,
+    };
+  }
+  if (winName) {
+    manifest.desktop.windows = {
+      name: winName,
+      url: `${r2Base}/${channel}/${winName}`,
+      permalink: `${r2Base}/${channel}/ProLibertateGames-windows-x64.zip`,
+      sha256: winSha,
+    };
+  }
+}
+console.log(JSON.stringify(manifest, null, 2));
+' "$tag" "$name" "$base/$channel/$name" "$channel" "$r2_base" \
+  "$linux_name" "$linux_sha" "$windows_name" "$windows_sha" > "$out/$channel/latest.json"
 
 # PLG_SKIP_OTHER=1 is for the very first deploy, when the site does not exist
 # yet and the domain answers 403 (Cloudflare error 1014) instead of 404.
