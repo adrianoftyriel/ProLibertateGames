@@ -4,12 +4,8 @@ name: CI
 # dev or main, so breakage is caught before it reaches main and triggers a
 # release.
 #
-# On a push to dev it also publishes the build as a dev-channel prerelease, so
-# the in-app updater can offer it to anyone who has switched to that channel.
-# Prereleases are used deliberately: GitHub's "latest release" endpoint skips
-# them, so a production-channel user never sees a dev build. Pull requests only
-# build and check — they never publish, which keeps a PR from a fork from
-# shipping anything.
+# On a push to dev it also publishes Android (Cloudflare Pages) and Linux/Windows
+# desktop bundles (Cloudflare R2) for the dev channel.
 on:
   push:
     branches: [ dev ]
@@ -22,11 +18,9 @@ on:
         type: boolean
         default: false
 
-# Needed to publish the dev-channel prerelease below.
 permissions:
   contents: write
 
-# A newer push to the same branch or PR makes the in-flight run obsolete.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -37,17 +31,11 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.stage.outputs.version }}
+      apk: ${{ steps.stage.outputs.apk }}
+      linux: ${{ steps.stage.outputs.linux }}
+      windows: ${{ steps.stage.outputs.windows }}
     env:
-      # Stamp the APK as a dev-channel build exactly when it is a build of the
-      # dev branch, which is exactly when it can be published below. Pull
-      # request builds run against refs/pull/N/merge, so they stay unstamped at
-      # <series>.0-dev: they are never published and must not claim a channel
-      # version.
-      #
-      # This condition has to stay in step with the publish steps' own. Stamping
-      # a build the publish steps would ship, or shipping one this left
-      # unstamped, both end the same way — an APK claiming versionCode 1, which
-      # the updater can never see as an upgrade over anything.
+      # Stamp builds as dev-channel exactly when building the dev branch.
       PLG_CHANNEL: ${{ github.ref == 'refs/heads/dev' && 'dev' || '' }}
     steps:
       - name: Checkout
@@ -63,26 +51,74 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Install desktop packaging tools
+        run: |
+          set -euo pipefail
+          if command -v sudo >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends mingw-w64 zip unzip
+          else
+            apt-get update
+            apt-get install -y --no-install-recommends mingw-w64 zip unzip
+          fi
 
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+      - name: Cache desktop packaging toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/plg-packaging
+          key: plg-packaging-v1-temurin17-winx64-appimagetool
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --no-parallel --max-workers=1
+
+      - name: Stage desktop JARs
+        run: ./gradlew :desktop:stageLinuxLibs :desktop:stageWindowsLibs --no-daemon --no-parallel --max-workers=1
+
+      - name: Run Android unit tests
+        run: ./gradlew :shared:testDebugUnitTest --no-daemon --no-parallel --max-workers=1
+
+      - name: Run Desktop unit tests
+        run: ./gradlew :shared:desktopTest --no-daemon --no-parallel --max-workers=1
 
       - name: Run Android lint
-        run: ./gradlew lintDebug --no-daemon
+        run: ./gradlew :app:lintDebug --no-daemon --no-parallel --max-workers=1
 
-      - name: Upload debug APK
+      - name: Package Linux AppImage and Windows portable ZIP
+        id: stage
+        run: |
+          set -euo pipefail
+          series="$(sed -n 's/^plgVersionSeries=//p' gradle.properties)"
+          test -n "$series"
+          offset="$(sed -n 's/^plgVersionRunOffset=//p' gradle.properties)"
+          test -n "$offset"
+          if [ "${{ github.ref }}" = "refs/heads/dev" ]; then
+            version="v${series}.$(( ${{ github.run_number }} + offset ))-dev"
+          else
+            version="v${series}.0-pr"
+          fi
+
+          mkdir -p staged-out
+          apk_dest="ProLibertateGames-${version}.apk"
+          cp "app/build/outputs/apk/debug/app-debug.apk" "staged-out/$apk_dest"
+
+          .github/scripts/package-desktop.sh "$version" dev staged-out
+          linux_dest="ProLibertateGames-${version}-linux-x86_64.AppImage"
+          windows_dest="ProLibertateGames-${version}-windows-x64.zip"
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "apk=$apk_dest" >> "$GITHUB_OUTPUT"
+          echo "linux=$linux_dest" >> "$GITHUB_OUTPUT"
+          echo "windows=$windows_dest" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ProLibertateGames-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ProLibertateGames-build
+          path: staged-out/
           if-no-files-found: error
           retention-days: 14
 
       - name: Upload JVM crash logs
-        # A JVM crash writes hs_err_pid*.log into the workspace, which dies
-        # with the job container; keep it so the failing frame can be read.
         if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -94,59 +130,27 @@ jobs:
           retention-days: 14
 
       - name: Upload lint and test reports
-        # Reports are most useful precisely when a step above failed.
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ProLibertateGames-reports
           path: |
             app/build/reports/
+            shared/build/reports/
           if-no-files-found: ignore
           retention-days: 14
 
-      # Everything below publishes the dev channel, and only ever from the dev
-      # branch itself, after it has built, tested and linted clean above.
-      #
-      # Gated on the branch alone rather than on the event, which is how
-      # release.yml has always gated main. A pull request is still excluded
-      # without needing to name it: a PR build runs against refs/pull/N/merge,
-      # never refs/heads/dev, so a fork still cannot ship anything.
-      - name: Stage dev APK
-        id: stage
-        if: github.ref == 'refs/heads/dev'
-        run: |
-          set -euo pipefail
-          # The series comes from gradle.properties, which is the same file the
-          # build read when it stamped the APK — so the tag and what is inside
-          # it cannot name different versions.
-          series="$(sed -n 's/^plgVersionSeries=//p' gradle.properties)"
-          test -n "$series"
-          offset="$(sed -n 's/^plgVersionRunOffset=//p' gradle.properties)"
-          test -n "$offset"
-          # Same arithmetic as build.gradle.kts, so the tag names the APK's own number.
-          version="v${series}.$(( ${{ github.run_number }} + offset ))-dev"
-          src="app/build/outputs/apk/debug/app-debug.apk"
-          dest="ProLibertateGames-${version}.apk"
-          cp "$src" "$dest"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "apk=$dest" >> "$GITHUB_OUTPUT"
-
-      - name: Upload staged dev APK for the Pages deploy
+      - name: Upload staged dev bundle for deploy
         if: github.ref == 'refs/heads/dev'
         uses: actions/upload-artifact@v4
         with:
           name: plg-dev-staged
-          path: ${{ steps.stage.outputs.apk }}
+          path: staged-out/
           if-no-files-found: error
           retention-days: 1
 
-  # Publishes the build to https://apps.saskvalleytech.com/plg (Cloudflare Pages), which is
-  # the only release channel: the in-app updater reads latest.json from there.
-  #
-  # Both workflows deploy into one Pages site, and a deploy replaces the whole
-  # site, so they share a concurrency group and never run at the same time.
   deploy-pages:
-    name: Deploy to Cloudflare Pages
+    name: Deploy to Cloudflare R2 & Pages
     needs: build
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
@@ -157,25 +161,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download staged APK
+      - name: Download staged artifacts
         uses: actions/download-artifact@v4
         with:
           name: plg-dev-staged
           path: staged
 
+      - name: Upload desktop builds to Cloudflare R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PLG_R2_BUCKET: ${{ vars.PLG_R2_BUCKET || 'plg-downloads' }}
+          PLG_R2_PUBLIC_URL: ${{ secrets.PLG_R2_PUBLIC_URL || vars.PLG_R2_PUBLIC_URL }}
+        run: .github/scripts/upload-r2.sh dev "staged/${{ needs.build.outputs.linux }}" "staged/${{ needs.build.outputs.windows }}"
+
       - name: Assemble site
         env:
           PLG_SKIP_OTHER: ${{ inputs.first_deploy && '1' || '' }}
-        run: .github/scripts/stage-pages-site.sh dev "${{ needs.build.outputs.version }}" "staged/ProLibertateGames-${{ needs.build.outputs.version }}.apk"
+          PLG_R2_PUBLIC_URL: ${{ secrets.PLG_R2_PUBLIC_URL || vars.PLG_R2_PUBLIC_URL }}
+        run: .github/scripts/stage-pages-site.sh dev "${{ needs.build.outputs.version }}" "staged/${{ needs.build.outputs.apk }}" "staged/${{ needs.build.outputs.linux }}" "staged/${{ needs.build.outputs.windows }}"
 
-      - name: Deploy
+      - name: Deploy Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          # Creates the project on first run; fails harmlessly if it exists.
           npx --yes wrangler@3 pages project create plg --production-branch main || true
-          # --branch main makes this the production deployment, which is what
-          # apps.saskvalleytech.com/plg (and the legacy plg.wallacenet.ca alias) serve, whichever branch the workflow ran on.
           npx --yes wrangler@3 pages deploy pages-out --project-name plg --branch main --commit-dirty=true

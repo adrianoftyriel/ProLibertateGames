@@ -13,15 +13,26 @@ default JDK is 25, which Gradle 8.14 cannot use, and the Android SDK lives in th
 home directory.
 
 ```
-export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+export JAVA_HOME=/home/james/.local/share/mise/installs/java/temurin-17.0.21.1+2
 export ANDROID_HOME=$HOME/android-sdk      # platform 34, build-tools 34.0.0
-./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew :shared:testDebugUnitTest :shared:desktopTest :app:lintDebug :app:assembleDebug :desktop:stageLinuxLibs :desktop:stageWindowsLibs
 ```
 
 The Katan tests run in seconds; a clean build takes a few minutes. Run the full
-suite, lint and `assembleDebug` before pushing: they are what CI runs. There is
+suite, lint, `assembleDebug`, and desktop staging before pushing: they are what CI runs.
+To launch the desktop app locally, run `./gradlew :desktop:run`. There is
 no KVM, so no emulator; the engine and the UI logic are covered by unit tests
 (see `docs/UI-catan.md`).
+
+## Desktop hosting (Cloudflare R2 one-time setup)
+
+Android APKs (<25 MiB) are published to Cloudflare Pages (`apps.saskvalleytech.com/plg`),
+while self-contained Linux (`.AppImage`) and Windows (`.zip`) bundles (~45–65 MiB)
+are published to Cloudflare R2 and linked from each channel's `latest.json`:
+
+1. Enable **R2** in the Cloudflare Dashboard and create a bucket named `plg-downloads` (or set Gitea Actions variable `PLG_R2_BUCKET`).
+2. Expose the bucket publicly (custom domain such as `https://dl.saskvalleytech.com` or `r2.dev`), and set its base URL as Gitea Actions secret/variable `PLG_R2_PUBLIC_URL`.
+3. Ensure `CLOUDFLARE_API_TOKEN` has **R2 Object Storage: Edit** permission alongside Pages Edit.
 
 ## Shipping: branch, PR, CI, merge
 
@@ -46,8 +57,8 @@ integration:
   anyone on the Dev channel.
 - **`main`** runs `release.yml` and publishes a **production** release for
   everyone on the Production channel. Confirm before merging to `main`.
-  `release.yml` runs `assembleDebug` only (no tests, no lint), so a `main`
-  release is only as verified as the `dev` build it replays.
+  `release.yml` runs `assembleRelease` and desktop packaging only (no tests, no lint),
+  so a `main` release is only as verified as the `dev` build it replays.
 
 ## Katan
 
