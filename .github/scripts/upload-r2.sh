@@ -37,8 +37,7 @@ upload_object() {
   echo "Uploading $file -> r2://$bucket/$key"
   npx --yes wrangler@3 r2 object put "${bucket}/${key}" \
     --file "$file" \
-    --content-type "$content_type" \
-    --remote
+    --content-type "$content_type"
 }
 
 upload_object "${channel}/${linux_name}" "$linux_file" "application/octet-stream"
