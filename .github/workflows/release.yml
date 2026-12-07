@@ -62,8 +62,11 @@ jobs:
           path: ~/.cache/plg-packaging
           key: plg-packaging-v1-temurin17-winx64-appimagetool
 
-      - name: Build release APK and stage desktop JARs
-        run: ./gradlew :app:assembleRelease :desktop:stageLinuxLibs :desktop:stageWindowsLibs --no-daemon --stacktrace
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --no-daemon --no-parallel --max-workers=1 --stacktrace
+
+      - name: Stage desktop JARs
+        run: ./gradlew :desktop:stageLinuxLibs :desktop:stageWindowsLibs --no-daemon --no-parallel --max-workers=1
 
       - name: Package Linux AppImage and Windows portable ZIP
         id: stage

@@ -68,8 +68,20 @@ jobs:
           path: ~/.cache/plg-packaging
           key: plg-packaging-v1-temurin17-winx64-appimagetool
 
-      - name: Run unit tests, lint, Android APK, and desktop JAR staging
-        run: ./gradlew :shared:testDebugUnitTest :shared:desktopTest :app:lintDebug :app:assembleDebug :desktop:stageLinuxLibs :desktop:stageWindowsLibs --no-daemon
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --no-parallel --max-workers=1
+
+      - name: Stage desktop JARs
+        run: ./gradlew :desktop:stageLinuxLibs :desktop:stageWindowsLibs --no-daemon --no-parallel --max-workers=1
+
+      - name: Run Android unit tests
+        run: ./gradlew :shared:testDebugUnitTest --no-daemon --no-parallel --max-workers=1
+
+      - name: Run Desktop unit tests
+        run: ./gradlew :shared:desktopTest --no-daemon --no-parallel --max-workers=1
+
+      - name: Run Android lint
+        run: ./gradlew :app:lintDebug --no-daemon --no-parallel --max-workers=1
 
       - name: Package Linux AppImage and Windows portable ZIP
         id: stage
