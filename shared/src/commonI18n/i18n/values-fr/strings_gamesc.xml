@@ -93,6 +93,9 @@
     <string name="gamesc_seq_hint_wild">%1$s est un joker — touchez n’importe quelle case vide.</string>
     <string name="gamesc_seq_hint_remove">%1$s retire un jeton — touchez celui d’un adversaire, tant qu’il ne fait pas partie d’une séquence terminée.</string>
     <string name="gamesc_seq_hint_play">Touchez une case en surbrillance pour jouer %1$s.</string>
+    <string name="gamesc_seq_confirm_remove">Jouer %1$s pour retirer le jeton sur %2$s ?</string>
+    <string name="gamesc_seq_confirm_yes">Retirer le jeton</string>
+    <string name="gamesc_seq_confirm_cancel">Annuler</string>
     <string name="gamesc_seq_summary_team">Équipe %1$d : %2$d</string>
     <string name="gamesc_seq_summary_wins">L’équipe %1$d gagne</string>
     <string name="gamesc_yz_cards_full">Feuilles complètes.</string>

@@ -61,3 +61,54 @@ fun sequenceCellMarks(legal: List<SequenceMove>, selected: Card?): Map<Int, Cell
     }
     return marks
 }
+
+/**
+ * The square whose chip is lifted to show the card underneath, after a tap on
+ * [tapped] that was not a move. Tapping the revealed chip again hides it; tapping
+ * an empty square just dismisses any reveal, since there is no chip to lift.
+ */
+fun toggleReveal(revealed: Int?, tapped: Int, chips: List<Int>): Int? =
+    if (tapped == revealed || chips.getOrElse(tapped) { NO_TEAM } == NO_TEAM) null else tapped
+
+/** [revealed] if a chip still sits there, otherwise null (it was removed or the board changed). */
+fun activeReveal(revealed: Int?, chips: List<Int>): Int? =
+    revealed?.takeIf { chips.getOrElse(it) { NO_TEAM } != NO_TEAM }
+
+/**
+ * The one-eyed jack removal a tap on [tapped] would play, or null if there is none.
+ * [legal] is empty off-turn and lists RemoveChip only for removable chips (opponent,
+ * not locked), so this covers off-turn, own/locked chips and having no jack at once.
+ * A selected jack wins; otherwise any one-eyed jack in [hand] that can remove there.
+ */
+fun removalForTap(legal: List<SequenceMove>, hand: List<Card>, selected: Card?, tapped: Int): RemoveChip? {
+    val options = legal.filterIsInstance<RemoveChip>()
+        .filter { it.cell == tapped && isOneEyedJack(it.card) && it.card in hand }
+    return options.firstOrNull { it.card == selected } ?: options.firstOrNull()
+}
+
+/** Board-tap state: which chip is lifted and which removal (if any) awaits confirmation. */
+data class RevealState(val revealed: Int? = null, val pending: RemoveChip? = null)
+
+/**
+ * State after a tap on [tapped] that was not a placement. A removable chip (one for
+ * which [removal] is non-null) is revealed and queues a confirmation; any other tap
+ * reveals as [toggleReveal] does with no confirmation. Tapping the revealed chip again
+ * dismisses both, and any previous pending removal is always replaced.
+ */
+fun tapCell(state: RevealState, tapped: Int, chips: List<Int>, removal: RemoveChip?): RevealState {
+    val revealed = toggleReveal(state.revealed, tapped, chips)
+    return RevealState(revealed, if (revealed != null) removal else null)
+}
+
+/** Confirming submits the pending removal and clears everything. */
+fun confirmRemoval(state: RevealState): Pair<RemoveChip?, RevealState> = state.pending to RevealState()
+
+/** Cancelling drops the confirmation and the reveal without playing the jack. */
+fun cancelRemoval(): RevealState = RevealState()
+
+/**
+ * [pending] only while it is still a legal move on a chip that is still there; a stale
+ * one (board changed, turn passed, card left the hand) is dropped.
+ */
+fun activePending(pending: RemoveChip?, chips: List<Int>, legal: List<SequenceMove>): RemoveChip? =
+    pending?.takeIf { chips.getOrElse(it.cell) { NO_TEAM } != NO_TEAM && it in legal }

@@ -93,6 +93,9 @@
     <string name="gamesc_seq_hint_wild">%1$s is wild — tap any empty square.</string>
     <string name="gamesc_seq_hint_remove">%1$s removes a chip — tap an opponent\'s, as long as it isn\'t part of a finished sequence.</string>
     <string name="gamesc_seq_hint_play">Tap a highlighted square to play %1$s.</string>
+    <string name="gamesc_seq_confirm_remove">Play %1$s to remove the chip on %2$s?</string>
+    <string name="gamesc_seq_confirm_yes">Remove chip</string>
+    <string name="gamesc_seq_confirm_cancel">Cancel</string>
     <string name="gamesc_seq_summary_team">Team %1$d: %2$d</string>
     <string name="gamesc_seq_summary_wins">Team %1$d wins</string>
     <string name="gamesc_yz_cards_full">Cards full.</string>

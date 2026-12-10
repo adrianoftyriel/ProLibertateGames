@@ -93,6 +93,9 @@
     <string name="gamesc_seq_hint_wild">%1$s é curinga — toque em qualquer casa vazia.</string>
     <string name="gamesc_seq_hint_remove">%1$s retira uma ficha — toque numa do adversário, desde que não faça parte de uma sequência concluída.</string>
     <string name="gamesc_seq_hint_play">Toque numa casa realçada para jogar %1$s.</string>
+    <string name="gamesc_seq_confirm_remove">Jogar %1$s para remover a ficha em %2$s?</string>
+    <string name="gamesc_seq_confirm_yes">Remover ficha</string>
+    <string name="gamesc_seq_confirm_cancel">Cancelar</string>
     <string name="gamesc_seq_summary_team">Equipa %1$d: %2$d</string>
     <string name="gamesc_seq_summary_wins">A equipa %1$d ganha</string>
     <string name="gamesc_yz_cards_full">Folhas completas.</string>

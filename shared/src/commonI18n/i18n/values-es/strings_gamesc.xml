@@ -93,6 +93,9 @@
     <string name="gamesc_seq_hint_wild">%1$s es comodín: toca cualquier casilla vacía.</string>
     <string name="gamesc_seq_hint_remove">%1$s quita una ficha: toca una de un rival, siempre que no forme parte de una secuencia completada.</string>
     <string name="gamesc_seq_hint_play">Toca una casilla resaltada para jugar %1$s.</string>
+    <string name="gamesc_seq_confirm_remove">¿Jugar %1$s para quitar la ficha de %2$s?</string>
+    <string name="gamesc_seq_confirm_yes">Quitar ficha</string>
+    <string name="gamesc_seq_confirm_cancel">Cancelar</string>
     <string name="gamesc_seq_summary_team">Equipo %1$d: %2$d</string>
     <string name="gamesc_seq_summary_wins">Gana el equipo %1$d</string>
     <string name="gamesc_yz_cards_full">Hojas completas.</string>

@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.painterResource
@@ -45,6 +47,13 @@ import org.prolibertate.games.game.cards.Card
 import org.prolibertate.games.game.sequence.BOARD_SIZE
 import org.prolibertate.games.game.sequence.CellMark
 import org.prolibertate.games.game.sequence.sequenceCellMarks
+import org.prolibertate.games.game.sequence.RevealState
+import org.prolibertate.games.game.sequence.activePending
+import org.prolibertate.games.game.sequence.cancelRemoval
+import org.prolibertate.games.game.sequence.confirmRemoval
+import org.prolibertate.games.game.sequence.removalForTap
+import org.prolibertate.games.game.sequence.tapCell
+import org.prolibertate.games.game.sequence.activeReveal
 import org.prolibertate.games.game.sequence.ExchangeDeadCard
 import org.prolibertate.games.game.sequence.isOneEyedJack
 import org.prolibertate.games.game.sequence.isTwoEyedJack
@@ -117,6 +126,11 @@ fun SequenceScreen(
     }
     val legal by controller.legalMoves.collectAsState()
     var selected by remember { mutableStateOf<Card?>(null) }
+    // Square whose chip is lifted to show the card beneath it.
+    // A removable chip also queues a one-eyed jack removal that awaits confirmation.
+    var reveal by remember { mutableStateOf(RevealState()) }
+    // Any move (ours or an opponent's) changes the chips; drop the peek rather than leave it stale.
+    LaunchedEffect(state?.chips) { reveal = RevealState() }
 
     val current = state
     if (current == null) {
@@ -129,9 +143,9 @@ fun SequenceScreen(
 
     // Squares the selected card could legally claim or clear: the only ones a tap acts on.
     val placements = legal.filterIsInstance<PlaceChip>().filter { it.card == selected }
-    val removals = legal.filterIsInstance<RemoveChip>().filter { it.card == selected }
     // Every square playable this turn (legal is empty off-turn), with the selected card's emphasised.
     val marks = sequenceCellMarks(legal, selected)
+    val pending = activePending(reveal.pending, current.chips, legal)
 
     ScreenScaffold(title = stringResource(Str.gamesc_title_sequence), onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
@@ -149,19 +163,21 @@ fun SequenceScreen(
                     state = current,
                     cellSize = cell,
                     marks = marks,
+                    revealed = activeReveal(reveal.revealed, current.chips),
                     onCellTap = { index ->
                         val placement = placements.firstOrNull { it.cell == index }
-                        val removal = removals.firstOrNull { it.cell == index }
                         when {
                             placement != null -> {
                                 controller.submit(placement)
                                 selected = null
+                                reveal = RevealState()
                             }
 
-                            removal != null -> {
-                                controller.submit(removal)
-                                selected = null
-                            }
+                            // A removable chip is shown and confirmed, never removed on the first tap.
+                            else -> reveal = tapCell(
+                                reveal, index, current.chips,
+                                removalForTap(legal, current.hands.getOrNull(localSeat).orEmpty(), selected, index),
+                            )
                         }
                     },
                 )
@@ -173,14 +189,25 @@ fun SequenceScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     StatusPanel(current, localSeat)
+                    pending?.let { move ->
+                        RemovalConfirmBar(
+                            move = move,
+                            onConfirm = {
+                                confirmRemoval(reveal).first?.let { controller.submit(it) }
+                                selected = null
+                                reveal = RevealState()
+                            },
+                            onCancel = { reveal = cancelRemoval() },
+                        )
+                    }
                     HandStrip(
                         state = current,
                         seat = localSeat,
                         legal = legal,
                         selected = selected,
                         cardWidth = (cell * 1.4f).coerceIn(40.dp, 84.dp),
-                        onSelect = { card -> selected = if (selected == card) null else card },
-                        onExchange = { controller.submit(it); selected = null },
+                        onSelect = { card -> selected = if (selected == card) null else card; reveal = RevealState() },
+                        onExchange = { controller.submit(it); selected = null; reveal = RevealState() },
                     )
                     if (controller.finished.collectAsState().value) {
                         PrimaryAction(stringResource(Str.gamesc_seq_back_menu)) { onExit() }
@@ -211,6 +238,7 @@ private fun BoardGrid(
     state: SequenceState,
     cellSize: Dp,
     marks: Map<Int, CellMark>,
+    revealed: Int?,
     onCellTap: (Int) -> Unit,
 ) {
     FeltTableSurface(cornerRadius = 8.dp, showRail = false) {
@@ -224,6 +252,7 @@ private fun BoardGrid(
                             team = state.chips[index],
                             locked = state.locked[index],
                             mark = marks[index] ?: CellMark.NONE,
+                            revealed = index == revealed,
                             size = cellSize,
                             onClick = { onCellTap(index) },
                         )
@@ -240,6 +269,7 @@ private fun BoardCell(
     team: Int,
     locked: Boolean,
     mark: CellMark,
+    revealed: Boolean,
     size: Dp,
     onClick: () -> Unit,
 ) {
@@ -317,7 +347,8 @@ private fun BoardCell(
         }
         if (team != NO_TEAM) {
             val chipColor = TeamColours.getOrElse(team) { Color.Gray }
-            Canvas(modifier = Modifier.size(size * 0.68f)) {
+            // A revealed chip fades to a ghost so the rank and suit beneath it read clearly.
+            Canvas(modifier = Modifier.size(size * 0.68f).alpha(if (revealed) 0.12f else 1f)) {
                 drawPokerChip(
                     center = center,
                     radius = this.size.minDimension * 0.48f,
@@ -325,6 +356,23 @@ private fun BoardCell(
                     locked = locked,
                 )
             }
+        }
+    }
+}
+
+/** Inline prompt in the side panel, so the board and the revealed square stay visible. */
+@Composable
+private fun RemovalConfirmBar(move: RemoveChip, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val under = SequenceBoard.cells.getOrNull(move.cell)?.label.orEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(Str.gamesc_seq_confirm_remove, move.card.label, under),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryAction(stringResource(Str.gamesc_seq_confirm_yes)) { onConfirm() }
+            TextButton(onClick = onCancel) { Text(stringResource(Str.gamesc_seq_confirm_cancel)) }
         }
     }
 }
