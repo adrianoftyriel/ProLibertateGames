@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.prolibertate.games.game.cards.Card
 import org.prolibertate.games.game.sequence.BOARD_SIZE
+import org.prolibertate.games.game.sequence.CellMark
+import org.prolibertate.games.game.sequence.sequenceCellMarks
 import org.prolibertate.games.game.sequence.ExchangeDeadCard
 import org.prolibertate.games.game.sequence.isOneEyedJack
 import org.prolibertate.games.game.sequence.isTwoEyedJack
@@ -68,6 +70,9 @@ import org.prolibertate.games.ui.theme.WallaceGold
  * board in either light or dark mode.
  */
 private val HighlightAmber = Color(0xFFFFC107)
+
+/** Outline for a chip the selected one-eyed jack would remove: red, so it never reads as a placement. */
+private val HighlightRemove = Color(0xFFE53935)
 
 /**
  * What a jack does, printed on its face. On a real deck this is carried by the
@@ -122,10 +127,11 @@ fun SequenceScreen(
         return
     }
 
-    // Squares the selected card could legally claim or clear.
+    // Squares the selected card could legally claim or clear: the only ones a tap acts on.
     val placements = legal.filterIsInstance<PlaceChip>().filter { it.card == selected }
     val removals = legal.filterIsInstance<RemoveChip>().filter { it.card == selected }
-    val highlighted = (placements.map { it.cell } + removals.map { it.cell }).toSet()
+    // Every square playable this turn (legal is empty off-turn), with the selected card's emphasised.
+    val marks = sequenceCellMarks(legal, selected)
 
     ScreenScaffold(title = stringResource(Str.gamesc_title_sequence), onBack = onExit, actions = endGameAction) { modifier ->
         dialogs()
@@ -142,7 +148,7 @@ fun SequenceScreen(
                 BoardGrid(
                     state = current,
                     cellSize = cell,
-                    highlighted = highlighted,
+                    marks = marks,
                     onCellTap = { index ->
                         val placement = placements.firstOrNull { it.cell == index }
                         val removal = removals.firstOrNull { it.cell == index }
@@ -204,7 +210,7 @@ fun SequenceScreen(
 private fun BoardGrid(
     state: SequenceState,
     cellSize: Dp,
-    highlighted: Set<Int>,
+    marks: Map<Int, CellMark>,
     onCellTap: (Int) -> Unit,
 ) {
     FeltTableSurface(cornerRadius = 8.dp, showRail = false) {
@@ -217,7 +223,7 @@ private fun BoardGrid(
                             card = SequenceBoard.cells[index],
                             team = state.chips[index],
                             locked = state.locked[index],
-                            highlighted = index in highlighted,
+                            mark = marks[index] ?: CellMark.NONE,
                             size = cellSize,
                             onClick = { onCellTap(index) },
                         )
@@ -233,17 +239,33 @@ private fun BoardCell(
     card: Card?,
     team: Int,
     locked: Boolean,
-    highlighted: Boolean,
+    mark: CellMark,
     size: Dp,
     onClick: () -> Unit,
 ) {
     val cornerShape = RoundedCornerShape(size * 0.12f)
     val baseColor = if (card == null) MaterialTheme.colorScheme.primary else Color(0xFFFFFDF8)
-    val borderWidth = if (highlighted) (size * 0.10f).coerceIn(3.dp, 6.dp) else 0.75.dp
-    val borderColor = when {
-        highlighted -> HighlightAmber
-        card == null -> WallaceGold.copy(alpha = 0.7f)
-        else -> Color(0x33000000)
+    // Selected-card squares get a heavy outline; squares merely playable this
+    // turn get a lighter one. Jack-only squares are lighter still, since a wild
+    // jack makes nearly every empty square playable, and removals are red.
+    val borderWidth = when (mark) {
+        CellMark.SELECTED_PLACE, CellMark.SELECTED_REMOVE -> (size * 0.10f).coerceIn(3.dp, 6.dp)
+        CellMark.PLAY -> (size * 0.06f).coerceIn(2.dp, 3.dp)
+        CellMark.JACK_PLACE, CellMark.JACK_REMOVE -> 1.5.dp
+        CellMark.NONE -> 0.75.dp
+    }
+    val borderColor = when (mark) {
+        CellMark.SELECTED_PLACE -> HighlightAmber
+        CellMark.PLAY -> HighlightAmber.copy(alpha = 0.85f)
+        CellMark.JACK_PLACE -> HighlightAmber.copy(alpha = 0.45f)
+        CellMark.SELECTED_REMOVE -> HighlightRemove
+        CellMark.JACK_REMOVE -> HighlightRemove.copy(alpha = 0.6f)
+        CellMark.NONE -> if (card == null) WallaceGold.copy(alpha = 0.7f) else Color(0x33000000)
+    }
+    val tint = when (mark) {
+        CellMark.SELECTED_PLACE -> HighlightAmber.copy(alpha = 0.25f)
+        CellMark.SELECTED_REMOVE -> HighlightRemove.copy(alpha = 0.2f)
+        else -> Color.Transparent
     }
 
     Box(
@@ -252,6 +274,7 @@ private fun BoardCell(
             .padding(0.5.dp)
             .clip(cornerShape)
             .background(baseColor)
+            .background(tint)
             .border(
                 // Playable squares are outlined heavily rather than tinted: the
                 // outline has to read against a white card, a green corner and
