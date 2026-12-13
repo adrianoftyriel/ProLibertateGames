@@ -1,6 +1,6 @@
 # Pro Libertate Games
 
-A collection of card and board games for Android, playable against the computer
+A collection of card and board games for Android, Linux, and Windows, playable against the computer
 or against other people over Wi-Fi (LAN).
 
 ## What works today
@@ -379,8 +379,14 @@ game:
 
 ## Layout
 
+The project is split into three Gradle modules:
+
+- `:shared` (`shared/src/`): Compose Multiplatform UI, game engines (`game/`), LAN protocol & discovery (`net/`), Scorekeeper (`score/`), settings & stats (`settings/`), 4-language XML i18n (`commonI18n/`), foley audio (`commonAudio/`), and OTA updater (`update/`).
+- `:app` (`app/src/`): Android application entry point (`MainActivity`), keystore/manifest, and Android Studio previews.
+- `:desktop` (`desktop/src/`): Linux & Windows desktop entry point (`Main.kt`), Win32 GUI launcher (`desktop/packaging/`), and cross-platform `jlink` packaging.
+
 ```
-game/          rules engines and AI — pure Kotlin, no Android, unit-tested
+game/          rules engines and AI — pure Kotlin, unit-tested
   cards/       deck, suits, ranks
   engine/      GameRules / GameAi contracts, seats, table config
   euchre/      Euchre model, rules, AI
@@ -399,11 +405,12 @@ game/          rules engines and AI — pure Kotlin, no Android, unit-tested
   pirates/     Pirates and Bulgars — the cross board, the hunt, search
   tayu/        Ta Yü tile geometry, river rules, scoring, AI
   catan/       Katan island geometry, production, trade, dev cards, Cities & Knights, heuristic AI
-net/           wire protocol, LAN transport, lobby, match driver
+i18n/          multiplatform XML string & plural loader (`Str`, `Plr`, `AppText`)
+net/           wire protocol, Android NSD / Desktop JmDNS LAN transport, lobby, match driver
 score/         scorekeeper sheet — pure Kotlin, unit-tested — and its store
-settings/      DataStore-backed preferences
-update/        Cloudflare Pages OTA updater, and the channel rule — pure, tested
-ui/            Compose screens
+settings/      DataStore-backed preferences and language selection
+update/        Cloudflare Pages/R2 OTA updater, and the channel rule — pure, tested
+ui/            Compose Multiplatform screens
 ```
 
 Keeping `game/` free of Android types is deliberate: the same code drives the

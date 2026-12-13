@@ -1,7 +1,7 @@
-name: Build and Release APK
+name: Build and Release
 
-# Build an APK and publish it as a GitHub Release whenever commits land on main
-# (for example when a pull request is merged). Can also be run manually.
+# Build Android APK, Linux AppImage, and Windows portable ZIP and publish to
+# Cloudflare R2 + Pages whenever commits land on main. Can also be run manually.
 on:
   push:
     branches: [ main ]
@@ -12,28 +12,24 @@ on:
         type: boolean
         default: false
 
-# Allow the built-in token to create releases and upload the APK.
 permissions:
   contents: write
 
-# Don't let two pushes to main race on the same release.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Build APK and publish release
-    # workflow_dispatch can be aimed at any branch from the Actions UI. Releases
-    # are what the in-app updater installs, so only main may produce one —
-    # anything else is a no-op rather than shipping unreviewed code to everyone.
+    name: Build release artifacts
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.stage.outputs.version }}
+      apk: ${{ steps.stage.outputs.apk }}
+      linux: ${{ steps.stage.outputs.linux }}
+      windows: ${{ steps.stage.outputs.windows }}
     env:
-      # Stamps the APK as a production-channel build, versioned with the run
-      # number that matches the tag published below.
       PLG_CHANNEL: production
     steps:
       - name: Checkout
@@ -49,47 +45,61 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Build release APK
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Install desktop packaging tools
+        run: |
+          set -euo pipefail
+          if command -v sudo >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends mingw-w64 zip unzip
+          else
+            apt-get update
+            apt-get install -y --no-install-recommends mingw-w64 zip unzip
+          fi
 
-      - name: Stage APK for release
+      - name: Cache desktop packaging toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/plg-packaging
+          key: plg-packaging-v1-temurin17-winx64-appimagetool
+
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --no-daemon --no-parallel --max-workers=1 --stacktrace
+
+      - name: Stage desktop JARs
+        run: ./gradlew :desktop:stageLinuxLibs :desktop:stageWindowsLibs --no-daemon --no-parallel --max-workers=1
+
+      - name: Package Linux AppImage and Windows portable ZIP
         id: stage
         run: |
           set -euo pipefail
-          # The series comes from gradle.properties, which is the same file the
-          # build read when it stamped the APK — so the tag and what is inside
-          # it cannot name different versions.
           series="$(sed -n 's/^plgVersionSeries=//p' gradle.properties)"
           test -n "$series"
           offset="$(sed -n 's/^plgVersionRunOffset=//p' gradle.properties)"
           test -n "$offset"
-          # Same arithmetic as build.gradle.kts, so the tag names the APK's own number.
           version="v${series}.$(( ${{ github.run_number }} + offset ))"
-          src="app/build/outputs/apk/release/app-release.apk"
-          dest="ProLibertateGames-${version}.apk"
-          cp "$src" "$dest"
-          # The same build again under a name that never changes. GitHub's
-          # /releases/latest/download/<name> redirect needs a constant file
-          # name, so this second copy is what makes a permanent download link
-          # possible — the versioned copy stays as the traceable one.
-          cp "$src" "ProLibertateGames.apk"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "apk=$dest" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK as workflow artifact
+          mkdir -p staged-out
+          apk_dest="ProLibertateGames-${version}.apk"
+          cp "app/build/outputs/apk/release/app-release.apk" "staged-out/$apk_dest"
+
+          .github/scripts/package-desktop.sh "$version" prod staged-out
+          linux_dest="ProLibertateGames-${version}-linux-x86_64.AppImage"
+          windows_dest="ProLibertateGames-${version}-windows-x64.zip"
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "apk=$apk_dest" >> "$GITHUB_OUTPUT"
+          echo "linux=$linux_dest" >> "$GITHUB_OUTPUT"
+          echo "windows=$windows_dest" >> "$GITHUB_OUTPUT"
+
+      - name: Upload staged release bundle
         uses: actions/upload-artifact@v4
         with:
           name: plg-prod-staged
-          path: ${{ steps.stage.outputs.apk }}
+          path: staged-out/
           if-no-files-found: error
 
-  # Publishes the build to https://apps.saskvalleytech.com/plg (Cloudflare Pages), which is
-  # the only release channel: the in-app updater reads latest.json from there.
-  #
-  # Both workflows deploy into one Pages site, and a deploy replaces the whole
-  # site, so they share a concurrency group and never run at the same time.
   deploy-pages:
-    name: Deploy to Cloudflare Pages
+    name: Deploy to Cloudflare R2 & Pages
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -100,25 +110,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download staged APK
+      - name: Download staged artifacts
         uses: actions/download-artifact@v4
         with:
           name: plg-prod-staged
           path: staged
 
+      - name: Upload desktop builds to Cloudflare R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PLG_R2_BUCKET: ${{ vars.PLG_R2_BUCKET || 'plg-downloads' }}
+          PLG_R2_PUBLIC_URL: ${{ secrets.PLG_R2_PUBLIC_URL || vars.PLG_R2_PUBLIC_URL }}
+        run: .github/scripts/upload-r2.sh prod "staged/${{ needs.build.outputs.linux }}" "staged/${{ needs.build.outputs.windows }}"
+
       - name: Assemble site
         env:
           PLG_SKIP_OTHER: ${{ inputs.first_deploy && '1' || '' }}
-        run: .github/scripts/stage-pages-site.sh prod "${{ needs.build.outputs.version }}" "staged/ProLibertateGames-${{ needs.build.outputs.version }}.apk"
+          PLG_R2_PUBLIC_URL: ${{ secrets.PLG_R2_PUBLIC_URL || vars.PLG_R2_PUBLIC_URL }}
+        run: .github/scripts/stage-pages-site.sh prod "${{ needs.build.outputs.version }}" "staged/${{ needs.build.outputs.apk }}" "staged/${{ needs.build.outputs.linux }}" "staged/${{ needs.build.outputs.windows }}"
 
-      - name: Deploy
+      - name: Deploy Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          # Creates the project on first run; fails harmlessly if it exists.
           npx --yes wrangler@3 pages project create plg --production-branch main || true
-          # --branch main makes this the production deployment, which is what
-          # apps.saskvalleytech.com/plg (and the legacy plg.wallacenet.ca alias) serve, whichever branch the workflow ran on.
           npx --yes wrangler@3 pages deploy pages-out --project-name plg --branch main --commit-dirty=true

@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ProLibertateGames"
-include(":app")
+include(":shared", ":app", ":desktop")
