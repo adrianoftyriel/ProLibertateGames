@@ -117,7 +117,9 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Compile shared code for the simulator
-        run: ./gradlew :shared:compileKotlinIosSimulatorArm64 --no-daemon
+        env:
+          GRADLE_OPTS: -Xmx6144m
+        run: ./gradlew :shared:compileKotlinIosSimulatorArm64 --no-daemon -Dorg.gradle.jvmargs=-Xmx6144m -Pkotlin.native.jvmArgs=-Xmx6144m -Pkotlin.apple.xcodeCompatibility.nowarn=true
 
       - name: Generate the Xcode project
         working-directory: iosApp
@@ -125,7 +127,8 @@ jobs:
 
       - name: Build the app
         env:
-          PLG_GRADLE_FLAGS: --no-daemon
+          GRADLE_OPTS: -Xmx6144m
+          PLG_GRADLE_FLAGS: --no-daemon -Dorg.gradle.jvmargs=-Xmx6144m -Pkotlin.native.jvmArgs=-Xmx6144m -Pkotlin.apple.xcodeCompatibility.nowarn=true
         run: |
           set -euo pipefail
           xcodebuild \
