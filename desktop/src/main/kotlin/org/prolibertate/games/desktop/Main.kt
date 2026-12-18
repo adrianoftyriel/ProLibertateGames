@@ -23,7 +23,7 @@ import org.prolibertate.games.PlgBuildInfo
 import org.prolibertate.games.game.engine.SavedGameStore
 import org.prolibertate.games.i18n.AppText
 import org.prolibertate.games.i18n.LocalizedApp
-import org.prolibertate.games.i18n.XmlStringSource
+import org.prolibertate.games.i18n.BundledStrings
 import org.prolibertate.games.net.DesktopLanTransport
 import org.prolibertate.games.net.LobbyController
 import org.prolibertate.games.net.ScorekeeperSession
@@ -117,8 +117,8 @@ private fun runSmokeTest() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     try {
         val shipped = AppLanguage.entries.filter { it != AppLanguage.SYSTEM }
-        shipped.forEach { lang -> XmlStringSource.forLanguage(lang) }
-        AppText.install(XmlStringSource.forLanguage(AppLanguage.ENGLISH))
+        shipped.forEach { lang -> BundledStrings.forLanguage(lang) }
+        AppText.install(BundledStrings.forLanguage(AppLanguage.ENGLISH))
 
         val env = buildAppEnv(
             dataDir = tempDir,

@@ -7,7 +7,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import okio.FileSystem
+import okio.Path.Companion.toOkioPath
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class SavedGameStoreTest {
 
@@ -115,5 +119,43 @@ class SavedGameStoreTest {
         val file = File(folder.root, "saves/chess.json")
         file.writeText(file.readText().replaceFirst("{", "{\"addedLater\":true,"))
         assertEquals("chess", s.load("chess")!!.gameId)
+    }
+
+    @Test
+    fun `the okio path and the File it names are the same store`() {
+        store().save(match(state = "from file"))
+        val viaPath = SavedGameStore(File(folder.root, "saves").toOkioPath(), FileSystem.SYSTEM)
+        assertEquals("from file", viaPath.load("chess")!!.stateJson)
+        viaPath.clear("chess")
+        assertNull(store().load("chess"))
+    }
+
+    @Test
+    fun `a save leaves no temporary file behind`() {
+        val s = store()
+        s.save(match(state = "one"))
+        s.save(match(state = "two"))
+        assertEquals(listOf("chess.json"), File(folder.root, "saves").list()!!.sorted())
+    }
+
+    @Test
+    fun `games saved from many threads at once all survive intact`() {
+        val s = store()
+        val ids = (0 until 8).map { "game$it" }
+        val pool = Executors.newFixedThreadPool(8)
+        repeat(200) { round ->
+            ids.forEach { id -> pool.execute { s.save(match(gameId = id, state = "round $round", at = round.toLong())) } }
+        }
+        pool.shutdown()
+        assertTrue(pool.awaitTermination(60, TimeUnit.SECONDS))
+        val all = s.all()
+        assertEquals(ids.toSet(), all.map { it.gameId }.toSet())
+        all.forEach { assertTrue(it.stateJson.startsWith("round ")) }
+    }
+
+    @Test
+    fun `clearing a game that was never saved is a no-op`() {
+        store().clear("chess")
+        assertTrue(store().all().isEmpty())
     }
 }
