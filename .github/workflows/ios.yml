@@ -209,15 +209,22 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "$title" --notes "$notes" --prerelease="$prerelease"
-            # Drop the previous build's files so versioned names do not pile up.
-            gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r name; do
-              gh release delete-asset "$TAG" "$name" --yes
-            done
           else
             gh release create "$TAG" --title "$title" --notes "$notes" --prerelease="$prerelease" --verify-tag
           fi
+
+          # New files first, so the fixed-name .ipa and ios-latest.json are
+          # never missing; then drop the older versioned builds.
+          current="${{ steps.package.outputs.versioned }}"
           gh release upload "$TAG" \
-            "ios-out/${{ steps.package.outputs.versioned }}" \
+            "ios-out/$current" \
             ios-out/ProLibertateGames-ios-unsigned.ipa \
             ios-out/ios-latest.json \
             --clobber
+          gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r name; do
+            [ -n "$name" ] || continue
+            case "$name" in
+              "$current" | ProLibertateGames-ios-unsigned.ipa) ;;
+              ProLibertateGames-*-ios-unsigned.ipa) gh release delete-asset "$TAG" "$name" --yes ;;
+            esac
+          done
