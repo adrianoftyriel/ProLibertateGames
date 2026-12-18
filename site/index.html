@@ -213,7 +213,7 @@
     </svg>
     <div>
       <h1>Pro Libertate Games</h1>
-      <p class="subtitle">Classic card, dice, puzzle &amp; board games for Android, Linux &amp; Windows</p>
+      <p class="subtitle">Classic card, dice, puzzle &amp; board games for Android, iOS, Linux &amp; Windows</p>
     </div>
   </header>
 
@@ -222,6 +222,7 @@
     On Android, enable <em>Install unknown apps</em> for your browser.
     On Linux, run <code>chmod +x</code> on the AppImage.
     On Windows, extract the ZIP folder and run <em>ProLibertateGames</em>.
+    On iOS, the <code>.ipa</code> is unsigned: sideload it with SideStore, AltStore or Sideloadly.
   </p>
 
   <section class="card" id="production">
@@ -243,62 +244,88 @@
 <script>
 // The site lives under /plg/, so resolve channel paths relative to the page.
 const root = new URL(".", location.href).pathname.replace(/\/$/, "");
+// iOS builds come from the GitHub mirror's releases, not from this site.
+const iosRepo = "adrianoftyriel/ProLibertateGames";
+
+// The iOS release for a channel, or null. Never rejects: a GitHub outage or an
+// unpublished tag must not take the Android and desktop links down with it.
+const fetchIos = path =>
+  fetch(`https://api.github.com/repos/${iosRepo}/releases/tags/ios-${path}`, { cache: "no-cache" })
+    .then(r => r.ok ? r.json() : null)
+    .then(release => {
+      const assets = release?.assets ?? [];
+      const ipa = assets.find(a => /-ios-unsigned\.ipa$/.test(a.name) && a.name !== "ProLibertateGames-ios-unsigned.ipa")
+        ?? assets.find(a => a.name.endsWith(".ipa"));
+      if (!ipa) return null;
+      return {
+        tag: ipa.name.match(/^ProLibertateGames-(.+)-ios-unsigned\.ipa$/)?.[1] ?? release.name,
+        url: ipa.browser_download_url,
+        permalink: `https://github.com/${iosRepo}/releases/download/ios-${path}/ProLibertateGames-ios-unsigned.ipa`,
+      };
+    })
+    .catch(() => null);
+
 for (const [channel, path] of [["production", "prod"], ["dev", "dev"]]) {
   const box = document.getElementById(channel);
   const head = box.querySelector(".card-head");
-  fetch(`${root}/${path}/latest.json`, { cache: "no-cache" })
-    .then(r => r.ok ? r.json() : Promise.reject())
-    .then(j => {
-      box.replaceChildren(head);
-
-      const ver = document.createElement("p");
-      ver.className = "version-tag";
-      ver.textContent = `Latest release: ${j.tag}`;
-
-      const grid = document.createElement("div");
-      grid.className = "dl-grid";
-      const links = document.createElement("div");
-      links.className = "direct-links";
-
-      const addTarget = (label, url, permalinkHref, permalinkText) => {
-        const dl = document.createElement("a");
-        dl.className = channel === "dev" ? "dl dev-btn" : "dl";
-        dl.href = url;
-        dl.textContent = label;
-        grid.appendChild(dl);
-
-        if (permalinkHref) {
-          const small = document.createElement("small");
-          small.className = "direct-link";
-          small.append(`${label} permalink: `);
-          const direct = document.createElement("a");
-          direct.href = permalinkHref;
-          direct.textContent = permalinkText || permalinkHref;
-          small.appendChild(direct);
-          links.appendChild(small);
-        }
-      };
-
-      if (j.apkUrl) {
-        const apkPermalink = `${root}/${path}/ProLibertateGames.apk`;
-        addTarget("Android (.apk)", j.apkUrl, apkPermalink, apkPermalink);
-      }
-      if (j.desktop?.linux?.url) {
-        addTarget("Linux (.AppImage)", j.desktop.linux.url, j.desktop.linux.permalink, j.desktop.linux.permalink);
-      }
-      if (j.desktop?.windows?.url) {
-        addTarget("Windows (.zip)", j.desktop.windows.url, j.desktop.windows.permalink, j.desktop.windows.permalink);
-      }
-
-      box.append(ver, grid, links);
-    })
-    .catch(() => {
-      box.replaceChildren(head);
+  const latest = fetch(`${root}/${path}/latest.json`, { cache: "no-cache" })
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null);
+  Promise.all([latest, fetchIos(path)]).then(([j, ios]) => {
+    box.replaceChildren(head);
+    if (!j && !ios) {
       const p = document.createElement("p");
       p.className = "empty";
       p.textContent = "No build published yet.";
       box.appendChild(p);
-    });
+      return;
+    }
+
+    const ver = document.createElement("p");
+    ver.className = "version-tag";
+    ver.textContent = `Latest release: ${j?.tag ?? ios.tag}`;
+    if (j && ios && ios.tag !== j.tag) ver.textContent += ` (iOS: ${ios.tag})`;
+
+    const grid = document.createElement("div");
+    grid.className = "dl-grid";
+    const links = document.createElement("div");
+    links.className = "direct-links";
+
+    const addTarget = (label, url, permalinkHref, permalinkText) => {
+      const dl = document.createElement("a");
+      dl.className = channel === "dev" ? "dl dev-btn" : "dl";
+      dl.href = url;
+      dl.textContent = label;
+      grid.appendChild(dl);
+
+      if (permalinkHref) {
+        const small = document.createElement("small");
+        small.className = "direct-link";
+        small.append(`${label} permalink: `);
+        const direct = document.createElement("a");
+        direct.href = permalinkHref;
+        direct.textContent = permalinkText || permalinkHref;
+        small.appendChild(direct);
+        links.appendChild(small);
+      }
+    };
+
+    if (j?.apkUrl) {
+      const apkPermalink = `${root}/${path}/ProLibertateGames.apk`;
+      addTarget("Android (.apk)", j.apkUrl, apkPermalink, apkPermalink);
+    }
+    if (ios) {
+      addTarget("iOS (.ipa)", ios.url, ios.permalink, ios.permalink);
+    }
+    if (j?.desktop?.linux?.url) {
+      addTarget("Linux (.AppImage)", j.desktop.linux.url, j.desktop.linux.permalink, j.desktop.linux.permalink);
+    }
+    if (j?.desktop?.windows?.url) {
+      addTarget("Windows (.zip)", j.desktop.windows.url, j.desktop.windows.permalink, j.desktop.windows.permalink);
+    }
+
+    box.append(ver, grid, links);
+  });
 }
 </script>
 </body>

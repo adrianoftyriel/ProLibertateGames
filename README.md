@@ -1,6 +1,6 @@
 # Pro Libertate Games
 
-A collection of card and board games for Android, Linux, and Windows, playable against the computer
+A collection of card and board games for Android, iOS, Linux, and Windows, playable against the computer
 or against other people over Wi-Fi (LAN).
 
 ## What works today
@@ -379,11 +379,12 @@ game:
 
 ## Layout
 
-The project is split into three Gradle modules:
+The project is split into three Gradle modules and an Xcode shell:
 
-- `:shared` (`shared/src/`): Compose Multiplatform UI, game engines (`game/`), LAN protocol & discovery (`net/`), Scorekeeper (`score/`), settings & stats (`settings/`), 4-language XML i18n (`commonI18n/`), foley audio (`commonAudio/`), and OTA updater (`update/`).
+- `:shared` (`shared/src/`): Compose Multiplatform UI, game engines (`game/`), LAN protocol & discovery (`net/`), Scorekeeper (`score/`), settings & stats (`settings/`), 4-language XML i18n compiled into Kotlin tables at build time (`commonI18n/`), foley audio (`commonAudio/`), and OTA updater (`update/`). Shared code is in `commonMain`; `jvmCommonMain` (Android and desktop) and `iosMain` hold the platform pieces.
 - `:app` (`app/src/`): Android application entry point (`MainActivity`), keystore/manifest, and Android Studio previews.
 - `:desktop` (`desktop/src/`): Linux & Windows desktop entry point (`Main.kt`), Win32 GUI launcher (`desktop/packaging/`), and cross-platform `jlink` packaging.
+- `iosApp/`: SwiftUI wrapper around the shared module's `MainViewController`, generated into an Xcode project by XcodeGen (see `iosApp/README.md`).
 
 ```
 game/          rules engines and AI — pure Kotlin, unit-tested

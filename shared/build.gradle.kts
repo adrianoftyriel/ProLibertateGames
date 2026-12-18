@@ -58,58 +58,168 @@ val generatePlgBuildInfo by tasks.registering {
     }
 }
 
+// Android's aapt rules for a string body: outer quotes and backslash escapes.
+fun plgUnescape(raw: String): String {
+    val body = if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
+        raw.substring(1, raw.length - 1)
+    } else {
+        raw
+    }
+    val out = StringBuilder(body.length)
+    var i = 0
+    while (i < body.length) {
+        val c = body[i]
+        if (c == '\\' && i + 1 < body.length) {
+            when (val n = body[i + 1]) {
+                'n' -> out.append('\n')
+                't' -> out.append('\t')
+                'u' -> {
+                    out.append(body.substring(i + 2, i + 6).toInt(16).toChar())
+                    i += 4
+                }
+                else -> out.append(n)
+            }
+            i += 2
+        } else {
+            out.append(c)
+            i++
+        }
+    }
+    return out.toString()
+}
+
+// A Kotlin string literal for [s], with nothing left for the compiler to interpret.
+fun plgLiteral(s: String): String {
+    val out = StringBuilder(s.length + 2).append('"')
+    for (c in s) {
+        when {
+            c == '\\' -> out.append("\\\\")
+            c == '"' -> out.append("\\\"")
+            c == '$' -> out.append("\\$")
+            c == '\n' -> out.append("\\n")
+            c == '\t' -> out.append("\\t")
+            c == '\r' -> out.append("\\r")
+            c < ' ' -> out.append("\\u").append(c.code.toString(16).padStart(4, '0'))
+            else -> out.append(c)
+        }
+    }
+    return out.append('"').toString()
+}
+
+/** One language's strings and plurals, as read from its `values*` directory. */
+class PlgStringTable(val tag: String) {
+    val strings = linkedMapOf<String, String>()
+    val plurals = linkedMapOf<String, LinkedHashMap<String, String>>()
+}
+
 val generatePlgStrings by tasks.registering {
-    val xmlDir = layout.projectDirectory.dir("src/commonI18n/i18n/values")
+    val i18nDir = layout.projectDirectory.dir("src/commonI18n/i18n")
     val outDir = layout.buildDirectory.dir("generated/plgStrings/kotlin")
-    inputs.files(fileTree(xmlDir) { include("strings*.xml") })
+    inputs.files(fileTree(i18nDir) { include("values*/strings*.xml") })
     outputs.dir(outDir)
 
     doLast {
         val pkgDir = outDir.get().asFile.resolve("org/prolibertate/games/i18n")
+        pkgDir.deleteRecursively()
         pkgDir.mkdirs()
 
-        val files = xmlDir.asFile.listFiles { f ->
-            f.isFile && f.name.startsWith("strings") && f.extension == "xml"
-        }?.sortedBy { it.name }.orEmpty()
-
-        val stringNames = linkedSetOf<String>()
-        val pluralNames = linkedSetOf<String>()
+        // Every locale directory: "values" is English, "values-xx" is language xx.
+        val localeDirs = i18nDir.asFile.listFiles { f -> f.isDirectory && f.name.startsWith("values") }
+            ?.sortedBy { it.name }.orEmpty()
         val dbf = DocumentBuilderFactory.newInstance()
-        for (file in files) {
-            val root = dbf.newDocumentBuilder().parse(file).documentElement
-            val children = root.childNodes
-            for (i in 0 until children.length) {
-                val node = children.item(i) as? Element ?: continue
-                val name = node.getAttribute("name")
-                if (name.isBlank()) continue
-                when (node.tagName) {
-                    "string" -> stringNames += name
-                    "plurals" -> pluralNames += name
+        val tables = localeDirs.map { dir ->
+            val table = PlgStringTable(dir.name.removePrefix("values").removePrefix("-").ifEmpty { "en" })
+            val files = dir.listFiles { f ->
+                f.isFile && f.name.startsWith("strings") && f.extension == "xml"
+            }?.sortedBy { it.name }.orEmpty()
+            for (file in files) {
+                val root = dbf.newDocumentBuilder().parse(file).documentElement
+                val children = root.childNodes
+                for (i in 0 until children.length) {
+                    val node = children.item(i) as? Element ?: continue
+                    val name = node.getAttribute("name")
+                    if (name.isBlank()) continue
+                    when (node.tagName) {
+                        "string" -> table.strings[name] = plgUnescape(node.textContent)
+                        "plurals" -> {
+                            val items = node.getElementsByTagName("item")
+                            table.plurals[name] = (0 until items.length).associateTo(linkedMapOf()) {
+                                val item = items.item(it) as Element
+                                item.getAttribute("quantity") to plgUnescape(item.textContent)
+                            }
+                        }
+                    }
                 }
             }
+            table
         }
+        val english = tables.first { it.tag == "en" }
 
-        val fileListLiteral = files.joinToString(",\n        ") { "\"${it.name}\"" }
-        val strProps = stringNames.joinToString("\n    ") { "val $it = StringKey(\"$it\")" }
-        val plrProps = pluralNames.joinToString("\n    ") { "val $it = PluralKey(\"$it\")" }
+        pkgDir.resolve("Str.kt").writeText(buildString {
+            appendLine("package org.prolibertate.games.i18n")
+            appendLine()
+            appendLine("object Str {")
+            english.strings.keys.forEach { appendLine("    val $it = StringKey(\"$it\")") }
+            appendLine("}")
+            appendLine()
+            appendLine("object Plr {")
+            english.plurals.keys.forEach { appendLine("    val $it = PluralKey(\"$it\")") }
+            appendLine("}")
+        })
 
-        pkgDir.resolve("Str.kt").writeText(
-            """
-            package org.prolibertate.games.i18n
-
-            internal val STRING_XML_FILES: List<String> = listOf(
-                $fileListLiteral
-            )
-
-            object Str {
-                $strProps
+        // The tables are filled by many small functions rather than one: a JVM
+        // method is capped at 64 KiB of bytecode, and one put per string would
+        // overflow it many times over.
+        val chunk = 250
+        pkgDir.resolve("StringTables.kt").writeText(buildString {
+            appendLine("package org.prolibertate.games.i18n")
+            appendLine()
+            appendLine("/** Every shipped language's strings, compiled from `src/commonI18n/i18n/values*`. */")
+            appendLine("internal object StringTables {")
+            appendLine("    val languages: List<String> = listOf(${tables.joinToString { plgLiteral(it.tag) }})")
+            appendLine()
+            appendLine("    fun strings(tag: String): Map<String, String> = when (tag) {")
+            tables.forEach { appendLine("        ${plgLiteral(it.tag)} -> strings_${it.tag}()") }
+            appendLine("        else -> error(\"no strings for \$tag\")")
+            appendLine("    }")
+            appendLine()
+            appendLine("    fun plurals(tag: String): Map<String, Map<String, String>> = when (tag) {")
+            tables.forEach { appendLine("        ${plgLiteral(it.tag)} -> plurals_${it.tag}()") }
+            appendLine("        else -> error(\"no plurals for \$tag\")")
+            appendLine("    }")
+            appendLine("}")
+            for (table in tables) {
+                val stringChunks = table.strings.entries.chunked(chunk)
+                appendLine()
+                appendLine("private fun strings_${table.tag}(): Map<String, String> {")
+                appendLine("    val m = LinkedHashMap<String, String>(${table.strings.size * 2})")
+                stringChunks.indices.forEach { appendLine("    strings_${table.tag}_$it(m)") }
+                appendLine("    return m")
+                appendLine("}")
+                stringChunks.forEachIndexed { index, entries ->
+                    appendLine()
+                    appendLine("private fun strings_${table.tag}_$index(m: MutableMap<String, String>) {")
+                    entries.forEach { (k, v) -> appendLine("    m[${plgLiteral(k)}] = ${plgLiteral(v)}") }
+                    appendLine("}")
+                }
+                val pluralChunks = table.plurals.entries.chunked(chunk / 2)
+                appendLine()
+                appendLine("private fun plurals_${table.tag}(): Map<String, Map<String, String>> {")
+                appendLine("    val m = LinkedHashMap<String, Map<String, String>>(${table.plurals.size * 2})")
+                pluralChunks.indices.forEach { appendLine("    plurals_${table.tag}_$it(m)") }
+                appendLine("    return m")
+                appendLine("}")
+                pluralChunks.forEachIndexed { index, entries ->
+                    appendLine()
+                    appendLine("private fun plurals_${table.tag}_$index(m: MutableMap<String, Map<String, String>>) {")
+                    entries.forEach { (k, forms) ->
+                        val body = forms.entries.joinToString { (q, v) -> "${plgLiteral(q)} to ${plgLiteral(v)}" }
+                        appendLine("    m[${plgLiteral(k)}] = linkedMapOf($body)")
+                    }
+                    appendLine("}")
+                }
             }
-
-            object Plr {
-                $plrProps
-            }
-            """.trimIndent() + "\n"
-        )
+        })
     }
 }
 
@@ -132,6 +242,16 @@ kotlin {
         }
     }
 
+    // iOS builds only on a Mac (the GitHub mirror's ios.yml). On Linux the
+    // Gradle plugin disables these targets, so the Android and desktop tasks
+    // run exactly as they did before.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
+    }
+
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -143,13 +263,32 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
                 implementation("androidx.datastore:datastore-preferences-core:1.1.1")
+                implementation("com.squareup.okio:okio:3.9.1")
             }
+            kotlin.srcDir(generatePlgBuildInfo)
+            kotlin.srcDir(generatePlgStrings)
         }
 
         val jvmCommonMain by creating {
             dependsOn(commonMain)
-            kotlin.srcDir(generatePlgBuildInfo)
-            kotlin.srcDir(generatePlgStrings)
+        }
+
+        val iosMain by creating {
+            dependsOn(commonMain)
+        }
+
+        val iosArm64Main by getting {
+            dependsOn(iosMain)
+        }
+
+        val iosSimulatorArm64Main by getting {
+            dependsOn(iosMain)
+        }
+
+        // Every iOS source set reaches UIKit, Foundation and POSIX through cinterop.
+        listOf(iosMain, iosArm64Main, iosSimulatorArm64Main).forEach { sourceSet ->
+            sourceSet.languageSettings.optIn("kotlinx.cinterop.ExperimentalForeignApi")
+            sourceSet.languageSettings.optIn("kotlinx.cinterop.BetaInteropApi")
         }
 
         val androidMain by getting {
@@ -166,7 +305,6 @@ kotlin {
         val desktopMain by getting {
             dependsOn(jvmCommonMain)
             resources.srcDir("src/commonAudio")
-            resources.srcDir("src/commonI18n")
             dependencies {
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
                 implementation("org.jmdns:jmdns:3.5.9")
@@ -203,7 +341,6 @@ android {
     }
 
     sourceSets["main"].res.srcDir("src/commonAudio")
-    sourceSets["main"].resources.srcDir("src/commonI18n")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

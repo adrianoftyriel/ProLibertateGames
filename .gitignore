@@ -42,3 +42,9 @@ captures/
 
 # OS
 .DS_Store
+
+# iOS: the Xcode project is generated from iosApp/project.yml by XcodeGen
+iosApp/iosApp.xcodeproj/
+iosApp/build/
+*.ipa
+xcuserdata/
