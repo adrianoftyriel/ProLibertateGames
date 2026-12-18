@@ -84,7 +84,7 @@ iOS builds on GitHub, not Gitea: the repository is mirrored to
 `github.com/adrianoftyriel/ProLibertateGames`, where `.github/workflows/ios.yml`
 runs on `macos-15`. The mirror is the `mirror-github` job in `ci.yml` (dev) and
 `release.yml` (main), which pushes only the branch it just built, using the
-`GITHUB_MIRROR_TOKEN` secret (unset: the job skips). It is deliberately not
+`GH_MIRROR_TOKEN` secret (unset: the job skips). It is deliberately not
 Gitea's built-in push mirror: that runs `git push --mirror`, which deletes every
 GitHub ref Gitea lacks, including the `ios-dev` and `ios-prod` release tags the
 download page reads. Each workflow checks `github.server_url`, so on GitHub only
