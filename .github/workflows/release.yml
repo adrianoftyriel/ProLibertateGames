@@ -2,6 +2,8 @@ name: Build and Release
 
 # Build Android APK, Linux AppImage, and Windows portable ZIP and publish to
 # Cloudflare R2 + Pages whenever commits land on main. Can also be run manually.
+#
+# Gitea only: the GitHub mirror builds iOS alone (ios.yml) and skips these jobs.
 on:
   push:
     branches: [ main ]
@@ -22,7 +24,7 @@ concurrency:
 jobs:
   build:
     name: Build release artifacts
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !startsWith(github.server_url, 'https://github.com') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.stage.outputs.version }}
@@ -101,7 +103,7 @@ jobs:
   deploy-pages:
     name: Deploy to Cloudflare R2 & Pages
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !startsWith(github.server_url, 'https://github.com') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     concurrency:
       group: plg-pages-deploy

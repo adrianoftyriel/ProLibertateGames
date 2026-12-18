@@ -6,6 +6,10 @@ name: CI
 #
 # On a push to dev it also publishes Android (Cloudflare Pages) and Linux/Windows
 # desktop bundles (Cloudflare R2) for the dev channel.
+#
+# Gitea only. The repository is mirrored to GitHub for the macOS runner that
+# builds iOS (ios.yml); every job here is skipped there, so the mirror never
+# builds or publishes a second, conflicting set of Android and desktop releases.
 on:
   push:
     branches: [ dev ]
@@ -28,6 +32,7 @@ concurrency:
 jobs:
   build:
     name: Build and check
+    if: ${{ !startsWith(github.server_url, 'https://github.com') }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.stage.outputs.version }}
@@ -152,7 +157,7 @@ jobs:
   deploy-pages:
     name: Deploy to Cloudflare R2 & Pages
     needs: build
-    if: github.ref == 'refs/heads/dev'
+    if: ${{ !startsWith(github.server_url, 'https://github.com') && github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-latest
     concurrency:
       group: plg-pages-deploy

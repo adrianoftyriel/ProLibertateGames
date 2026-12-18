@@ -60,6 +60,34 @@ integration:
   `release.yml` runs `assembleRelease` and desktop packaging only (no tests, no lint),
   so a `main` release is only as verified as the `dev` build it replays.
 
+## iOS
+
+All shared code lives in `shared/src/commonMain` and must stay free of JVM
+APIs: `java.*`, `System.*`, `synchronized`, `String.format`, `Math.*` and the
+like do not exist on iOS. Use the shims in `org.prolibertate.games.platform`
+(`currentTimeMillis`, `IoDispatcher`, `PlatformLock`/`withLock`, `AtomicFlag`,
+`CopyOnWriteList`, `SystemFileSystem`, `systemLanguageTag`) and
+`i18n.formatText` instead. `jvmCommonMain` holds only the JVM actuals and
+`StreamConnection`; `iosMain` holds the iOS actuals, `IosLanTransport`
+(Bonjour + POSIX sockets, wire-compatible with the Android and desktop
+transports), `IosSoundPlayer`, `IosUpdater` and `MainViewController`. Strings
+are compiled from the `values*/strings*.xml` files into Kotlin tables by the
+`generatePlgStrings` task; nothing parses XML at run time.
+
+Linux cannot compile the iOS targets (the Gradle plugin disables them), so
+`./gradlew :shared:compileCommonMainKotlinMetadata` is the local check that
+common code has not reached for a JVM API. The app shell is `iosApp/`, an
+XcodeGen spec (`iosApp/project.yml`) rather than a committed `.xcodeproj`;
+see `iosApp/README.md`.
+
+iOS builds on GitHub, not Gitea: the repository is mirrored to
+`github.com/adrianoftyriel/ProLibertateGames`, where `.github/workflows/ios.yml`
+runs on `macos-15`. Each workflow checks `github.server_url`, so on GitHub only
+`ios.yml` runs and on Gitea only `ci.yml` and `release.yml` do. A push to `dev`
+or `main` on the mirror refreshes the rolling GitHub release `ios-dev` or
+`ios-prod` (an unsigned `.ipa` and `ios-latest.json`), which `site/index.html`
+reads from the GitHub API next to each channel's `latest.json`.
+
 ## Katan
 
 The island game is catalogue id `catan`, shown as **Katan**. It has two expansions
