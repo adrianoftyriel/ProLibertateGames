@@ -66,22 +66,40 @@ import org.prolibertate.games.game.sequence.SequenceState
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.PrimaryAction
 import org.prolibertate.games.ui.ScreenScaffold
+import org.prolibertate.games.ui.common.ColourChip
 import org.prolibertate.games.ui.common.drawPokerChip
+import org.prolibertate.games.ui.common.nameText
+import org.prolibertate.games.ui.common.teamLabelText
+import org.prolibertate.games.ui.common.teamPhraseText
+import org.prolibertate.games.game.engine.teamColour
 import org.prolibertate.games.ui.common.iconRes
 import org.prolibertate.games.ui.theme.CardBlack
 import org.prolibertate.games.ui.theme.CardRed
 import org.prolibertate.games.ui.theme.TeamColours
+import org.prolibertate.games.ui.theme.HighlightRemoveColor
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 import org.prolibertate.games.ui.theme.WallaceGold
+import org.prolibertate.games.settings.Settings
+import org.prolibertate.games.game.sequence.TurnObservation
+import org.prolibertate.games.game.sequence.isSeatsTurn
+import org.prolibertate.games.game.sequence.sequenceViewMoves
+import org.prolibertate.games.game.sequence.shouldAnnounceTurn
+import org.prolibertate.games.game.sequence.turnObservation
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.scale
+import kotlinx.coroutines.delay
 
 /**
- * Outline for a square the selected card can be played on. Deliberately not a
- * theme colour: it must contrast with both team chip colours and with the
- * board in either light or dark mode.
+ * Off-turn marks are previews, so they are drawn this much fainter than the
+ * same marks on the player's own turn: bright board means "move now".
  */
-private val HighlightAmber = Color(0xFFFFC107)
+private const val OFF_TURN_MARK_ALPHA = 0.55f
 
-/** Outline for a chip the selected one-eyed jack would remove: red, so it never reads as a placement. */
-private val HighlightRemove = Color(0xFFE53935)
+/** Nominal time the "your turn" banner stays up before fading, scaled by the animation speed. */
+private const val TURN_SPLASH_HOLD_MILLIS = 1200L
+private const val TURN_SPLASH_FADE_MILLIS = 220
 
 /**
  * What a jack does, printed on its face. On a real deck this is carried by the
@@ -132,6 +150,18 @@ fun SequenceScreen(
     // Any move (ours or an opponent's) changes the chips; drop the peek rather than leave it stale.
     LaunchedEffect(state?.chips) { reveal = RevealState() }
 
+    // "Your turn" splash: raised on the step into the local seat's turn only
+    // (see shouldAnnounceTurn), never by an unrelated state change in the same turn.
+    var lastObserved by remember { mutableStateOf<TurnObservation?>(null) }
+    var announceTurn by remember { mutableStateOf(false) }
+    val observation = state?.turnObservation()
+    LaunchedEffect(observation) {
+        if (observation != null) {
+            if (shouldAnnounceTurn(lastObserved, observation, localSeat)) announceTurn = true
+            lastObserved = observation
+        }
+    }
+
     val current = state
     if (current == null) {
         ScreenScaffold(title = stringResource(Str.gamesc_title_sequence), onBack = onExit, actions = endGameAction) { modifier ->
@@ -143,8 +173,10 @@ fun SequenceScreen(
 
     // Squares the selected card could legally claim or clear: the only ones a tap acts on.
     val placements = legal.filterIsInstance<PlaceChip>().filter { it.card == selected }
-    // Every square playable this turn (legal is empty off-turn), with the selected card's emphasised.
-    val marks = sequenceCellMarks(legal, selected)
+    // Every square playable this turn, with the selected card's emphasised. Off-turn
+    // `legal` is empty, so the marks are a preview from the hand; taps still go through `legal`.
+    val myTurn = isSeatsTurn(current, localSeat)
+    val marks = sequenceCellMarks(sequenceViewMoves(current, localSeat, legal), selected)
     val pending = activePending(reveal.pending, current.chips, legal)
 
     ScreenScaffold(title = stringResource(Str.gamesc_title_sequence), onBack = onExit, actions = endGameAction) { modifier ->
@@ -163,6 +195,7 @@ fun SequenceScreen(
                     state = current,
                     cellSize = cell,
                     marks = marks,
+                    preview = !myTurn,
                     revealed = activeReveal(reveal.revealed, current.chips),
                     onCellTap = { index ->
                         val placement = placements.firstOrNull { it.cell == index }
@@ -204,6 +237,7 @@ fun SequenceScreen(
                         state = current,
                         seat = localSeat,
                         legal = legal,
+                        myTurn = myTurn,
                         selected = selected,
                         cardWidth = (cell * 1.4f).coerceIn(40.dp, 84.dp),
                         onSelect = { card -> selected = if (selected == card) null else card; reveal = RevealState() },
@@ -229,6 +263,13 @@ fun SequenceScreen(
                     side()
                 }
             }
+
+            if (announceTurn && !current.turnObservation().over) {
+                TurnSplash(
+                    accent = TeamColours.getOrElse(current.teamOf(localSeat)) { Color.Gray },
+                    onDismiss = { announceTurn = false },
+                )
+            }
         }
     }
 }
@@ -238,6 +279,7 @@ private fun BoardGrid(
     state: SequenceState,
     cellSize: Dp,
     marks: Map<Int, CellMark>,
+    preview: Boolean,
     revealed: Int?,
     onCellTap: (Int) -> Unit,
 ) {
@@ -252,6 +294,7 @@ private fun BoardGrid(
                             team = state.chips[index],
                             locked = state.locked[index],
                             mark = marks[index] ?: CellMark.NONE,
+                            preview = preview,
                             revealed = index == revealed,
                             size = cellSize,
                             onClick = { onCellTap(index) },
@@ -269,11 +312,15 @@ private fun BoardCell(
     team: Int,
     locked: Boolean,
     mark: CellMark,
+    preview: Boolean,
     revealed: Boolean,
     size: Dp,
     onClick: () -> Unit,
 ) {
     val cornerShape = RoundedCornerShape(size * 0.12f)
+    val highlight = LocalHighlightColor.current
+    // A preview (someone else's turn) keeps the same colours at reduced strength.
+    val fade = if (preview) OFF_TURN_MARK_ALPHA else 1f
     val baseColor = if (card == null) MaterialTheme.colorScheme.primary else Color(0xFFFFFDF8)
     // Selected-card squares get a heavy outline; squares merely playable this
     // turn get a lighter one. Jack-only squares are lighter still, since a wild
@@ -285,16 +332,16 @@ private fun BoardCell(
         CellMark.NONE -> 0.75.dp
     }
     val borderColor = when (mark) {
-        CellMark.SELECTED_PLACE -> HighlightAmber
-        CellMark.PLAY -> HighlightAmber.copy(alpha = 0.85f)
-        CellMark.JACK_PLACE -> HighlightAmber.copy(alpha = 0.45f)
-        CellMark.SELECTED_REMOVE -> HighlightRemove
-        CellMark.JACK_REMOVE -> HighlightRemove.copy(alpha = 0.6f)
+        CellMark.SELECTED_PLACE -> highlight.copy(alpha = fade)
+        CellMark.PLAY -> highlight.copy(alpha = 0.85f * fade)
+        CellMark.JACK_PLACE -> highlight.copy(alpha = 0.45f * fade)
+        CellMark.SELECTED_REMOVE -> HighlightRemoveColor.copy(alpha = fade)
+        CellMark.JACK_REMOVE -> HighlightRemoveColor.copy(alpha = 0.6f * fade)
         CellMark.NONE -> if (card == null) WallaceGold.copy(alpha = 0.7f) else Color(0x33000000)
     }
     val tint = when (mark) {
-        CellMark.SELECTED_PLACE -> HighlightAmber.copy(alpha = 0.25f)
-        CellMark.SELECTED_REMOVE -> HighlightRemove.copy(alpha = 0.2f)
+        CellMark.SELECTED_PLACE -> highlight.copy(alpha = 0.25f * fade)
+        CellMark.SELECTED_REMOVE -> HighlightRemoveColor.copy(alpha = 0.2f * fade)
         else -> Color.Transparent
     }
 
@@ -379,26 +426,45 @@ private fun RemovalConfirmBar(move: RemoveChip, onConfirm: () -> Unit, onCancel:
 
 @Composable
 private fun StatusPanel(state: SequenceState, localSeat: Int) {
-    val myTeam = state.teamOf(localSeat)
+    val myColour = teamColour(state.teamOf(localSeat))
     Column {
-        Text(stringResource(Str.gamesc_seq_you_team, myTeam), fontWeight = FontWeight.Bold)
+        ColourChip(
+            colour = myColour,
+            text = stringResource(Str.gamesc_seq_you_team, myColour.teamPhraseText()),
+            fontWeight = FontWeight.Bold,
+        )
         state.sequencesByTeam.forEachIndexed { team, count ->
-            Text(
-                text = stringResource(Str.gamesc_seq_team_progress, team, count, state.options.sequencesToWin),
+            val colour = teamColour(team)
+            ColourChip(
+                colour = colour,
+                text = stringResource(
+                    Str.gamesc_seq_team_progress,
+                    colour.teamLabelText(),
+                    count,
+                    state.options.sequencesToWin,
+                ),
                 style = MaterialTheme.typography.bodySmall,
-                color = TeamColours.getOrElse(team) { Color.Gray },
+                dotSize = 10.dp,
             )
         }
         state.winner?.let {
-            Text(stringResource(Str.gamesc_seq_team_wins, it), fontWeight = FontWeight.Bold)
-        } ?: Text(
-            text = if (state.turn == localSeat) {
-                stringResource(Str.gamesc_your_turn)
-            } else {
-                stringResource(Str.gamesc_seat_playing, state.turn)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
+            val colour = teamColour(it)
+            ColourChip(
+                colour = colour,
+                text = stringResource(Str.gamesc_seq_team_wins, colour.teamPhraseText()),
+                fontWeight = FontWeight.Bold,
+            )
+        } ?: run {
+            val turnColour = teamColour(state.teamOf(state.turn))
+            ColourChip(
+                colour = turnColour,
+                text = if (state.turn == localSeat) {
+                    stringResource(Str.gamesc_your_turn)
+                } else {
+                    stringResource(Str.gamesc_seat_playing, turnColour.nameText())
+                },
+            )
+        }
     }
 }
 
@@ -407,6 +473,7 @@ private fun HandStrip(
     state: SequenceState,
     seat: Int,
     legal: List<SequenceMove>,
+    myTurn: Boolean,
     selected: Card?,
     cardWidth: Dp,
     onSelect: (Card) -> Unit,
@@ -420,31 +487,39 @@ private fun HandStrip(
             is ExchangeDeadCard -> it.card
         }
     }.toSet()
+    // Exchanges come from `legal`, so off-turn there are none: a tap only selects.
     val exchanges = legal.filterIsInstance<ExchangeDeadCard>().associateBy { it.card }
 
     Column {
         Text(stringResource(Str.gamesc_seq_your_hand), style = MaterialTheme.typography.labelLarge)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            hand.forEach { card ->
-                org.prolibertate.games.ui.common.PlayingCardView(
-                    card = card,
-                    width = cardWidth,
-                    selected = card == selected,
-                    enabled = card in playable,
-                    // A jack's power comes from its artwork, which these cards
-                    // do not have, so spell it out on the face instead.
-                    caption = jackCaption(card),
-                    onClick = {
-                        val dead = exchanges[card]
-                        if (dead != null) onExchange(dead) else onSelect(card)
-                    },
-                )
-            }
+        if (!myTurn && state.winner == null) {
+            Text(
+                text = stringResource(Str.gamesc_seq_preview_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        CardHand(
+            cards = hand,
+            preferredCardWidth = cardWidth,
+            gap = 6.dp,
+            liftFraction = 0.08f,
+            isSelected = { it == selected },
+        ) { card, width ->
+            org.prolibertate.games.ui.common.PlayingCardView(
+                card = card,
+                width = width,
+                selected = card == selected,
+                // Off-turn every card stays tappable so its squares can be previewed.
+                enabled = !myTurn || card in playable,
+                // A jack's power comes from its artwork, which these cards
+                // do not have, so spell it out on the face instead.
+                caption = jackCaption(card),
+                onClick = {
+                    val dead = exchanges[card]
+                    if (dead != null) onExchange(dead) else onSelect(card)
+                },
+            )
         }
         selected?.let { card ->
             Text(
@@ -458,6 +533,55 @@ private fun HandStrip(
                     else -> stringResource(Str.gamesc_seq_hint_play, card.label)
                 },
                 style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+/**
+ * Full-board "your turn" banner in the player's team colour. It fades in, holds
+ * briefly and fades out on its own (timings scale with the animation speed), and
+ * any tap dismisses it at once so a fast player is never kept waiting.
+ */
+@Composable
+private fun TurnSplash(accent: Color, onDismiss: () -> Unit) {
+    val timing = Settings(animationSpeed = LocalCardSpeed.current)
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(timing.scaled(TURN_SPLASH_FADE_MILLIS.toLong()).toInt()))
+        delay(timing.scaled(TURN_SPLASH_HOLD_MILLIS))
+        progress.animateTo(0f, tween(timing.scaled(TURN_SPLASH_FADE_MILLIS.toLong()).toInt()))
+        onDismiss()
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .alpha(progress.value)
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() },
+        contentAlignment = Alignment.Center,
+    ) {
+        val shape = RoundedCornerShape(24.dp)
+        Column(
+            modifier = Modifier
+                .scale(0.85f + 0.15f * progress.value)
+                .clip(shape)
+                .background(accent)
+                .border(3.dp, Color.White.copy(alpha = 0.9f), shape)
+                .padding(horizontal = 36.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(Str.gamesc_your_turn),
+                color = Color.White,
+                fontSize = 38.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = stringResource(Str.gamesc_seq_turn_splash_sub),
+                color = Color.White.copy(alpha = 0.9f),
+                style = MaterialTheme.typography.bodyLarge,
             )
         }
     }

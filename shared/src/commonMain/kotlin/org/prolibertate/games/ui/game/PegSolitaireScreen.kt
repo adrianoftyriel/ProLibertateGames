@@ -55,6 +55,7 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.drawWoodGrain
 import org.prolibertate.games.ui.theme.WallaceGold
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 /**
  * The peg board.
@@ -299,6 +300,7 @@ private fun HoleView(
     modifier: Modifier,
     onTap: () -> Unit,
 ) {
+    val highlight = LocalHighlightColor.current
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         val diameter = size * 0.76f
         Box(
@@ -306,7 +308,7 @@ private fun HoleView(
                 .size(diameter)
                 .then(
                     if (selected || isDestination) {
-                        Modifier.border(2.5.dp, WallaceGold, CircleShape)
+                        Modifier.border(2.5.dp, highlight, CircleShape)
                     } else if (filled && showMovableHint) {
                         Modifier.border(1.2.dp, Color(0x99FFF8E1), CircleShape)
                     } else {

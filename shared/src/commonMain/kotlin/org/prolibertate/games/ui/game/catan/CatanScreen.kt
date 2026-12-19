@@ -77,6 +77,7 @@ import org.prolibertate.games.game.catan.SpyChore
 import org.prolibertate.games.game.catan.TbVariant
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 /**
  * Katan, on the island.
@@ -149,7 +150,10 @@ fun CatanScreen(
     var menuSpot by remember { mutableStateOf<CatanInteraction.Spot?>(null) }
 
     val dark = isSystemInDarkTheme()
-    val style = remember(dark) { catanStyle(dark) }
+    val highlight = LocalHighlightColor.current
+    val style = remember(dark, highlight) {
+        catanStyle(dark).copy(target = highlight, targetSelected = highlight)
+    }
     val seats = remember(localSeat, seatNames) { CatanSeats(localSeat, seatNames) }
 
     // The engine's list changes after every move; drop any selection it no

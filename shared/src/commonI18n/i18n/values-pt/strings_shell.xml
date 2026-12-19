@@ -44,12 +44,9 @@
     <string name="lobby_copy_address">Copiar endereço</string>
     <string name="lobby_hotspot_hint">Se o outro telemóvel não encontrar o jogo sozinho — o que acontece quando está a partilhar o ponto de acesso deste telemóvel — escreva esse endereço no ecrã Entrar do outro.</string>
     <string name="lobby_seats">Lugares</string>
-    <string name="lobby_seat_name">Lugar %1$d — %2$s</string>
     <string name="lobby_kind_you">Você</string>
     <string name="lobby_kind_joined">Ligado</string>
     <string name="lobby_kind_computer">Computador</string>
-    <string name="lobby_team">Equipa %1$d</string>
-    <string name="lobby_computer_n">Computador %1$d</string>
     <string name="lobby_drop">Remover</string>
     <string name="lobby_start_game">Iniciar jogo</string>
     <string name="lobby_ai_fill_hint">Qualquer lugar que ainda mostre Computador será jogado pela IA.</string>

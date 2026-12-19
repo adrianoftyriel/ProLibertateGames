@@ -62,12 +62,11 @@ import org.prolibertate.games.ui.common.DieTone
 import org.prolibertate.games.ui.common.drawBeveledChecker
 import org.prolibertate.games.ui.common.drawWoodGrain
 import org.prolibertate.games.ui.theme.WallaceGold
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 private val CaseWalnut = Color(0xFF4A2E1B)
 private val PointLight = Color(0xFFE8D3B0)
 private val PointDark = Color(0xFF8F2D24)
-private val SelectedPoint = Color(0xFF30C030)
-private val TargetPoint = Color(0xFFFFC107)
 
 /**
  * The backgammon board, drawn as two banks of twelve points with the bar down
@@ -351,6 +350,7 @@ private fun CenterBarHalf(
     playable: Boolean,
     onClick: (() -> Unit)?,
 ) {
+    val highlight = LocalHighlightColor.current
     Box(
         modifier = Modifier
             .width(width)
@@ -358,8 +358,8 @@ private fun CenterBarHalf(
             .border(1.dp, Color(0x44000000))
             .then(
                 when {
-                    selected -> Modifier.border(2.dp, SelectedPoint)
-                    playable -> Modifier.border(1.5.dp, WallaceGold)
+                    selected -> Modifier.border(2.5.dp, highlight)
+                    playable -> Modifier.border(1.dp, highlight.copy(alpha = 0.8f))
                     else -> Modifier
                 }
             )
@@ -416,6 +416,7 @@ private fun PointColumn(
     val white = state.countOn(point, WHITE_SEAT)
     val black = state.countOn(point, 1 - WHITE_SEAT)
     val count = white + black
+    val highlight = LocalHighlightColor.current
 
     Box(
         modifier = Modifier
@@ -439,11 +440,11 @@ private fun PointColumn(
             val fillColor = if (light) PointLight else PointDark
             drawPath(spike, fillColor)
             if (selected) {
-                drawPath(spike, SelectedPoint.copy(alpha = 0.35f))
-                drawPath(spike, SelectedPoint, style = Stroke(width = 2.dp.toPx()))
+                drawPath(spike, highlight.copy(alpha = 0.55f))
+                drawPath(spike, highlight, style = Stroke(width = 3.dp.toPx()))
             } else if (target) {
-                drawPath(spike, TargetPoint.copy(alpha = 0.32f))
-                drawPath(spike, TargetPoint, style = Stroke(width = 2.dp.toPx()))
+                drawPath(spike, highlight.copy(alpha = 0.22f))
+                drawPath(spike, highlight, style = Stroke(width = 1.5.dp.toPx()))
             } else {
                 drawPath(spike, Color(0x44000000), style = Stroke(width = 1.dp.toPx()))
             }

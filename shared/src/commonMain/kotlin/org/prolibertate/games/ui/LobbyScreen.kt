@@ -1,5 +1,13 @@
 package org.prolibertate.games.ui
 
+import org.prolibertate.games.ui.common.teamLabelText
+import org.prolibertate.games.ui.common.seatNameText
+import org.prolibertate.games.ui.common.nameText
+import org.prolibertate.games.ui.common.ColourDot
+import org.prolibertate.games.ui.common.ColourChip
+import org.prolibertate.games.game.engine.defaultSeatName
+import org.prolibertate.games.game.engine.isUnnamedSeat
+import org.prolibertate.games.game.engine.seatColourFor
 import org.prolibertate.games.resources.*
 import org.prolibertate.games.i18n.Str
 
@@ -263,7 +271,18 @@ private fun HostingBody(
                     iconSize = 20.dp,
                 )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(Str.lobby_seat_name, slot.seat, slot.name), fontWeight = FontWeight.SemiBold)
+                    val colour = seatColourFor(state.gameId.orEmpty(), slot.seat, slot.team)
+                    val named = !isUnnamedSeat(slot.name)
+                    if (teamBased) {
+                        Text(seatNameText(slot.name, colour), fontWeight = FontWeight.SemiBold)
+                    } else {
+                        ColourChip(
+                            colour = colour,
+                            text = seatNameText(slot.name, colour),
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -283,17 +302,20 @@ private fun HostingBody(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            val teamColor = TeamColours.getOrNull(slot.team % TeamColours.size)
-                            if (teamColor != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(teamColor),
-                                )
-                            }
+                            ColourDot(colour, size = 10.dp)
                             Text(
-                                text = stringResource(Str.lobby_team, slot.team),
+                                text = colour.teamLabelText(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else if (named) {
+                            Text(
+                                text = "·",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = colour.nameText(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -301,7 +323,7 @@ private fun HostingBody(
                     }
                 }
                 if (slot.kind == PlayerKind.HUMAN_REMOTE) {
-                    val computerName = stringResource(Str.lobby_computer_n, slot.seat)
+                    val computerName = defaultSeatName(state.gameId.orEmpty(), slot.seat, slot.team)
                     TextButton(onClick = {
                         lobby.setSeatKind(slot.seat, PlayerKind.AI, computerName)
                     }) { Text(stringResource(Str.lobby_drop)) }

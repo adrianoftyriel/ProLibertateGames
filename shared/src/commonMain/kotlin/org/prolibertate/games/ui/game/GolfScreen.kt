@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.ui.common.ColourChip
+import org.prolibertate.games.ui.common.nameText
+import org.prolibertate.games.game.engine.seatColour
 import org.prolibertate.games.i18n.Str
 import org.prolibertate.games.i18n.Plr
 import org.prolibertate.games.i18n.StringKey
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
@@ -54,6 +58,7 @@ import org.prolibertate.games.ui.common.CardBackView
 import org.prolibertate.games.ui.common.PlayingCardView
 import org.prolibertate.games.ui.theme.Parchment
 import org.prolibertate.games.ui.theme.WallaceGold
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 /** What tapping one of your own cards will do once you're holding a card. */
 private enum class PlaceMode(val labelRes: StringKey) {
@@ -107,11 +112,23 @@ fun GolfScreen(
         dialogs()
         BoxWithConstraints(modifier = modifier) {
             val shortest = minOf(maxWidth, maxHeight)
-            val ownCard = (shortest * 0.16f).coerceIn(40.dp, 84.dp)
             val otherCard = (shortest * 0.07f).coerceIn(20.dp, 40.dp)
+            // The player's own grid has to fit the window in both directions: the
+            // width caps what a row of columns may take (each cell also carries
+            // 2dp of padding a side and the felt 10dp), the height caps what the
+            // whole stack of stock, opponents and rows may add up to. If even the
+            // smallest card does not fit vertically the column scrolls rather than
+            // cutting the grid off.
+            val cols = current.options.cols
+            val rows = current.options.rows
+            val widthCap = (maxWidth - 20.dp - 4.dp * (cols - 1)) / cols - 4.dp
+            val opponentsHeight = otherCard * 1.4f * rows + 4.dp * rows + 20.dp
+            val heightCap = (maxHeight - 234.dp - 10.dp * rows - opponentsHeight) / (1.4f * (1 + rows))
+            val ownCard = minOf((shortest * 0.16f).coerceIn(40.dp, 84.dp), widthCap, maxOf(heightCap, 28.dp))
+                .coerceAtLeast(20.dp)
 
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ScoreLine(current, localSeat)
@@ -215,8 +232,9 @@ private fun ScoreCardDialog(
                 standings.forEach { seat ->
                     val you = seat == localSeat
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = if (you) stringResource(Str.cardsa_you) else stringResource(Str.cardsa_seat_n, seat),
+                        ColourChip(
+                            colour = seatColour(seat),
+                            text = if (you) stringResource(Str.cardsa_you) else seatColour(seat).nameText(),
                             modifier = Modifier.weight(1f),
                             fontWeight = if (you) FontWeight.Bold else FontWeight.Normal,
                         )
@@ -227,7 +245,7 @@ private fun ScoreCardDialog(
                 }
                 Text(
                     text = if (finalHole) {
-                        stringResource(Str.cardsa_golf_lowest_wins_seat, standings.first())
+                        stringResource(Str.cardsa_golf_lowest_wins_seat, seatColour(standings.first()).nameText())
                     } else {
                         stringResource(Str.cardsa_golf_lowest_wins)
                     },
@@ -266,7 +284,7 @@ private fun ScoreLine(state: GolfState, localSeat: Int) {
                 text = if (it == localSeat) {
                     stringResource(Str.cardsa_golf_you_closed)
                 } else {
-                    stringResource(Str.cardsa_golf_seat_out, it)
+                    stringResource(Str.cardsa_golf_seat_out, seatColour(it).nameText())
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -323,7 +341,7 @@ private fun StockAndDiscard(
 
         if (state.phase == GolfPhase.DRAW && state.turn != localSeat) {
             Text(
-                text = stringResource(Str.cardsa_seat_playing, state.turn),
+                text = stringResource(Str.cardsa_seat_playing, seatColour(state.turn).nameText()),
                 color = Parchment,
             )
         }
@@ -405,13 +423,14 @@ private fun GridCard(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(width * 0.12f)
+    val highlight = LocalHighlightColor.current
     Box(
         modifier = Modifier
             .clip(shape)
             .border(
                 width = if (tappable) 3.dp else 0.dp,
                 color = if (tappable) {
-                    WallaceGold
+                    highlight
                 } else {
                     androidx.compose.ui.graphics.Color.Transparent
                 },
@@ -438,10 +457,12 @@ private fun OpponentGrids(state: GolfState, localSeat: Int, cardWidth: Dp) {
             .filter { it != localSeat }
             .forEach { seat ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(Str.cardsa_seat_n, seat),
+                    ColourChip(
+                        colour = seatColour(seat),
+                        text = seatColour(seat).nameText(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (seat == state.turn) FontWeight.Bold else FontWeight.Normal,
+                        dotSize = 8.dp,
                     )
                     for (row in 0 until state.options.rows) {
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {

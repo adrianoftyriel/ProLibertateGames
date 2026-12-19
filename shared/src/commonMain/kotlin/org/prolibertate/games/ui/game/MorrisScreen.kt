@@ -56,6 +56,7 @@ import org.prolibertate.games.game.morris.rowOf
 import org.prolibertate.games.game.morris.seatIsWhite
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 // Board colours, kept off the theme so the board reads the same either way up.
 private val BoardField = Color(0xFFEEDAB4)
@@ -64,9 +65,7 @@ private val WhiteStone = Color(0xFFFAF6EC)
 private val BlackStone = Color(0xFF23201C)
 private val StoneEdge = Color(0x66000000)
 private val VacantPoint = Color(0x552B2B2B)
-private val SelectedRing = Color(0xFF2E9E2E)
 private val TakeableRing = Color(0xFFD32F2F)
-private val LastMoveRing = Color(0xFFE0A800)
 private val DestinationDot = Color(0x66000000)
 
 /** The seven-by-seven grid the twenty-four points are drawn on. */
@@ -362,6 +361,7 @@ private fun Point(
     val touchedByLastMove = state.lastMove?.let {
         point == it.to || point == it.from || point == it.remove
     } == true
+    val highlight = LocalHighlightColor.current
 
     Box(
         // The whole cell takes the tap, not just the stone: an intersection on
@@ -382,9 +382,9 @@ private fun Point(
                             else -> 1.dp
                         },
                         color = when {
-                            selected -> SelectedRing
+                            selected -> highlight
                             isTakeable -> TakeableRing
-                            touchedByLastMove -> LastMoveRing
+                            touchedByLastMove -> highlight.copy(alpha = 0.6f)
                             else -> StoneEdge
                         },
                         shape = CircleShape,

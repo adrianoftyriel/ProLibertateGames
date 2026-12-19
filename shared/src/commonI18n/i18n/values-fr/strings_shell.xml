@@ -44,12 +44,9 @@
     <string name="lobby_copy_address">Copier l\'adresse</string>
     <string name="lobby_hotspot_hint">Si l\'autre téléphone ne trouve pas la partie tout seul — ce qui arrive quand vous partagez le point d\'accès de ce téléphone — saisissez cette adresse sur son écran Rejoindre.</string>
     <string name="lobby_seats">Places</string>
-    <string name="lobby_seat_name">Place %1$d — %2$s</string>
     <string name="lobby_kind_you">Vous</string>
     <string name="lobby_kind_joined">Connecté</string>
     <string name="lobby_kind_computer">Ordinateur</string>
-    <string name="lobby_team">Équipe %1$d</string>
-    <string name="lobby_computer_n">Ordinateur %1$d</string>
     <string name="lobby_drop">Retirer</string>
     <string name="lobby_start_game">Lancer la partie</string>
     <string name="lobby_ai_fill_hint">Toute place affichant encore Ordinateur sera jouée par l\'IA.</string>

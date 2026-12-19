@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Player and team colours: a seat or side is told apart by colour, never by number. -->
+    <string name="colour_blue">Bleu</string>
+    <string name="colour_red">Rouge</string>
+    <string name="colour_green">Vert</string>
+    <string name="colour_gold">Doré</string>
+    <string name="colour_purple">Violet</string>
+    <string name="colour_teal">Turquoise</string>
+    <string name="colour_orange">Orange</string>
+    <string name="colour_white">Blanc</string>
+    <string name="colour_black">Noir</string>
+    <!-- Lower case, so a sentence can wrap it in an article; the code capitalises it at the start of a line. -->
+    <string name="colour_team_blue">équipe bleue</string>
+    <string name="colour_team_red">équipe rouge</string>
+    <string name="colour_team_green">équipe verte</string>
+    <string name="colour_team_gold">équipe dorée</string>
+    <string name="colour_team_purple">équipe violette</string>
+    <string name="colour_team_teal">équipe turquoise</string>
+    <string name="colour_team_orange">équipe orange</string>
+    <string name="colour_team_white">équipe blanche</string>
+    <string name="colour_team_black">équipe noire</string>
+</resources>

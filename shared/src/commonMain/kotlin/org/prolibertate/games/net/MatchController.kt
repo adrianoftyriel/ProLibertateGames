@@ -1,5 +1,7 @@
 package org.prolibertate.games.net
 
+import org.prolibertate.games.game.engine.seatColourFor
+import org.prolibertate.games.game.engine.seatDisplayName
 import org.prolibertate.games.i18n.Str
 
 import org.prolibertate.games.i18n.AppText
@@ -161,7 +163,8 @@ class MatchController<S : Any, M : Any>(
         config.seats.associate { it.seat to it.peerId }.toMutableMap()
 
     private fun nameOfPeer(peerId: String): String =
-        config.seats.firstOrNull { it.peerId == peerId }?.name ?: AppText.get(Str.net_other_player)
+        config.seats.firstOrNull { it.peerId == peerId }?.let { seatDisplayName(it.name, seatColourFor(config.gameId, it.seat, it.team)) }
+            ?: AppText.get(Str.net_other_player)
 
     /**
      * Records that this table cannot be played any further.

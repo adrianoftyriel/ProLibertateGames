@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.ui.common.ColourChip
+import org.prolibertate.games.ui.common.nameText
+import org.prolibertate.games.game.engine.seatColour
 import org.prolibertate.games.i18n.Str
 import org.prolibertate.games.i18n.Plr
 
@@ -256,7 +259,7 @@ private fun BidTally(state: WizardState, localSeat: Int) {
 
 /** Seats are named by how far round the table they sit from you. */
 private fun seatLabel(seat: Int, localSeat: Int): String =
-    if (seat == localSeat) AppText.get(Str.cardsa_you) else AppText.get(Str.cardsa_seat_n, seat)
+    if (seat == localSeat) AppText.get(Str.cardsa_you) else seatColour(seat).label()
 
 @Composable
 private fun TrickArea(
@@ -485,29 +488,27 @@ private fun HandRow(
             text = stringResource(if (playable.isNotEmpty()) Str.cardsa_your_turn else Str.cardsa_your_hand),
             style = MaterialTheme.typography.labelLarge,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (hand.isEmpty()) {
-                Box(modifier = Modifier.size(cardWidth)) {
-                    Text("—", style = MaterialTheme.typography.bodySmall)
-                }
+        if (hand.isEmpty()) {
+            Box(modifier = Modifier.size(cardWidth)) {
+                Text("—", style = MaterialTheme.typography.bodySmall)
             }
-            hand.forEach { card ->
-                val canPlay = card in playable
-                PlayingCardView(
-                    card = card,
-                    width = cardWidth,
-                    enabled = canPlay,
-                    caption = specialCaption(card),
-                    modifier = Modifier.rotate(handTilt(cardSeed(card))),
-                    onClick = { if (canPlay) onPlay(PlayCard(card)) },
-                )
-            }
+        }
+        CardHand(
+            cards = hand,
+            preferredCardWidth = cardWidth,
+            modifier = Modifier.padding(vertical = 4.dp),
+            tiltDegrees = HAND_TILT_DEGREES,
+            gap = 6.dp,
+        ) { card, width ->
+            val canPlay = card in playable
+            PlayingCardView(
+                card = card,
+                width = width,
+                enabled = canPlay,
+                caption = specialCaption(card),
+                modifier = Modifier.rotate(handTilt(cardSeed(card))),
+                onClick = { if (canPlay) onPlay(PlayCard(card)) },
+            )
         }
     }
 }
@@ -550,8 +551,9 @@ private fun RoundScoreDialog(
                     val you = seat == localSeat
                     val weight = if (you) FontWeight.Bold else FontWeight.Normal
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = if (you) stringResource(Str.cardsa_you) else stringResource(Str.cardsa_seat_n, seat),
+                        ColourChip(
+                            colour = seatColour(seat),
+                            text = if (you) stringResource(Str.cardsa_you) else seatColour(seat).nameText(),
                             modifier = Modifier.weight(1f),
                             fontWeight = weight,
                         )
@@ -563,7 +565,7 @@ private fun RoundScoreDialog(
                 }
                 Text(
                     text = if (finalRound) {
-                        stringResource(Str.cardsa_wizard_highest_wins_seat, standings.first())
+                        stringResource(Str.cardsa_wizard_highest_wins_seat, seatColour(standings.first()).nameText())
                     } else {
                         stringResource(Str.cardsa_wizard_highest_wins)
                     },

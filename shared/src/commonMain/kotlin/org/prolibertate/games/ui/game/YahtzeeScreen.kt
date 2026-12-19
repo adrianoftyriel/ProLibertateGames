@@ -1,5 +1,10 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.ui.common.ColourChip
+import org.prolibertate.games.ui.common.nameText
+import org.prolibertate.games.game.engine.seatColour
+import org.prolibertate.games.game.GameCatalog
+import org.prolibertate.games.game.engine.colourLogLine
 import org.prolibertate.games.i18n.Str
 import org.prolibertate.games.i18n.Plr
 
@@ -57,6 +62,7 @@ import org.prolibertate.games.ui.common.DieFaceView
 import org.prolibertate.games.ui.common.DieTone
 import org.prolibertate.games.ui.theme.WallaceGold
 import org.prolibertate.games.ui.theme.WallaceRed
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 /**
  * The Yahtzee card.
@@ -126,7 +132,7 @@ fun YahtzeeScreen(
             Text(
                 text = when {
                     current.isOver -> stringResource(Str.gamesc_yz_cards_full)
-                    !yours -> stringResource(Str.gamesc_yz_seat_throwing, current.turn)
+                    !yours -> stringResource(Str.gamesc_yz_seat_throwing, seatColour(current.turn).nameText())
                     !current.hasRolled -> stringResource(Str.gamesc_yz_your_turn_throw)
                     else -> pluralStringResource(
                         Plr.gamesc_yz_throws_left,
@@ -185,7 +191,7 @@ fun YahtzeeScreen(
             )
 
             current.log.takeLast(3).forEach {
-                Text(it, style = MaterialTheme.typography.bodySmall)
+                Text(colourLogLine(it, GameCatalog.YAHTZEE), style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -328,7 +334,7 @@ private fun DiceRow(
                             if (held) {
                                 Text(
                                     text = stringResource(Str.gamesc_yz_hold),
-                                    color = WallaceGold,
+                                    color = LocalHighlightColor.current,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
@@ -383,15 +389,17 @@ private fun CardHeader(state: YahtzeeState, localSeat: Int) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text("", modifier = Modifier.weight(2f))
         state.cards.indices.forEach { seat ->
-            Text(
+            ColourChip(
+                colour = seatColour(seat),
                 text = if (seat == localSeat) {
                     stringResource(Str.gamesc_yz_you)
                 } else {
-                    stringResource(Str.gamesc_yz_seat_short, seat)
+                    seatColour(seat).nameText()
                 },
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
+                dotSize = 8.dp,
             )
         }
     }
