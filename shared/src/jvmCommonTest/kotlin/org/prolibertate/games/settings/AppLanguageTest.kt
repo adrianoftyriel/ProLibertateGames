@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.util.Locale
 
 class AppLanguageTest {
 
@@ -34,22 +33,25 @@ class AppLanguageTest {
 
     @Test
     fun explicitChoiceIgnoresThePhone() {
-        assertEquals("fr", AppLanguage.FRENCH.locale(Locale.GERMANY).language)
-        assertEquals("en", AppLanguage.ENGLISH.locale(Locale("pt", "BR")).language)
+        assertEquals("fr", AppLanguage.FRENCH.languageTag("de-DE"))
+        assertEquals("en", AppLanguage.ENGLISH.languageTag("pt-BR"))
     }
 
     @Test
     fun systemFollowsThePhoneForShippedLanguages() {
-        assertEquals(AppLanguage.PORTUGUESE, AppLanguage.SYSTEM.effective(Locale("pt", "BR")))
-        assertEquals(AppLanguage.SPANISH, AppLanguage.SYSTEM.effective(Locale("es", "MX")))
-        assertEquals(AppLanguage.FRENCH, AppLanguage.SYSTEM.effective(Locale.CANADA_FRENCH))
-        assertEquals("pt", AppLanguage.SYSTEM.locale(Locale("pt", "PT")).language)
+        assertEquals(AppLanguage.PORTUGUESE, AppLanguage.SYSTEM.effective("pt-BR"))
+        assertEquals(AppLanguage.SPANISH, AppLanguage.SYSTEM.effective("es-MX"))
+        assertEquals(AppLanguage.FRENCH, AppLanguage.SYSTEM.effective("fr-CA"))
+        // iOS reports underscores and Java the occasional upper-case subtag.
+        assertEquals(AppLanguage.SPANISH, AppLanguage.SYSTEM.effective("ES_es"))
+        assertEquals("pt", AppLanguage.SYSTEM.languageTag("pt-PT"))
     }
 
     @Test
     fun systemFallsBackToEnglishForOtherLanguages() {
-        assertEquals(AppLanguage.ENGLISH, AppLanguage.SYSTEM.effective(Locale.JAPAN))
-        assertEquals("en", AppLanguage.SYSTEM.locale(Locale.GERMANY).language)
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.SYSTEM.effective("ja-JP"))
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.SYSTEM.effective(""))
+        assertEquals("en", AppLanguage.SYSTEM.languageTag("de-DE"))
     }
 
     @Test

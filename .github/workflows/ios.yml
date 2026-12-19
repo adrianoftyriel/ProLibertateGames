@@ -1,0 +1,233 @@
+name: iOS
+
+# Builds the unsigned iOS app on the GitHub mirror of this repository, the only
+# place with a macOS runner. Android, Linux and Windows stay on Gitea (ci.yml,
+# release.yml), whose jobs skip themselves here; this job skips itself there.
+#
+# Every run uploads the .ipa as a workflow artifact. A push to dev or main also
+# refreshes a rolling GitHub release — ios-dev or ios-prod — which the download
+# page reads through the GitHub API.
+on:
+  push:
+    branches: [ dev, main ]
+  pull_request:
+    branches: [ dev, main ]
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Channel to stamp the build for (a manual run uploads an artifact; it publishes no release)"
+        type: choice
+        options: [ dev, prod ]
+        default: dev
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ios:
+    name: Build iOS app
+    if: ${{ startsWith(github.server_url, 'https://github.com') }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('build.gradle.kts') }}
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Work out the version
+        id: version
+        run: |
+          set -euo pipefail
+          series="$(sed -n 's/^plgVersionSeries=//p' gradle.properties)"
+          test -n "$series"
+          offset="$(sed -n 's/^plgVersionRunOffset=//p' gradle.properties)"
+          test -n "$offset"
+          build=$(( ${{ github.run_number }} + offset ))
+
+          # Same scheme as the Gitea workflows: main is production, dev is the
+          # dev channel, anything else is an unpublished PR build.
+          channel=""
+          release_tag=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            channel="${{ inputs.channel }}"
+          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            channel="prod"
+            release_tag="ios-prod"
+          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/dev" ]; then
+            channel="dev"
+            release_tag="ios-dev"
+          fi
+
+          case "$channel" in
+            prod)
+              version="v${series}.${build}"
+              plg_channel="production"
+              bundle_suffix=""
+              display_name="Pro Libertate Games"
+              icon="AppIcon"
+              ;;
+            dev)
+              version="v${series}.${build}-dev"
+              plg_channel="dev"
+              bundle_suffix=".dev"
+              display_name="PLG DEV"
+              icon="AppIconDev"
+              ;;
+            *)
+              version="v${series}.0-pr"
+              plg_channel=""
+              bundle_suffix=".dev"
+              display_name="PLG DEV"
+              icon="AppIconDev"
+              ;;
+          esac
+
+          # The shared module stamps PlgBuildInfo from these, exactly as the
+          # Android and desktop builds are stamped.
+          echo "PLG_CHANNEL=$plg_channel" >> "$GITHUB_ENV"
+
+          {
+            echo "version=$version"
+            echo "channel=${channel:-pr}"
+            echo "release_tag=$release_tag"
+            echo "short_version=${series}.$([ -n "$channel" ] && echo "$build" || echo 0)"
+            echo "build_number=$build"
+            echo "bundle_suffix=$bundle_suffix"
+            echo "display_name=$display_name"
+            echo "icon=$icon"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Compile shared code for the simulator
+        env:
+          GRADLE_OPTS: -Xmx6144m
+        run: ./gradlew :shared:compileKotlinIosSimulatorArm64 --no-daemon -Dorg.gradle.jvmargs=-Xmx6144m -Pkotlin.native.jvmArgs=-Xmx6144m -Pkotlin.apple.xcodeCompatibility.nowarn=true
+
+      - name: Generate the Xcode project
+        working-directory: iosApp
+        run: xcodegen generate
+
+      - name: Build the app
+        env:
+          GRADLE_OPTS: -Xmx6144m
+          PLG_GRADLE_FLAGS: --no-daemon -Dorg.gradle.jvmargs=-Xmx6144m -Pkotlin.native.jvmArgs=-Xmx6144m -Pkotlin.apple.xcodeCompatibility.nowarn=true
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme ProLibertateGames \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CONFIGURATION_BUILD_DIR="$PWD/build/ios" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="${{ steps.version.outputs.short_version }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build_number }}" \
+            PLG_BUNDLE_SUFFIX="${{ steps.version.outputs.bundle_suffix }}" \
+            PLG_DISPLAY_NAME="${{ steps.version.outputs.display_name }}" \
+            ASSETCATALOG_COMPILER_APPICON_NAME="${{ steps.version.outputs.icon }}" \
+            build
+
+      - name: Package the .ipa
+        id: package
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          app="build/ios/ProLibertateGames.app"
+          test -d "$app"
+
+          mkdir -p ios-out/work/Payload
+          cp -R "$app" ios-out/work/Payload/
+          versioned="ProLibertateGames-${version}-ios-unsigned.ipa"
+          fixed="ProLibertateGames-ios-unsigned.ipa"
+          (cd ios-out/work && zip -qry "../$versioned" Payload)
+          cp "ios-out/$versioned" "ios-out/$fixed"
+          rm -rf ios-out/work
+
+          tag="${{ steps.version.outputs.release_tag }}"
+          base="https://github.com/${{ github.repository }}/releases/download/${tag:-ios-${{ steps.version.outputs.channel }}}"
+          sha="$(shasum -a 256 "ios-out/$versioned" | cut -d' ' -f1)"
+          channel="${{ steps.version.outputs.channel }}"
+          [ "$channel" = "prod" ] && channel="production"
+          jq -n \
+            --arg tag "$version" \
+            --arg channel "$channel" \
+            --arg name "$versioned" \
+            --arg url "$base/$versioned" \
+            --arg permalink "$base/$fixed" \
+            --arg sha256 "$sha" \
+            '{tag: $tag, channel: $channel, name: $name, url: $url, permalink: $permalink, sha256: $sha256}' \
+            > ios-out/ios-latest.json
+          cat ios-out/ios-latest.json
+          echo "versioned=$versioned" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProLibertateGames-${{ steps.version.outputs.version }}-ios
+          path: ios-out/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish the rolling release
+        if: steps.version.outputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.release_tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # The tag follows the commit that was built.
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push -f origin "refs/tags/$TAG"
+
+          if [ "$TAG" = "ios-prod" ]; then
+            title="iOS production ($VERSION)"
+            prerelease=false
+          else
+            title="iOS dev ($VERSION)"
+            prerelease=true
+          fi
+          notes="Unsigned iOS build $VERSION from ${GITHUB_SHA::7}. Install it with SideStore, AltStore or Sideloadly."
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$title" --notes "$notes" --prerelease="$prerelease"
+          else
+            gh release create "$TAG" --title "$title" --notes "$notes" --prerelease="$prerelease" --verify-tag
+          fi
+
+          # New files first, so the fixed-name .ipa and ios-latest.json are
+          # never missing; then drop the older versioned builds.
+          current="${{ steps.package.outputs.versioned }}"
+          gh release upload "$TAG" \
+            "ios-out/$current" \
+            ios-out/ProLibertateGames-ios-unsigned.ipa \
+            ios-out/ios-latest.json \
+            --clobber
+          gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r name; do
+            [ -n "$name" ] || continue
+            case "$name" in
+              "$current" | ProLibertateGames-ios-unsigned.ipa) ;;
+              ProLibertateGames-*-ios-unsigned.ipa) gh release delete-asset "$TAG" "$name" --yes ;;
+            esac
+          done

@@ -6,6 +6,10 @@ name: CI
 #
 # On a push to dev it also publishes Android (Cloudflare Pages) and Linux/Windows
 # desktop bundles (Cloudflare R2) for the dev channel.
+#
+# Gitea only. The repository is mirrored to GitHub for the macOS runner that
+# builds iOS (ios.yml); every job here is skipped there, so the mirror never
+# builds or publishes a second, conflicting set of Android and desktop releases.
 on:
   push:
     branches: [ dev ]
@@ -28,6 +32,7 @@ concurrency:
 jobs:
   build:
     name: Build and check
+    if: ${{ !startsWith(github.server_url, 'https://github.com') }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.stage.outputs.version }}
@@ -152,7 +157,7 @@ jobs:
   deploy-pages:
     name: Deploy to Cloudflare R2 & Pages
     needs: build
-    if: github.ref == 'refs/heads/dev'
+    if: ${{ !startsWith(github.server_url, 'https://github.com') && github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-latest
     concurrency:
       group: plg-pages-deploy
@@ -189,3 +194,30 @@ jobs:
           set -euo pipefail
           npx --yes wrangler@3 pages project create plg --production-branch main || true
           npx --yes wrangler@3 pages deploy pages-out --project-name plg --branch main --commit-dirty=true
+
+  mirror-github:
+    name: Mirror dev to GitHub
+    needs: build
+    if: ${{ !startsWith(github.server_url, 'https://github.com') && github.ref == 'refs/heads/dev' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Full history: GitHub refuses a push from a shallow clone.
+          fetch-depth: 0
+
+      # Only the built branch, never `git push --mirror`: a mirror push prunes
+      # every ref GitHub has that Gitea lacks, which would delete the ios-dev
+      # and ios-prod release tags ios.yml keeps there. The push to GitHub is
+      # what starts ios.yml.
+      - name: Push dev to the GitHub mirror
+        env:
+          GH_MIRROR_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_MIRROR_TOKEN:-}" ]; then
+            echo "GH_MIRROR_TOKEN is not set; skipping the GitHub mirror."
+            exit 0
+          fi
+          git push --force "https://x-access-token:${GH_MIRROR_TOKEN}@github.com/adrianoftyriel/ProLibertateGames.git" HEAD:refs/heads/dev
