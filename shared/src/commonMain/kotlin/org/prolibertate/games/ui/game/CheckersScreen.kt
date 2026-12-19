@@ -55,13 +55,11 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.drawBeveledChecker
 import org.prolibertate.games.ui.theme.WallaceGold
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 private val LightSquare = Color(0xFFEEDAB4)
 private val DarkSquare = Color(0xFF9A7248)
 private val WalnutFrame = Color(0xFF4E342E)
-private val SelectedSquare = Color(0x8830C030)
-private val LastMoveSquare = Color(0x44FFC107)
-private val PathSquare = Color(0x66FFC107)
 private val MoveDot = Color(0x66000000)
 
 /**
@@ -216,6 +214,7 @@ private fun Board(
     val frameShape = RoundedCornerShape(6.dp)
     val lastFrom = state.lastMove?.from
     val lastTo = state.lastMove?.to
+    val highlight = LocalHighlightColor.current
 
     Box(
         modifier = Modifier
@@ -243,17 +242,17 @@ private fun Board(
                                 .weight(1f)
                                 .fillMaxSize()
                                 .background(if (square == null) LightSquare else DarkSquare)
-                                .then(if (isLast) Modifier.background(LastMoveSquare) else Modifier)
+                                .then(if (isLast) Modifier.background(highlight.copy(alpha = 0.27f)) else Modifier)
                                 .then(
                                     if (square != null && square in path) {
-                                        Modifier.background(PathSquare)
+                                        Modifier.background(highlight.copy(alpha = 0.40f))
                                     } else {
                                         Modifier
                                     }
                                 )
                                 .then(
                                     if (square != null && square == selected) {
-                                        Modifier.background(SelectedSquare)
+                                        Modifier.background(highlight.copy(alpha = 0.55f))
                                     } else {
                                         Modifier
                                     }
@@ -269,7 +268,7 @@ private fun Board(
                                     Box(
                                         modifier = Modifier
                                             .size(cell * 0.84f)
-                                            .border(2.dp, WallaceGold, CircleShape),
+                                            .border(2.dp, highlight, CircleShape),
                                     )
                                 }
                                 Canvas(modifier = Modifier.size(cell * 0.78f)) {

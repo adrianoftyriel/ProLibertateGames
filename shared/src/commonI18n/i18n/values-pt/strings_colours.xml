@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Player and team colours: a seat or side is told apart by colour, never by number. -->
+    <string name="colour_blue">Azul</string>
+    <string name="colour_red">Vermelho</string>
+    <string name="colour_green">Verde</string>
+    <string name="colour_gold">Dourado</string>
+    <string name="colour_purple">Roxo</string>
+    <string name="colour_teal">Turquesa</string>
+    <string name="colour_orange">Laranja</string>
+    <string name="colour_white">Branco</string>
+    <string name="colour_black">Preto</string>
+    <!-- Lower case, so a sentence can wrap it in an article; the code capitalises it at the start of a line. -->
+    <string name="colour_team_blue">equipa azul</string>
+    <string name="colour_team_red">equipa vermelha</string>
+    <string name="colour_team_green">equipa verde</string>
+    <string name="colour_team_gold">equipa dourada</string>
+    <string name="colour_team_purple">equipa roxa</string>
+    <string name="colour_team_teal">equipa turquesa</string>
+    <string name="colour_team_orange">equipa laranja</string>
+    <string name="colour_team_white">equipa branca</string>
+    <string name="colour_team_black">equipa preta</string>
+</resources>

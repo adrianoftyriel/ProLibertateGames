@@ -289,7 +289,6 @@
     <string name="katan_res_ore">Mineral</string>
     <string name="katan_res_wool">Lana</string>
     <string name="katan_sea_robber">Mueve al ladrón (toca un hexágono de tierra) o al pirata (toca un hexágono de mar).</string>
-    <string name="katan_seat_n">Jugador %1$d</string>
     <string name="katan_seat_you">Tú</string>
     <string name="katan_seat_you_lower">tú</string>
     <string name="katan_send_offer">Enviar oferta</string>
@@ -300,7 +299,7 @@
     <string name="katan_tb_actions_short">C&amp;B</string>
     <string name="katan_tb_any_trade_hex">Cualquier hexágono comercial</string>
     <string name="katan_tb_barbarians_line">Bárbaros: %1$d · Conquistados: %2$d</string>
-    <string name="katan_tb_boot_seat">Bota: jugador %1$d</string>
+    <string name="katan_tb_boot_seat">Bota: %1$s</string>
     <string name="katan_tb_boot_you">Bota: tú (necesitas +1 PV)</string>
     <string name="katan_tb_camels">Camellos colocados: %1$d</string>
     <string name="katan_tb_cargo_empty">Vacía</string>
@@ -308,7 +307,7 @@
     <string name="katan_tb_fish_pool">Reserva de peces: %1$d</string>
     <string name="katan_tb_tokens">Fichas: %1$d</string>
     <string name="katan_tb_wagon_line">Carreta N%1$d · %2$s → %3$s · Oro: %4$d</string>
-    <string name="katan_tb_wealthiest">Más rico: J%1$d</string>
+    <string name="katan_tb_wealthiest">Más rico: %1$s</string>
     <string name="katan_tb_your_gold">Tu oro: %1$d</string>
     <string name="katan_tbc_glass">Vidrio</string>
     <string name="katan_tbc_marble">Mármol</string>

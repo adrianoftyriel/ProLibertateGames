@@ -1,5 +1,10 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.ui.common.teamPhraseText
+import org.prolibertate.games.ui.common.ColourChip
+import org.prolibertate.games.game.engine.teamColour
+import org.prolibertate.games.game.GameCatalog
+import org.prolibertate.games.game.engine.colourLogLine
 import org.prolibertate.games.i18n.Str
 
 import androidx.compose.animation.core.LinearEasing
@@ -151,7 +156,7 @@ fun EuchreScreen(
                     -> BiddingControls(current, localSeat, legal) { controller.submit(it) }
 
                     EuchrePhase.HAND_OVER -> Text(
-                        text = current.log.lastOrNull().orEmpty(),
+                        text = colourLogLine(current.log.lastOrNull().orEmpty(), GameCatalog.EUCHRE) { it % 2 },
                         style = MaterialTheme.typography.titleSmall,
                     )
 
@@ -187,6 +192,13 @@ private fun ScoreBar(state: EuchreState, localSeat: Int) {
             Text(
                 stringResource(Str.cardsa_score, state.scores[myTeam], state.scores[1 - myTeam]),
                 fontWeight = FontWeight.Bold,
+            )
+            val myColour = teamColour(myTeam)
+            ColourChip(
+                colour = myColour,
+                text = stringResource(Str.gamesc_seq_you_team, myColour.teamPhraseText()),
+                style = MaterialTheme.typography.bodySmall,
+                dotSize = 10.dp,
             )
             val tricks = state.tricksWon.filterIndexed { seat, _ -> teamOf(seat) == myTeam }.sum()
             Text(stringResource(Str.cardsa_euchre_tricks_this_hand, tricks), style = MaterialTheme.typography.bodySmall)
@@ -797,38 +809,36 @@ private fun HandRow(
             },
             style = MaterialTheme.typography.labelLarge,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (hand.isEmpty()) {
-                Box(modifier = Modifier.size(cardWidth)) {
-                    Text("—", style = MaterialTheme.typography.bodySmall)
-                }
+        if (hand.isEmpty()) {
+            Box(modifier = Modifier.size(cardWidth)) {
+                Text("—", style = MaterialTheme.typography.bodySmall)
             }
-            hand.forEach { card ->
-                val canPlay = card in playable
-                val canDiscard = card in discardable
-                PlayingCardView(
-                    card = card,
-                    width = cardWidth,
-                    enabled = canPlay || canDiscard,
-                    // A hand that has been squared up is still not square. Two
-                    // degrees is below the threshold at which anyone notices a
-                    // tilt and above the one at which a row of cards stops
-                    // looking printed.
-                    modifier = Modifier.rotate(handTilt(cardSeed(card))),
-                    onClick = {
-                        when {
-                            canDiscard -> onPlay(Discard(card))
-                            canPlay -> onPlay(PlayCard(card))
-                        }
-                    },
-                )
-            }
+        }
+        CardHand(
+            cards = hand,
+            preferredCardWidth = cardWidth,
+            modifier = Modifier.padding(vertical = 4.dp),
+            tiltDegrees = HAND_TILT_DEGREES,
+            gap = 6.dp,
+        ) { card, width ->
+            val canPlay = card in playable
+            val canDiscard = card in discardable
+            PlayingCardView(
+                card = card,
+                width = width,
+                enabled = canPlay || canDiscard,
+                // A hand that has been squared up is still not square. Two
+                // degrees is below the threshold at which anyone notices a
+                // tilt and above the one at which a row of cards stops
+                // looking printed.
+                modifier = Modifier.rotate(handTilt(cardSeed(card))),
+                onClick = {
+                    when {
+                        canDiscard -> onPlay(Discard(card))
+                        canPlay -> onPlay(PlayCard(card))
+                    }
+                },
+            )
         }
     }
 }

@@ -61,13 +61,12 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.common.chessPieceIconRes
 import org.prolibertate.games.ui.theme.WallaceGold
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 /** Board colours, kept off the theme so the board reads the same in either mode. */
 private val LightSquare = Color(0xFFEEDAB4)
 private val DarkSquare = Color(0xFF9A7248)
 private val WalnutFrame = Color(0xFF4E342E)
-private val SelectedSquare = Color(0x8830C030)
-private val LastMoveSquare = Color(0x55FFC107)
 private val MoveDot = Color(0x66000000)
 
 /**
@@ -315,11 +314,12 @@ private fun Square(
     val piece = state.board[square]
     val touchedByLastMove =
         state.lastMove?.let { square == it.from || square == it.to } == true
+    val highlight = LocalHighlightColor.current
 
     Box(
         modifier = modifier
             .background(if (isLightSquare(square)) LightSquare else DarkSquare)
-            .then(if (touchedByLastMove) Modifier.background(LastMoveSquare) else Modifier)
+            .then(if (touchedByLastMove) Modifier.background(highlight.copy(alpha = 0.30f)) else Modifier)
             .then(
                 if (inCheck) {
                     Modifier.background(
@@ -335,7 +335,7 @@ private fun Square(
                     Modifier
                 }
             )
-            .then(if (selected) Modifier.background(SelectedSquare) else Modifier)
+            .then(if (selected) Modifier.background(highlight.copy(alpha = 0.55f)) else Modifier)
             .clickable { onTap() },
         contentAlignment = Alignment.Center,
     ) {

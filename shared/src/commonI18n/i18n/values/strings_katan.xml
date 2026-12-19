@@ -289,7 +289,6 @@
     <string name="katan_res_ore">Ore</string>
     <string name="katan_res_wool">Wool</string>
     <string name="katan_sea_robber">Move the robber (tap a land hex) or the pirate (tap a sea hex).</string>
-    <string name="katan_seat_n">Seat %1$d</string>
     <string name="katan_seat_you">You</string>
     <string name="katan_seat_you_lower">you</string>
     <string name="katan_send_offer">Send offer</string>
@@ -300,7 +299,7 @@
     <string name="katan_tb_actions_short">T&amp;B</string>
     <string name="katan_tb_any_trade_hex">Any trade hex</string>
     <string name="katan_tb_barbarians_line">Barbarians: %1$d · Conquered: %2$d</string>
-    <string name="katan_tb_boot_seat">Boot: Seat %1$d</string>
+    <string name="katan_tb_boot_seat">Boot: %1$s</string>
     <string name="katan_tb_boot_you">Boot: You (+1 VP needed)</string>
     <string name="katan_tb_camels">Camels placed: %1$d</string>
     <string name="katan_tb_cargo_empty">Empty</string>
@@ -308,7 +307,7 @@
     <string name="katan_tb_fish_pool">Fish pool: %1$d</string>
     <string name="katan_tb_tokens">Tokens: %1$d</string>
     <string name="katan_tb_wagon_line">Wagon L%1$d · %2$s → %3$s · Gold: %4$d</string>
-    <string name="katan_tb_wealthiest">Wealthiest: S%1$d</string>
+    <string name="katan_tb_wealthiest">Wealthiest: %1$s</string>
     <string name="katan_tb_your_gold">Your gold: %1$d</string>
     <string name="katan_tbc_glass">Glass</string>
     <string name="katan_tbc_marble">Marble</string>

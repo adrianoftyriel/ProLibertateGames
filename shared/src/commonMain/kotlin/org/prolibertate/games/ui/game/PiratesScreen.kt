@@ -55,6 +55,7 @@ import org.prolibertate.games.game.pirates.pointAt
 import org.prolibertate.games.game.pirates.rowOf
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 private val BoardField = Color(0xFFE7D6B8)
 private val StrongholdField = Color(0xFFCBA96B)
@@ -63,8 +64,6 @@ private val BulgarStone = Color(0xFF3C6E47)
 private val PirateStone = Color(0xFF7A1E1E)
 private val StoneEdge = Color(0x66000000)
 private val VacantPoint = Color(0x442B2B2B)
-private val SelectedRing = Color(0xFF2E9E2E)
-private val PathRing = Color(0xFFE0A800)
 private val DestinationDot = Color(0x66000000)
 
 /**
@@ -285,6 +284,7 @@ private fun Point(
     onTap: () -> Unit,
 ) {
     val occupant = state.board[point]
+    val highlight = LocalHighlightColor.current
     Box(
         modifier = Modifier.fillMaxSize().clickable { onTap() },
         contentAlignment = Alignment.Center,
@@ -302,8 +302,8 @@ private fun Point(
                             else -> 1.dp
                         },
                         color = when {
-                            selected -> SelectedRing
-                            onPath -> PathRing
+                            selected -> highlight
+                            onPath -> highlight.copy(alpha = 0.6f)
                             else -> StoneEdge
                         },
                         shape = CircleShape,

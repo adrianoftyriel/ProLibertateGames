@@ -190,18 +190,25 @@ production package instead.
 
 ## CI
 
-- `.github/workflows/ci.yml` — builds, tests and lints on `dev` and on pull
-  requests into `dev` or `main`. Its APK artifact is a dev build, versioned
-  `<series>.0-dev` — the series being whatever `plgVersionSeries` says in
-  `gradle.properties`, currently **1.3**.
-- `.github/workflows/release.yml` — on push to `main`, builds the APK and
-  publishes it as a GitHub Release tagged `v<series>.<run-number>`. The in-app updater
-  reads that tag, which is why the APK's `versionCode` is the same run number.
+All packages are built on **GitHub Actions** (`github.com/adrianoftyriel/ProLibertateGames`).
+Gitea (`git.wallacenet.ca/devadmin/ProLibertateGames`) is the source of truth and only
+mirrors: its `ci.yml` / `release.yml` run a single `mirror-github` job that pushes `dev` or
+`main` to GitHub. After a build, GitHub syncs every package into a Gitea Release.
+
+- `.github/workflows/ci.yml` — on GitHub: builds, tests and lints on `dev` and on pull
+  requests into `dev` or `main`. A build of `dev` also builds iOS (`build-ios`), publishes
+  to Cloudflare R2 and Pages (`deploy-pages`) and syncs a Gitea prerelease (`sync-gitea`).
+  Its version is `v<series>.<n>-dev`, the series being `plgVersionSeries` in `gradle.properties`.
+- `.github/workflows/release.yml` — on push to `main`: the same pipeline for production
+  (`v<series>.<n>`: APK, AppImage, ZIP, iOS, R2/Pages, Gitea release). The in-app updater
+  reads `latest.json`, which is why the APK's `versionCode` is the same build number.
+- `.github/workflows/ios.yml` — manual, artifact-only iOS build; regular iOS builds run
+  inside the two workflows above.
 
 ### Hosting: apps.saskvalleytech.com/plg
 
 Both channels are also deployed to one Cloudflare Pages project (`plg`), served at
-`https://apps.saskvalleytech.com/plg` (`plg.wallacenet.ca` remains active as a legacy alias on the same Pages project):
+`https://apps.saskvalleytech.com/plg` (`plg.wallacenet.ca` is served by the same Pages project, so every path below also works there; the site uses relative paths):
 
 ```
 /                        landing page (reads both latest.json files)
@@ -213,20 +220,20 @@ Both channels are also deployed to one Cloudflare Pages project (`plg`), served 
 Each workflow's `deploy-pages` job runs `.github/scripts/stage-pages-site.sh`,
 which stages its own channel and re-fetches the other channel from the live site,
 because a Pages deploy replaces everything. The two share a concurrency group so
-they cannot race. Needs repo secrets `CLOUDFLARE_API_TOKEN` (Account → Cloudflare
+they cannot race. Needs GitHub repo secrets `CLOUDFLARE_API_TOKEN` (Account → Cloudflare
 Pages → Edit) and `CLOUDFLARE_ACCOUNT_ID`. Pages caps files at 25 MiB.
 
 **First deploy:** the site does not exist yet, so the domain answers 403 (Cloudflare error 1014) and the carry-over fetch would abort. Dispatch the workflow once with `first_deploy` ticked, then attach `apps.saskvalleytech.com` (path `/plg`) as a custom domain on the new `plg` Pages project. Later runs need no input.
 
-The in-app updater reads these `latest.json` files, and this is the only release
-channel: the workflows no longer create GitHub or Gitea releases. They run on
-Gitea Actions (`https://git.wallacenet.ca/devadmin/ProLibertateGames`); the GitHub
-repository is frozen and should stay public with its last releases, because
-installs that predate the Cloudflare updater still read them to reach it.
+The in-app updater reads these `latest.json` files. Besides Pages and R2, each build is
+also attached to a Gitea Release for its version tag (`.github/scripts/sync-gitea-release.sh`),
+and iOS builds go to the rolling GitHub releases `ios-dev` / `ios-prod`. The old frozen
+GitHub releases should stay public, because installs that predate the Cloudflare updater
+still read them to reach it.
 
-Build numbers are `run number + plgVersionRunOffset` (1000, in `gradle.properties`),
-so moving CI hosts, which restarts run numbers, can never publish a `versionCode`
-lower than one already installed.
+Build numbers are `run number + plgVersionRunOffset` (2000, in `gradle.properties`),
+chosen so GitHub's run numbers (restarted after the Gitea period) stay strictly above
+every build Gitea published on any channel, so no `versionCode` ever goes backwards.
 
 ### Installing without the app
 
@@ -251,7 +258,7 @@ A version is **`<series>.<run number>`**. The series is set by hand, once, in
 `gradle.properties`:
 
 ```properties
-plgVersionSeries=1.3
+plgVersionSeries=1.5
 ```
 
 Both workflows read that same property when they name a release tag, and the
@@ -297,7 +304,7 @@ aimed elsewhere does nothing rather than shipping unreviewed code.
 
 **The two channels have independent version sequences** — a build's `versionCode`
 is the run number of the workflow that produced it, and the two workflows count
-separately. Dev is on 69 while production is on 40, so the numbers say nothing
+separately. Dev and production are at different run numbers, so the numbers say nothing
 across the divide.
 
 That is why **an install only ever updates within its own channel**, and why

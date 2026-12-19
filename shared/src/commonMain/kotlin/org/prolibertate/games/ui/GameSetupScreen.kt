@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui
 
+import org.prolibertate.games.game.engine.defaultSeatName
 import org.prolibertate.games.resources.*
 import org.prolibertate.games.i18n.Str
 import org.prolibertate.games.i18n.Plr
@@ -351,11 +352,12 @@ private fun offlineConfig(
 ): TableConfig = TableConfig(
     gameId = gameId,
     seats = (0 until seatCount).map { seat ->
+        val team = teamForSeat(gameId, seat, seatCount)
         PlayerSlot(
             seat = seat,
-            name = if (seat == localSeat) playerName else "Computer $seat",
+            name = if (seat == localSeat) playerName else defaultSeatName(gameId, seat, team),
             kind = if (seat == localSeat) PlayerKind.HUMAN_LOCAL else PlayerKind.AI,
-            team = teamForSeat(gameId, seat, seatCount),
+            team = team,
         )
     },
     optionsJson = optionsJson,
@@ -1419,7 +1421,7 @@ private fun SavedGameBanner(saved: SavedMatch, onResume: () -> Unit, onDiscard: 
             Text(
                 buildString {
                     append(savedAgo)
-                    if (saved.summary.isNotBlank()) append(" · ${saved.summary}")
+                    if (saved.summary.isNotBlank()) append(" · ${saved.displaySummary()}")
                 },
                 style = MaterialTheme.typography.bodySmall,
             )

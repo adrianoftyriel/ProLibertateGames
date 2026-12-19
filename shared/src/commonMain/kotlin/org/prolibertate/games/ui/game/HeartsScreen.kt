@@ -1,5 +1,10 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.ui.common.ColourChip
+import org.prolibertate.games.ui.common.nameText
+import org.prolibertate.games.game.engine.seatColour
+import org.prolibertate.games.game.GameCatalog
+import org.prolibertate.games.game.engine.colourLogLine
 import org.prolibertate.games.i18n.Str
 
 import org.prolibertate.games.i18n.stringResource
@@ -135,25 +140,29 @@ fun HeartsScreen(
                 },
                 style = MaterialTheme.typography.labelLarge,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                hand.forEach { card ->
-                    val selectable = passing && !alreadyPassed
-                    PlayingCardView(
-                        card = card,
-                        width = 52.dp,
-                        selected = chosen.contains(card),
-                        enabled = if (selectable) true else playable.contains(card),
-                        caption = pointsOf(card).takeIf { it > 0 }?.let { "−$it" },
-                        modifier = Modifier.rotate(handTilt(cardSeed(card))),
-                        onClick = {
-                            if (selectable) {
-                                toggle(chosen, card)
-                            } else if (playable.contains(card)) {
-                                controller.submit(PlayCard(card))
-                            }
-                        },
-                    )
-                }
+            val selectable = passing && !alreadyPassed
+            CardHand(
+                cards = hand,
+                preferredCardWidth = 52.dp,
+                modifier = Modifier.padding(vertical = 4.dp),
+                tiltDegrees = HAND_TILT_DEGREES,
+                gap = 4.dp,
+            ) { card, width ->
+                PlayingCardView(
+                    card = card,
+                    width = width,
+                    selected = chosen.contains(card),
+                    enabled = if (selectable) true else playable.contains(card),
+                    caption = pointsOf(card).takeIf { it > 0 }?.let { "−$it" },
+                    modifier = Modifier.rotate(handTilt(cardSeed(card))),
+                    onClick = {
+                        if (selectable) {
+                            toggle(chosen, card)
+                        } else if (playable.contains(card)) {
+                            controller.submit(PlayCard(card))
+                        }
+                    },
+                )
             }
 
             if (passing && !alreadyPassed) {
@@ -171,7 +180,7 @@ fun HeartsScreen(
             }
 
             current.log.takeLast(3).forEach {
-                Text(it, style = MaterialTheme.typography.bodySmall)
+                Text(colourLogLine(it, GameCatalog.HEARTS), style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -198,7 +207,7 @@ private fun TrickView(state: HeartsState) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = if (state.trick.isEmpty() && showing.isNotEmpty()) {
-                stringResource(Str.cardsa_hearts_last_trick, state.leader)
+                stringResource(Str.cardsa_hearts_last_trick, seatColour(state.leader).nameText())
             } else {
                 stringResource(Str.cardsa_hearts_trick_of, state.trickNumber + 1, state.tricksPerRound)
             },
@@ -236,7 +245,7 @@ private fun TrickView(state: HeartsState) {
                         PlayingCardView(
                             card = played.card,
                             width = width,
-                            caption = stringResource(Str.cardsa_hearts_seat_caption, played.seat),
+                            caption = seatColour(played.seat).nameText(),
                             elevation = landing.elevation,
                             modifier = Modifier.landed(landing),
                         )
@@ -255,10 +264,12 @@ private fun ScoreRow(state: HeartsState, localSeat: Int) {
     ) {
         state.scores.forEachIndexed { seat, score ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = if (seat == localSeat) stringResource(Str.cardsa_you) else stringResource(Str.cardsa_seat_n, seat),
+                ColourChip(
+                    colour = seatColour(seat),
+                    text = if (seat == localSeat) stringResource(Str.cardsa_you) else seatColour(seat).nameText(),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (seat == localSeat) FontWeight.Bold else FontWeight.Normal,
+                    dotSize = 8.dp,
                 )
                 // The tricks this player has taken, face down in front of them.
                 // Hearts keeps the cards themselves rather than a count, since

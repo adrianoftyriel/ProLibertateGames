@@ -39,6 +39,7 @@ import org.prolibertate.games.ui.common.CARD_ASPECT
 import org.prolibertate.games.ui.common.iconRes
 import org.prolibertate.games.ui.theme.Parchment
 import org.prolibertate.games.ui.theme.WallaceGold
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 /**
  * The furniture every patience table needs.
@@ -132,11 +133,12 @@ fun TableSlot(
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(width * 0.12f)
+    val highlight = LocalHighlightColor.current
     Box(
         modifier = modifier
             .width(width)
             .border(
-                border = BorderStroke(if (highlighted) 3.dp else 0.dp, WallaceGold),
+                border = BorderStroke(if (highlighted) 3.dp else 0.dp, highlight),
                 shape = shape,
             )
             .clickable { onClick() },

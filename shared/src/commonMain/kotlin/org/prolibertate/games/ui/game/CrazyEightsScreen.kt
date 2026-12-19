@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.ui.common.ColourChip
+import org.prolibertate.games.ui.common.nameText
+import org.prolibertate.games.game.engine.seatColour
 import org.prolibertate.games.i18n.Str
 
 import org.prolibertate.games.i18n.stringResource
@@ -243,10 +246,12 @@ private fun OpponentCounts(state: CrazyEightsState, localSeat: Int) {
             .forEach { seat ->
                 val count = state.handCounts.getOrElse(seat) { 0 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(Str.cardsa_seat_n, seat),
+                    ColourChip(
+                        colour = seatColour(seat),
+                        text = seatColour(seat).nameText(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (seat == state.turn) FontWeight.Bold else FontWeight.Normal,
+                        dotSize = 8.dp,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                         repeat(count.coerceAtMost(8)) { CardBackView(width = 12.dp) }
@@ -268,7 +273,7 @@ private fun TurnControls(
     onMove: (CrazyEightsMove) -> Unit,
 ) {
     if (legal.isEmpty()) {
-        Text(stringResource(Str.cardsa_seat_to_play, state.turn), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(Str.cardsa_seat_to_play, seatColour(state.turn).nameText()), style = MaterialTheme.typography.bodySmall)
         return
     }
 
@@ -344,26 +349,24 @@ private fun HandRow(
             text = stringResource(Str.cardsa_crazy_hand_penalties, hand.sumOf { crazyEightsPenalty(it) }),
             style = MaterialTheme.typography.labelLarge,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (hand.isEmpty()) Text("—", style = MaterialTheme.typography.bodySmall)
-            hand.forEach { card ->
-                val canPlay = card in playable
-                PlayingCardView(
-                    card = card,
-                    width = cardWidth,
-                    enabled = canPlay,
-                    selected = card == pendingWild,
-                    caption = if (isWild(card)) stringResource(Str.cardsa_crazy_wild) else null,
-                    modifier = Modifier.rotate(handTilt(cardSeed(card))),
-                    onClick = { onTap(card) },
-                )
-            }
+        if (hand.isEmpty()) Text("—", style = MaterialTheme.typography.bodySmall)
+        CardHand(
+            cards = hand,
+            preferredCardWidth = cardWidth,
+            modifier = Modifier.padding(vertical = 4.dp),
+            tiltDegrees = HAND_TILT_DEGREES,
+            isSelected = { it == pendingWild },
+        ) { card, width ->
+            val canPlay = card in playable
+            PlayingCardView(
+                card = card,
+                width = width,
+                enabled = canPlay,
+                selected = card == pendingWild,
+                caption = if (isWild(card)) stringResource(Str.cardsa_crazy_wild) else null,
+                modifier = Modifier.rotate(handTilt(cardSeed(card))),
+                onClick = { onTap(card) },
+            )
         }
     }
 }
@@ -400,7 +403,7 @@ private fun RoundScoreDialog(
                         if (it == localSeat) {
                             stringResource(Str.cardsa_crazy_you_went_out)
                         } else {
-                            stringResource(Str.cardsa_crazy_seat_went_out, it)
+                            stringResource(Str.cardsa_crazy_seat_went_out, seatColour(it).nameText())
                         }
                     } ?: stringResource(Str.cardsa_crazy_blocked),
                     style = MaterialTheme.typography.bodyMedium,
@@ -408,8 +411,9 @@ private fun RoundScoreDialog(
                 standings.forEach { seat ->
                     val you = seat == localSeat
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = if (you) stringResource(Str.cardsa_you) else stringResource(Str.cardsa_seat_n, seat),
+                        ColourChip(
+                            colour = seatColour(seat),
+                            text = if (you) stringResource(Str.cardsa_you) else seatColour(seat).nameText(),
                             modifier = Modifier.weight(1f),
                             fontWeight = if (you) FontWeight.Bold else FontWeight.Normal,
                         )

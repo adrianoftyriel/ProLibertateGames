@@ -1,10 +1,15 @@
 # Working on this repo with Claude
 
-CI runs on **Gitea Actions** at `git.wallacenet.ca/devadmin/ProLibertateGames`
-(workflows in `.github/workflows/`), publishing to Cloudflare Pages
-(`apps.saskvalleytech.com/plg`; `plg.wallacenet.ca` remains a legacy alias on the same Pages project). The workflow below was measured on the dev machine
-(`~/ProLibertateGames`); it replaces the earlier GitHub-sandbox notes, which no
-longer apply.
+The source of truth is **Gitea** (`git.wallacenet.ca/devadmin/ProLibertateGames`), but
+**all packages are built on GitHub Actions**
+(`github.com/adrianoftyriel/ProLibertateGames`, workflows in `.github/workflows/`).
+Gitea only mirrors: a push to `dev` or `main` runs a tiny `mirror-github` job
+(`ci.yml` / `release.yml`, secret `GH_MIRROR_TOKEN`) that pushes that branch to
+GitHub. GitHub then builds Android, Linux, Windows and iOS, publishes to Cloudflare
+R2 (desktop) and Pages (`apps.saskvalleytech.com/plg`; `plg.wallacenet.ca` is the
+same Pages project) and syncs every package back into a Gitea Release for the
+version tag (`.github/scripts/sync-gitea-release.sh`, secret `GITEA_TOKEN`). The
+local workflow below was measured on the dev machine (`~/ProLibertateGames`).
 
 ## Build, test and lint locally
 
@@ -26,13 +31,16 @@ no KVM, so no emulator; the engine and the UI logic are covered by unit tests
 
 ## Desktop hosting (Cloudflare R2 one-time setup)
 
-Android APKs (<25 MiB) are published to Cloudflare Pages (`apps.saskvalleytech.com/plg`),
-while self-contained Linux (`.AppImage`) and Windows (`.zip`) bundles (~45–65 MiB)
-are published to Cloudflare R2 and linked from each channel's `latest.json`:
+Android APKs (<25 MiB) are published to Cloudflare Pages (`apps.saskvalleytech.com/plg`
+and `plg.wallacenet.ca`, one Pages project), while self-contained Linux (`.AppImage`)
+and Windows (`.zip`) bundles (~45-65 MiB) are published to Cloudflare R2 and linked
+from each channel's `latest.json`. These run on GitHub Actions, so the settings live
+on GitHub:
 
-1. Enable **R2** in the Cloudflare Dashboard and create a bucket named `plg-downloads` (or set Gitea Actions variable `PLG_R2_BUCKET`).
-2. Expose the bucket publicly (custom domain such as `https://dl.saskvalleytech.com` or `r2.dev`), and set its base URL as Gitea Actions secret/variable `PLG_R2_PUBLIC_URL`.
-3. Ensure `CLOUDFLARE_API_TOKEN` has **R2 Object Storage: Edit** permission alongside Pages Edit.
+1. Enable **R2** in the Cloudflare Dashboard and create a bucket named `plg-downloads` (or set GitHub Actions variable `PLG_R2_BUCKET`).
+2. Expose the bucket publicly (custom domain `https://dl.saskvalleytech.com`), and set its base URL as GitHub Actions variable (or secret) `PLG_R2_PUBLIC_URL`.
+3. Secrets `CLOUDFLARE_API_TOKEN` (R2 Object Storage: Edit plus Pages Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+4. For the Gitea release sync: secret `GITEA_TOKEN` (write:repository on Gitea); optional variables `GITEA_URL`, `GITEA_REPO`.
 
 ## Shipping: branch, PR, CI, merge
 
@@ -40,22 +48,31 @@ are published to Cloudflare R2 and linked from each channel's `latest.json`:
    sessions).
 2. Plain `git push` has no credentials. Use the Gitea token as a one-off header:
    `git -c "http.extraheader=Authorization: token $(cat ~/.config/gitea/token)" push -u origin <branch>`.
-3. Open the PR with `POST /api/v1/repos/devadmin/ProLibertateGames/pulls`
-   (same token, `Authorization: token ...`). CI (`ci.yml`) runs on the PR: build,
-   unit tests and Android lint; it publishes nothing. Poll
-   `/actions/runs` until it completes (about 7 minutes).
+3. Open the PR on Gitea with `POST /api/v1/repos/devadmin/ProLibertateGames/pulls`
+   (same token, `Authorization: token ...`). Gitea runs no build on a PR; PR
+   checks (build, unit tests, Android lint, iOS compile) run on GitHub only for
+   branches that exist there, so verify locally with the Gradle command above
+   before merging.
 4. Merge with `POST .../pulls/N/merge {"Do":"merge"}`. The push to `dev` runs
-   `ci.yml` again and publishes the build (about 9 minutes).
+   `ci.yml` on Gitea, whose `mirror-github` job pushes `dev` to GitHub; GitHub's
+   `ci.yml` then builds, tests, lints, publishes the dev build (about 15 minutes)
+   and syncs a Gitea prerelease. Follow it at
+   `https://github.com/adrianoftyriel/ProLibertateGames/actions` (needs a GitHub
+   login or `gh`), or watch `latest.json` change at
+   `https://apps.saskvalleytech.com/plg/dev/latest.json`.
+
+Build numbers are `GitHub run number + plgVersionRunOffset` (2000), above every
+earlier Gitea build; see `gradle.properties`.
 
 ## Merging is a shipping action
 
 Both long-lived branches publish, so a merge is a release, not just an
 integration:
 
-- **`dev`** publishes a `v<series>.N-dev` build to
+- **`dev`** publishes a `v<series>.N-dev` build (via GitHub Actions) to
   `https://apps.saskvalleytech.com/plg/dev/latest.json`, offered by the in-app updater to
-  anyone on the Dev channel.
-- **`main`** runs `release.yml` and publishes a **production** release for
+  anyone on the Dev channel, and a Gitea prerelease.
+- **`main`** runs `release.yml` (mirrored to GitHub, which builds) and publishes a **production** release for
   everyone on the Production channel. Confirm before merging to `main`.
   `release.yml` runs `assembleRelease` and desktop packaging only (no tests, no lint),
   so a `main` release is only as verified as the `dev` build it replays.
@@ -80,18 +97,23 @@ common code has not reached for a JVM API. The app shell is `iosApp/`, an
 XcodeGen spec (`iosApp/project.yml`) rather than a committed `.xcodeproj`;
 see `iosApp/README.md`.
 
-iOS builds on GitHub, not Gitea: the repository is mirrored to
-`github.com/adrianoftyriel/ProLibertateGames`, where `.github/workflows/ios.yml`
-runs on `macos-latest`. The mirror is the `mirror-github` job in `ci.yml` (dev) and
-`release.yml` (main), which pushes only the branch it just built, using the
-`GH_MIRROR_TOKEN` secret (unset: the job skips). It is deliberately not
-Gitea's built-in push mirror: that runs `git push --mirror`, which deletes every
-GitHub ref Gitea lacks, including the `ios-dev` and `ios-prod` release tags the
-download page reads. Each workflow checks `github.server_url`, so on GitHub only
-`ios.yml` runs and on Gitea only `ci.yml` and `release.yml` do. A push to `dev`
-or `main` on the mirror refreshes the rolling GitHub release `ios-dev` or
-`ios-prod` (an unsigned `.ipa` and `ios-latest.json`), which `site/index.html`
-reads from the GitHub API next to each channel's `latest.json`.
+iOS builds on GitHub next to everything else: the `build-ios` job (macOS runner) in
+`.github/workflows/ci.yml` and `release.yml` runs in parallel with the Android and
+desktop `build` job and uses the same run number + `plgVersionRunOffset`, so it
+carries the same version tag. A push to `dev` or `main` refreshes the rolling
+GitHub release `ios-dev` or `ios-prod` (an unsigned `.ipa` and `ios-latest.json`),
+which `site/index.html` reads from the GitHub API next to each channel's
+`latest.json`; the versioned `.ipa` is also attached to the Gitea release.
+`ios.yml` is now a manual (`workflow_dispatch`) artifact-only build. The helpers are
+`.github/scripts/ios-vars.sh`, `package-ios.sh` and `publish-ios-release.sh`.
+
+The Gitea-to-GitHub mirror is the `mirror-github` job in `ci.yml` (dev) and
+`release.yml` (main), pushing only the branch it just received with the
+`GH_MIRROR_TOKEN` secret (unset: the job skips). It is deliberately not Gitea's
+built-in push mirror: that runs `git push --mirror`, which deletes every GitHub ref
+Gitea lacks, including the `ios-dev` and `ios-prod` release tags the download page
+reads. Each workflow checks `github.server_url`, so on GitHub only the build jobs run
+and on Gitea only `mirror-github` does.
 
 ## Katan
 

@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game.catan
 
+import org.prolibertate.games.game.engine.catanSeatColour
+import org.prolibertate.games.game.engine.isUnnamedSeat
 import org.prolibertate.games.i18n.Str
 import org.prolibertate.games.i18n.Plr
 import org.prolibertate.games.i18n.StringKey
@@ -39,12 +41,12 @@ import org.prolibertate.games.i18n.AppText
 /**
  * Who is who at the table, for wording. [names] may be empty or short — a
  * client device does not always know everyone's name — and the rest fall back
- * to "Seat N".
+ * to the seat's Katan piece colour ("Blue", "Orange", ...).
  */
 class CatanSeats(val me: Int, private val names: List<String> = emptyList()) {
     fun label(seat: Int): String = when {
         seat == me -> AppText.get(Str.katan_seat_you)
-        else -> names.getOrNull(seat)?.takeIf { it.isNotBlank() } ?: AppText.get(Str.katan_seat_n, seat + 1)
+        else -> names.getOrNull(seat)?.takeIf { !isUnnamedSeat(it) } ?: catanSeatColour(seat).label()
     }
 
     /** For mid-sentence use: "you" rather than "You". */

@@ -23,7 +23,7 @@
     <string name="gamesc_level_club">De clube</string>
     <string name="gamesc_level_strong">Forte</string>
     <string name="gamesc_your_turn">A sua vez</string>
-    <string name="gamesc_seat_playing">O lugar %1$d está a jogar…</string>
+    <string name="gamesc_seat_playing">%1$s está a jogar…</string>
     <string name="gamesc_end_body_table">O jogo termina aqui. Os restantes jogadores da mesa são avisados de que saiu.</string>
     <string name="gamesc_end_body_board">O tabuleiro fica como está.</string>
     <string name="gamesc_mm_set_prompt">Defina o código que o adversário terá de decifrar</string>
@@ -86,9 +86,9 @@
     <string name="gamesc_seq_dealing">A distribuir…</string>
     <string name="gamesc_seq_back_menu">Voltar ao menu</string>
     <string name="gamesc_seq_free_corner">Canto livre</string>
-    <string name="gamesc_seq_you_team">Está na equipa %1$d</string>
-    <string name="gamesc_seq_team_progress">Equipa %1$d: %2$d / %3$d sequências</string>
-    <string name="gamesc_seq_team_wins">A equipa %1$d ganha!</string>
+    <string name="gamesc_seq_you_team">Está na %1$s</string>
+    <string name="gamesc_seq_team_progress">%1$s: %2$d / %3$d sequências</string>
+    <string name="gamesc_seq_team_wins">A %1$s ganha!</string>
     <string name="gamesc_seq_your_hand">A sua mão</string>
     <string name="gamesc_seq_hint_wild">%1$s é curinga — toque em qualquer casa vazia.</string>
     <string name="gamesc_seq_hint_remove">%1$s retira uma ficha — toque numa do adversário, desde que não faça parte de uma sequência concluída.</string>
@@ -96,10 +96,10 @@
     <string name="gamesc_seq_confirm_remove">Jogar %1$s para remover a ficha em %2$s?</string>
     <string name="gamesc_seq_confirm_yes">Remover ficha</string>
     <string name="gamesc_seq_confirm_cancel">Cancelar</string>
-    <string name="gamesc_seq_summary_team">Equipa %1$d: %2$d</string>
-    <string name="gamesc_seq_summary_wins">A equipa %1$d ganha</string>
+    <string name="gamesc_seq_summary_team">%1$s: %2$d</string>
+    <string name="gamesc_seq_summary_wins">A %1$s ganha</string>
     <string name="gamesc_yz_cards_full">Folhas completas.</string>
-    <string name="gamesc_yz_seat_throwing">O lugar %1$d está a lançar…</string>
+    <string name="gamesc_yz_seat_throwing">%1$s está a lançar…</string>
     <string name="gamesc_yz_your_turn_throw">A sua vez — lance os dados.</string>
     <string name="gamesc_yz_throw_rest">Lançar os restantes</string>
     <string name="gamesc_yz_throw">Lançar</string>
@@ -129,9 +129,8 @@
     <string name="gamesc_yz_bonus_at_63">Bónus aos 63</string>
     <string name="gamesc_yz_total">Total</string>
     <string name="gamesc_yz_you">Eu</string>
-    <string name="gamesc_yz_seat_short">L%1$d</string>
-    <string name="gamesc_yz_summary_winner">Vencedor: lugar %1$d com %2$d</string>
-    <string name="gamesc_yz_summary_to_throw">Lugar %1$d a lançar</string>
+    <string name="gamesc_yz_summary_winner">Vencedor: %1$s com %2$d</string>
+    <string name="gamesc_yz_summary_to_throw">%1$s a lançar</string>
     <string name="gamesc_yz_cat_ones">Uns</string>
     <string name="gamesc_yz_cat_twos">Dois</string>
     <string name="gamesc_yz_cat_threes">Três</string>
@@ -249,8 +248,8 @@
         <item quantity="other">Fim de jogo: %1$d pontos</item>
     </plurals>
     <plurals name="gamesc_yz_summary_rolls_left">
-        <item quantity="one">Lugar %1$d, resta %2$d lançamento</item>
-        <item quantity="other">Lugar %1$d, restam %2$d lançamentos</item>
+        <item quantity="one">%1$s, resta %2$d lançamento</item>
+        <item quantity="other">%1$s, restam %2$d lançamentos</item>
     </plurals>
     <plurals name="gamesc_ty_tiles_left">
         <item quantity="one">Resta %1$d peça.</item>

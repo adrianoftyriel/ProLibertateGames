@@ -31,6 +31,7 @@ import org.prolibertate.games.ui.game.LocalCardSpeed
 import org.prolibertate.games.ui.theme.CardBlack
 import org.prolibertate.games.ui.theme.CardRed
 import org.prolibertate.games.ui.theme.WallaceGold
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 enum class DieTone {
     IVORY,
@@ -105,7 +106,7 @@ fun DieFaceView(
         DieTone.YELLOW -> Color(0xFFFFF59D) to Color(0xFFFBC02D)
         DieTone.RED -> Color(0xFFE53935) to Color(0xFFB71C1C)
     }
-    val borderColor = if (selected) WallaceGold else Color(0x55000000)
+    val borderColor = if (selected) LocalHighlightColor.current else Color(0x55000000)
     val borderWidth = if (selected) 2.5.dp else 1.dp
     val speed = LocalCardSpeed.current.coerceIn(Settings.MIN_SPEED, Settings.MAX_SPEED)
     val popScale = remember { Animatable(1f) }

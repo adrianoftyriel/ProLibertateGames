@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_highlights">Destaques</string>
+    <string name="settings_highlight_title">Cor de destaque</string>
+    <string name="settings_highlight_subtitle">Marca as casas, cartas e alvos que pode jogar. As remoções ficam sempre a vermelho.</string>
+    <string name="highlight_gold">Dourado</string>
+    <string name="highlight_sky">Azul-céu</string>
+    <string name="highlight_emerald">Esmeralda</string>
+    <string name="highlight_magenta">Magenta</string>
+    <string name="highlight_orange">Laranja</string>
+    <string name="highlight_violet">Violeta</string>
+    <string name="gamesc_seq_turn_splash_sub">Escolha uma carta e jogue</string>
+    <string name="gamesc_seq_preview_hint">Não é a sua vez: toque numa carta para ver onde poderia ir.</string>
+</resources>

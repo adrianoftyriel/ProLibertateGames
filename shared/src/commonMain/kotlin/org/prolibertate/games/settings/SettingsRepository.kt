@@ -35,6 +35,8 @@ data class Settings(
     val keepScreenOnInScorekeeper: Boolean = true,
     /** The language of the whole app; SYSTEM follows the phone. */
     val language: AppLanguage = AppLanguage.SYSTEM,
+    /** Marks legal squares, selected cards and valid targets across every game. */
+    val highlightColor: HighlightColor = HighlightColor.DEFAULT,
 ) {
     /**
      * The name other players actually see. This is where the default lives, so
@@ -70,6 +72,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val NAME = stringPreferencesKey("player_name")
         val KEEP_AWAKE_SCOREKEEPER = booleanPreferencesKey("keep_screen_on_scorekeeper")
         val LANGUAGE = stringPreferencesKey("app_language")
+        val HIGHLIGHT = stringPreferencesKey("highlight_color")
         // There is deliberately no update-channel key. The channel is a
         // property of the installed APK, not a preference — an install that
         // could be pointed at the other channel's builds is exactly the mix-up
@@ -87,6 +90,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             playerName = prefs[Keys.NAME] ?: "",
             keepScreenOnInScorekeeper = prefs[Keys.KEEP_AWAKE_SCOREKEEPER] ?: true,
             language = AppLanguage.fromTag(prefs[Keys.LANGUAGE]),
+            highlightColor = HighlightColor.fromTag(prefs[Keys.HIGHLIGHT]),
         )
     }
 
@@ -116,6 +120,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setLanguage(language: AppLanguage) {
         dataStore.edit { it[Keys.LANGUAGE] = language.tag }
+    }
+
+    suspend fun setHighlightColor(color: HighlightColor) {
+        dataStore.edit { it[Keys.HIGHLIGHT] = color.tag }
     }
 
     /** Stores the name verbatim. The fallback belongs to [Settings.displayName]. */

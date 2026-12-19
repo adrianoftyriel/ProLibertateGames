@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.ui.common.ColourChip
+import org.prolibertate.games.ui.common.nameText
+import org.prolibertate.games.game.engine.seatColour
 import org.prolibertate.games.i18n.Str
 import org.prolibertate.games.i18n.Plr
 
@@ -134,7 +137,7 @@ fun PresidentScreen(
                                     stringResource(
                                         Str.cardsa_president_finish_entry,
                                         stringResource(titleResFor(position, current.options.playerCount)),
-                                        seat,
+                                        seatColour(seat).nameText(),
                                     )
                                 }
                                 .joinToString(", "),
@@ -339,10 +342,12 @@ private fun OpponentRow(state: PresidentState, localSeat: Int) {
             .forEach { seat ->
                 val count = state.handCounts.getOrElse(seat) { 0 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(Str.cardsa_seat_n, seat),
+                    ColourChip(
+                        colour = seatColour(seat),
+                        text = seatColour(seat).nameText(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (seat == state.turn) FontWeight.Bold else FontWeight.Normal,
+                        dotSize = 8.dp,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                         repeat(count.coerceAtMost(6)) { CardBackView(width = 14.dp) }
@@ -369,7 +374,7 @@ private fun PlayChoices(
             text = if (state.isOut(localSeat)) {
                 stringResource(Str.cardsa_president_you_out_watching)
             } else {
-                stringResource(Str.cardsa_seat_to_play, state.turn)
+                stringResource(Str.cardsa_seat_to_play, seatColour(state.turn).nameText())
             },
             style = MaterialTheme.typography.bodySmall,
         )
@@ -412,23 +417,20 @@ private fun HandView(state: PresidentState, localSeat: Int, cardWidth: Dp) {
     val hand = state.hands.getOrNull(localSeat).orEmpty()
     Column {
         Text(stringResource(Str.cardsa_your_hand), style = MaterialTheme.typography.labelLarge)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (hand.isEmpty()) {
-                Text("—", style = MaterialTheme.typography.bodySmall)
-            }
-            hand.forEach { card ->
-                PlayingCardView(
-                    card = card,
-                    width = cardWidth * 0.8f,
-                    modifier = Modifier.rotate(handTilt(cardSeed(card))),
-                )
-            }
+        if (hand.isEmpty()) {
+            Text("—", style = MaterialTheme.typography.bodySmall)
+        }
+        CardHand(
+            cards = hand,
+            preferredCardWidth = cardWidth * 0.8f,
+            modifier = Modifier.padding(vertical = 4.dp),
+            tiltDegrees = HAND_TILT_DEGREES,
+        ) { card, width ->
+            PlayingCardView(
+                card = card,
+                width = width,
+                modifier = Modifier.rotate(handTilt(cardSeed(card))),
+            )
         }
     }
 }

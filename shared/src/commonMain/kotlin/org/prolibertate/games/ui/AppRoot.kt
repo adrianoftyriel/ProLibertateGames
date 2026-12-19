@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -80,6 +84,8 @@ import org.prolibertate.games.ui.audio.LocalSoundPlayer
 import org.prolibertate.games.ui.audio.NoOpSoundPlayer
 import org.prolibertate.games.ui.audio.SoundPlayer
 import org.prolibertate.games.ui.game.LocalCardSpeed
+import org.prolibertate.games.ui.theme.LocalHighlightColor
+import org.prolibertate.games.ui.theme.toColor
 import org.prolibertate.games.ui.theme.celticFontFamily
 import org.prolibertate.games.ui.theme.IconBadge
 import org.prolibertate.games.ui.theme.TartanAccentBar
@@ -196,6 +202,7 @@ fun AppRoot(env: AppEnv) {
             LocalCardSpeed provides settings.animationSpeed,
             LocalDensity provides scaledDensity,
             LocalSoundPlayer provides env.soundPlayer,
+            LocalHighlightColor provides settings.highlightColor.toColor(),
         ) {
             AppContent(
                 env = env,
@@ -722,6 +729,9 @@ fun ScreenScaffold(
     content: @Composable (Modifier) -> Unit,
 ) {
     Scaffold(
+        // System bars alone leave the display cutout and rounded corners out, so a
+        // landscape phone with a notch would cut off the first or last card of a hand.
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
         topBar = {
             Column {
                 TopAppBar(

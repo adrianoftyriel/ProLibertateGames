@@ -5,6 +5,7 @@ import org.prolibertate.games.i18n.Plr
 
 import org.prolibertate.games.i18n.AppText
 import org.prolibertate.games.game.engine.SavedMatch
+import org.prolibertate.games.game.engine.colourLogLine
 
 /** How long ago something happened, in the words a person would use. */
 fun agoText(nowMillis: Long, thenMillis: Long): String {
@@ -26,3 +27,7 @@ fun agoText(nowMillis: Long, thenMillis: Long): String {
 /** "Chess · saved 5 minutes ago" for a menu line. */
 fun savedLine(title: String, match: SavedMatch, nowMillis: Long): String =
     AppText.get(Str.shell_saved_line, title, agoText(nowMillis, match.savedAtMillis))
+
+/** The saved summary with "Seat 2" / "Team 1" worded as colours, whatever version wrote it. */
+fun SavedMatch.displaySummary(): String =
+    colourLogLine(summary, gameId) { seat -> config.seats.firstOrNull { it.seat == seat }?.team ?: seat }

@@ -26,9 +26,9 @@ class CatanTextTest {
         assertEquals("You", seats.label(1))
         assertEquals("Ann", seats.label(0))
         assertEquals("you", seats.lower(1))
-        assertEquals("Seat 4", seats.label(3))
-        assertEquals("Seat 1", CatanSeats(me = 1).label(0))
-        assertEquals("Seat 1", CatanSeats(me = 1, names = listOf("  ")).label(0))
+        assertEquals("Purple", seats.label(3))
+        assertEquals("Blue", CatanSeats(me = 1).label(0))
+        assertEquals("Blue", CatanSeats(me = 1, names = listOf("  ")).label(0))
     }
 
     @Test

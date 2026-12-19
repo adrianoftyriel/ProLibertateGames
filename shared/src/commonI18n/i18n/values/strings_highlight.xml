@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_highlights">Highlights</string>
+    <string name="settings_highlight_title">Highlight colour</string>
+    <string name="settings_highlight_subtitle">Marks the squares, cards and targets you can play. Removals always stay red.</string>
+    <string name="highlight_gold">Gold</string>
+    <string name="highlight_sky">Sky blue</string>
+    <string name="highlight_emerald">Emerald</string>
+    <string name="highlight_magenta">Magenta</string>
+    <string name="highlight_orange">Orange</string>
+    <string name="highlight_violet">Violet</string>
+    <string name="gamesc_seq_turn_splash_sub">Pick a card and make your move</string>
+    <string name="gamesc_seq_preview_hint">Not your turn: tap a card to preview where it could go.</string>
+</resources>

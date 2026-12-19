@@ -51,6 +51,7 @@ import org.prolibertate.games.ui.theme.CardBlack
 import org.prolibertate.games.ui.theme.CardRed
 import org.prolibertate.games.ui.theme.WallaceGold
 import org.prolibertate.games.ui.theme.drawTartan
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 fun Suit.iconRes(): DrawableResource = when (this) {
     Suit.CLUBS -> Res.drawable.ic_suit_club
@@ -173,8 +174,9 @@ fun PlayingCardView(
     )
     val isSpecial = card.rank == Rank.WIZARD || card.rank == Rank.JESTER
     val borderWidth = if (selected) 2.5.dp else if (isSpecial) 1.2.dp else 1.dp
+    val highlight = LocalHighlightColor.current
     val borderColor = when {
-        selected -> WallaceGold
+        selected -> highlight
         isSpecial -> WallaceGold.copy(alpha = 0.85f)
         else -> Color(0x38000000)
     }
