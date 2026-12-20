@@ -1,5 +1,6 @@
 package org.prolibertate.games.net
 
+import org.prolibertate.games.game.engine.defaultSeatName
 import org.prolibertate.games.i18n.Str
 
 import org.prolibertate.games.i18n.AppText
@@ -96,7 +97,7 @@ class LobbyController(
         val seats = (0 until seatCount).map { seat ->
             PlayerSlot(
                 seat = seat,
-                name = if (seat == 0) hostName else AppText.get(Str.lobby_computer_n, seat),
+                name = if (seat == 0) hostName else defaultSeatName(gameId, seat, teamOf(seat)),
                 kind = if (seat == 0) PlayerKind.HUMAN_LOCAL else PlayerKind.AI,
                 team = teamOf(seat),
             )

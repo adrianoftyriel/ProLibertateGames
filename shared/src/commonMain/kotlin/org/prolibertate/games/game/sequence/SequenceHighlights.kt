@@ -27,7 +27,7 @@ enum class CellMark {
 
 /**
  * Marks for every square the local player can act on, from their [legal] moves
- * (empty off-turn, so an opponent's turn marks nothing).
+ * (or, off-turn, the preview from [sequenceViewMoves]).
  *
  * Squares reachable by any card in hand are marked as available; squares the
  * [selected] card specifically can reach are marked more strongly. A selection
@@ -60,6 +60,25 @@ fun sequenceCellMarks(legal: List<SequenceMove>, selected: Card?): Map<Int, Cell
         }
     }
     return marks
+}
+
+/** True while [seat] is the one to move in a game still being played. */
+fun isSeatsTurn(state: SequenceState, seat: Int): Boolean =
+    state.phase == SequencePhase.PLAYING && state.winner == null && state.turn == seat
+
+/**
+ * The moves whose squares the board should mark for [seat]. On their own turn
+ * that is exactly [legal]; off-turn [legal] is empty, so the marks come from the
+ * cards in hand instead (against the board as it stands), letting the player
+ * plan while opponents play. Nothing is marked once the game is over.
+ *
+ * These are for display only. Submitting a move still goes through [legal], which
+ * is empty off-turn, so a tap on a previewed square can never play anything.
+ */
+fun sequenceViewMoves(state: SequenceState, seat: Int, legal: List<SequenceMove>): List<SequenceMove> = when {
+    state.phase != SequencePhase.PLAYING || state.winner != null -> emptyList()
+    state.turn == seat -> legal
+    else -> SequenceRules.movesForHand(state, seat)
 }
 
 /**

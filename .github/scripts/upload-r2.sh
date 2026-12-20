@@ -15,7 +15,7 @@ case "$channel" in
 esac
 
 if [ -z "${PLG_R2_PUBLIC_URL:-}" ]; then
-  echo "PLG_R2_PUBLIC_URL is not set. Enable Cloudflare R2, create the bucket, and configure PLG_R2_PUBLIC_URL in Gitea Actions secrets/variables." >&2
+  echo "PLG_R2_PUBLIC_URL is not set. Enable Cloudflare R2, create the bucket, and configure PLG_R2_PUBLIC_URL in the GitHub Actions secrets/variables." >&2
   exit 1
 fi
 

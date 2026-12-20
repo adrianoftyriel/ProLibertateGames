@@ -124,7 +124,7 @@ fun ResumeScreen(
                                             stringResource(
                                                 Str.shell_saved_ago_summary,
                                                 agoText(now, match.savedAtMillis),
-                                                match.summary,
+                                                match.displaySummary(),
                                             )
                                         } else {
                                             stringResource(Str.shell_saved_ago, agoText(now, match.savedAtMillis))

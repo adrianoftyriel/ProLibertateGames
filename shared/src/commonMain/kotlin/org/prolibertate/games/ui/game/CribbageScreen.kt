@@ -1,5 +1,9 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.ui.common.nameText
+import org.prolibertate.games.game.engine.seatColour
+import org.prolibertate.games.game.GameCatalog
+import org.prolibertate.games.game.engine.colourLogLine
 import org.prolibertate.games.i18n.Str
 
 import org.prolibertate.games.i18n.stringResource
@@ -449,7 +453,7 @@ private fun StatusLine(state: CribbageState, localSeat: Int) {
             if (state.dealer == localSeat) {
                 stringResource(Str.cardsa_crib_choose_for_yours, state.options.layAwaySize)
             } else {
-                stringResource(Str.cardsa_crib_choose_for_seat, state.options.layAwaySize, state.dealer)
+                stringResource(Str.cardsa_crib_choose_for_seat, state.options.layAwaySize, seatColour(state.dealer).nameText())
             }
 
         state.phase == CribbagePhase.DISCARD ->
@@ -465,7 +469,7 @@ private fun StatusLine(state: CribbageState, localSeat: Int) {
     Column {
         Text(headline, fontWeight = FontWeight.Bold)
         state.log.lastOrNull()?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall)
+            Text(colourLogLine(it, GameCatalog.CRIBBAGE, state.options::teamOf), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -521,29 +525,27 @@ private fun HandRow(
             },
             style = MaterialTheme.typography.labelLarge,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (hand.isEmpty()) Text("—", style = MaterialTheme.typography.bodySmall)
-            hand.forEach { card ->
-                val enabled = when (state.phase) {
-                    CribbagePhase.DISCARD -> state.turn == localSeat
-                    CribbagePhase.PLAY -> card in playable
-                    else -> false
-                }
-                PlayingCardView(
-                    card = card,
-                    width = cardWidth,
-                    enabled = enabled,
-                    selected = card in chosen,
-                    modifier = Modifier.rotate(handTilt(cardSeed(card))),
-                    onClick = { onTap(card) },
-                )
+        if (hand.isEmpty()) Text("—", style = MaterialTheme.typography.bodySmall)
+        CardHand(
+            cards = hand,
+            preferredCardWidth = cardWidth,
+            modifier = Modifier.padding(vertical = 4.dp),
+            tiltDegrees = HAND_TILT_DEGREES,
+            isSelected = { it in chosen },
+        ) { card, width ->
+            val enabled = when (state.phase) {
+                CribbagePhase.DISCARD -> state.turn == localSeat
+                CribbagePhase.PLAY -> card in playable
+                else -> false
             }
+            PlayingCardView(
+                card = card,
+                width = width,
+                enabled = enabled,
+                selected = card in chosen,
+                modifier = Modifier.rotate(handTilt(cardSeed(card))),
+                onClick = { onTap(card) },
+            )
         }
     }
 }
@@ -630,7 +632,7 @@ private fun ShowDialog(
 private fun ShowEntry(entry: ShowScore, localSeat: Int) {
     val who = when {
         entry.isCrib && entry.seat == localSeat -> stringResource(Str.cardsa_crib_crib_yours)
-        entry.isCrib -> stringResource(Str.cardsa_crib_crib_seat, entry.seat)
+        entry.isCrib -> stringResource(Str.cardsa_crib_crib_seat, seatColour(entry.seat).nameText())
         else -> seatLabel(entry.seat, localSeat)
     }
 
@@ -676,14 +678,14 @@ private fun ShowEntry(entry: ShowScore, localSeat: Int) {
 // ---------------------------------------------------------------------------
 
 private fun seatLabel(seat: Int, localSeat: Int): String =
-    if (seat == localSeat) AppText.get(Str.cardsa_you) else AppText.get(Str.cardsa_seat_n, seat)
+    if (seat == localSeat) AppText.get(Str.cardsa_you) else seatColour(seat).label()
 
 /** Whose crib this hand is, in the second person where that is the answer. */
 private fun cribLabel(state: CribbageState, localSeat: Int): String =
     if (state.dealer == localSeat) {
         AppText.get(Str.cardsa_crib_crib_yours)
     } else {
-        AppText.get(Str.cardsa_crib_crib_seat, state.dealer)
+        AppText.get(Str.cardsa_crib_crib_seat, seatColour(state.dealer).label())
     }
 
 private fun sideLabel(state: CribbageState, team: Int, localSeat: Int): String = when {
@@ -693,7 +695,7 @@ private fun sideLabel(state: CribbageState, team: Int, localSeat: Int): String =
         )
 
     team == localSeat -> AppText.get(Str.cardsa_you)
-    else -> AppText.get(Str.cardsa_seat_n, team)
+    else -> seatColour(team).label()
 }
 
 private val FIFTEENS = Regex("^(\\d+) fifteens$")

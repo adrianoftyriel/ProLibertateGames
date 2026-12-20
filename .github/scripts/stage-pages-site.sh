@@ -43,7 +43,7 @@ if [ -n "$windows_file" ] && [ -f "$windows_file" ]; then
   windows_sha="$(sha256sum "$windows_file" | awk '{print $1}')"
 fi
 
-# node rather than jq: the Gitea runner's image has node but not jq.
+# node rather than jq: node is always present on the runner and keeps this script portable.
 node -e '
 const [tag, apkName, apkUrl, channel, r2Base, linuxName, linuxSha, winName, winSha] = process.argv.slice(1);
 const manifest = { tag, apkName, apkUrl, channel };

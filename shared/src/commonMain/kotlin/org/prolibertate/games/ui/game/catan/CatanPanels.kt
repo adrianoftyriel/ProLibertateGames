@@ -1,5 +1,8 @@
 package org.prolibertate.games.ui.game.catan
 
+import org.prolibertate.games.game.engine.catanSeatColour
+import org.prolibertate.games.game.GameCatalog
+import org.prolibertate.games.game.engine.colourLogLine
 import org.prolibertate.games.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.prolibertate.games.i18n.Str
@@ -571,11 +574,11 @@ fun CatanTbStrip(
             TbScenario.FISHERMEN -> {
                 add(AppText.get(Str.katan_tb_fish_pool, tb.fishPool.size))
                 if (tb.oldBootOwner == localSeat) add(AppText.get(Str.katan_tb_boot_you))
-                else tb.oldBootOwner?.let { add(AppText.get(Str.katan_tb_boot_seat, it + 1)) }
+                else tb.oldBootOwner?.let { add(AppText.get(Str.katan_tb_boot_seat, catanSeatColour(it).label())) }
             }
             TbScenario.RIVERS -> {
                 add(AppText.get(Str.katan_tb_your_gold, tb.gold.getOrElse(localSeat) { 0 }))
-                tb.wealthiestSettler?.let { add(AppText.get(Str.katan_tb_wealthiest, it + 1)) }
+                tb.wealthiestSettler?.let { add(AppText.get(Str.katan_tb_wealthiest, catanSeatColour(it).label())) }
             }
             TbScenario.CARAVANS -> {
                 val camels = tb.caravans.sumOf { it.size }
@@ -839,7 +842,7 @@ fun CatanLog(state: CatanState, modifier: Modifier = Modifier) {
     }
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
         state.log.takeLast(40).forEach {
-            Text(text = it, style = MaterialTheme.typography.bodySmall)
+            Text(text = colourLogLine(it, GameCatalog.CATAN), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

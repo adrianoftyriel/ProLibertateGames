@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_highlights">Resaltado</string>
+    <string name="settings_highlight_title">Color de resaltado</string>
+    <string name="settings_highlight_subtitle">Marca las casillas, cartas y destinos que puedes jugar. Las retiradas siempre se muestran en rojo.</string>
+    <string name="highlight_gold">Dorado</string>
+    <string name="highlight_sky">Azul cielo</string>
+    <string name="highlight_emerald">Esmeralda</string>
+    <string name="highlight_magenta">Magenta</string>
+    <string name="highlight_orange">Naranja</string>
+    <string name="highlight_violet">Violeta</string>
+    <string name="gamesc_seq_turn_splash_sub">Elige una carta y haz tu jugada</string>
+    <string name="gamesc_seq_preview_hint">No es tu turno: toca una carta para ver dónde podría ir.</string>
+</resources>

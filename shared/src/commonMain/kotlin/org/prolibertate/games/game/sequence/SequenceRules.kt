@@ -11,6 +11,7 @@ import org.prolibertate.games.game.cards.Decks
 import org.prolibertate.games.game.cards.shuffledWith
 import org.prolibertate.games.game.engine.GameRules
 import org.prolibertate.games.game.engine.TableConfig
+import org.prolibertate.games.game.engine.teamColour
 import kotlin.random.Random
 
 /**
@@ -81,6 +82,15 @@ object SequenceRules : GameRules<SequenceState, SequenceMove> {
 
     override fun legalMoves(state: SequenceState, seat: Int): List<SequenceMove> {
         if (currentSeat(state) != seat) return emptyList()
+        return movesForHand(state, seat)
+    }
+
+    /**
+     * What [seat] could play with the cards in hand, whoever's turn it is. This
+     * is not a legal-move list (applyMove still insists on the turn): it lets
+     * the screen preview where a card would go while an opponent is playing.
+     */
+    fun movesForHand(state: SequenceState, seat: Int): List<SequenceMove> {
         val team = state.teamOf(seat)
         val moves = mutableListOf<SequenceMove>()
 
@@ -282,10 +292,10 @@ object SequenceRules : GameRules<SequenceState, SequenceMove> {
 
     override fun summary(state: SequenceState): String = when (val winner = state.winner) {
         null -> state.sequencesByTeam
-            .mapIndexed { team, count -> AppText.get(Str.gamesc_seq_summary_team, team, count) }
+            .mapIndexed { team, count -> AppText.get(Str.gamesc_seq_summary_team, teamColour(team).teamLabel(), count) }
             .joinToString("  ")
 
-        else -> AppText.get(Str.gamesc_seq_summary_wins, winner)
+        else -> AppText.get(Str.gamesc_seq_summary_wins, teamColour(winner).teamPhrase())
     }
 
     override fun viewFor(state: SequenceState, seat: Int): SequenceState = state.copy(

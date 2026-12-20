@@ -1,5 +1,7 @@
 package org.prolibertate.games.ui.game
 
+import org.prolibertate.games.ui.common.nameText
+import org.prolibertate.games.game.engine.teamColour
 import org.prolibertate.games.i18n.Str
 import org.prolibertate.games.i18n.Plr
 
@@ -67,6 +69,7 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.theme.FeltGreenDark
 import org.prolibertate.games.ui.theme.TeamColours
+import org.prolibertate.games.ui.theme.LocalHighlightColor
 
 /**
  * Board colours, kept off the theme so the board reads the same in either mode.
@@ -79,7 +82,6 @@ private val TileStone = Color(0xFFD8CDB4)
 private val TileEdge = Color(0xFF6E6350)
 private val River = Color(0xFF7EC8E3)
 private val Indentation = Color(0x2AFFFFFF)
-private val GhostAmber = Color(0xFFFFC107)
 private val ExitRim = Color(0xFFFFFFFF)
 
 /**
@@ -304,6 +306,7 @@ private fun Board(
     val sidePx = with(LocalDensity.current) { side.toPx() }
     val geometry = remember(sidePx) { BoardGeometry(sidePx) }
     val handler by rememberUpdatedState(onTap)
+    val highlight = LocalHighlightColor.current
 
     // Only hinted while nothing is lined up: once a placement is chosen the
     // hints would compete with the thing the player is looking at.
@@ -340,7 +343,7 @@ private fun Board(
 
         hints.forEach { cell ->
             drawCircle(
-                color = GhostAmber.copy(alpha = 0.35f),
+                color = highlight.copy(alpha = 0.35f),
                 radius = geometry.cellSize * 0.16f,
                 center = geometry.centreOf(cell),
             )
@@ -352,9 +355,9 @@ private fun Board(
                 cells = cellsOf(move),
                 facing = move.facing,
                 geometry = geometry,
-                body = GhostAmber.copy(alpha = 0.30f),
-                edge = GhostAmber,
-                water = GhostAmber,
+                body = highlight.copy(alpha = 0.30f),
+                edge = highlight,
+                water = highlight,
             )
         }
     }
@@ -529,7 +532,7 @@ private fun StatusPanel(state: TayuState, localSeat: Int) {
             text = when {
                 state.phase == TayuPhase.GAME_OVER -> stringResource(Str.gamesc_ty_bag_empty)
                 state.turn == localSeat -> stringResource(Str.gamesc_your_turn)
-                else -> stringResource(Str.gamesc_seat_playing, state.turn)
+                else -> stringResource(Str.gamesc_seat_playing, teamColour(state.teamOf(state.turn)).nameText())
             },
             style = MaterialTheme.typography.bodyMedium,
         )

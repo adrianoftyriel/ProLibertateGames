@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_highlights">Surbrillance</string>
+    <string name="settings_highlight_title">Couleur de surbrillance</string>
+    <string name="settings_highlight_subtitle">Marque les cases, cartes et cibles jouables. Les retraits restent toujours en rouge.</string>
+    <string name="highlight_gold">Or</string>
+    <string name="highlight_sky">Bleu ciel</string>
+    <string name="highlight_emerald">Émeraude</string>
+    <string name="highlight_magenta">Magenta</string>
+    <string name="highlight_orange">Orange</string>
+    <string name="highlight_violet">Violet</string>
+    <string name="gamesc_seq_turn_splash_sub">Choisissez une carte et jouez</string>
+    <string name="gamesc_seq_preview_hint">Ce n’est pas votre tour : touchez une carte pour voir où elle pourrait aller.</string>
+</resources>

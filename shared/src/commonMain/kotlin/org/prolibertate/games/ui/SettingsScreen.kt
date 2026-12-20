@@ -49,6 +49,11 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import org.prolibertate.games.i18n.AppText
 import org.prolibertate.games.settings.AppLanguage
+import org.prolibertate.games.settings.HighlightColor
+import org.prolibertate.games.ui.theme.toColor
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Spacer
 import org.prolibertate.games.settings.Settings
 import org.prolibertate.games.ui.audio.LocalSoundPlayer
 import org.prolibertate.games.ui.audio.SoundCue
@@ -156,6 +161,20 @@ fun SettingsScreen(
                         steps = 7,
                     )
                 }
+            }
+
+            SettingsGroup(title = stringResource(Str.settings_group_highlights)) {
+                SettingHeader(
+                    iconRes = Res.drawable.ic_ui_sun,
+                    title = stringResource(Str.settings_highlight_title),
+                    subtitle = stringResource(Str.settings_highlight_subtitle),
+                )
+                HighlightColorPicker(
+                    selected = settings.highlightColor,
+                    onSelect = { choice ->
+                        scope.launch { env.settingsRepository.setHighlightColor(choice) }
+                    },
+                )
             }
 
             SettingsGroup(title = stringResource(Str.settings_group_language)) {
@@ -347,6 +366,68 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** A grid of colour swatches, each labelled, with the chosen one ringed and ticked. */
+@Composable
+private fun HighlightColorPicker(selected: HighlightColor, onSelect: (HighlightColor) -> Unit) {
+    Column(
+        modifier = Modifier.selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        HighlightColor.entries.chunked(3).forEach { rowOptions ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                rowOptions.forEach { option ->
+                    val label = stringResource(option.label)
+                    val isSelected = option == selected
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(option) })
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(option.toColor())
+                                .border(
+                                    width = if (isSelected) 3.dp else 1.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                    shape = CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isSelected) {
+                                // A dark dot with a light rim reads on every swatch, light or dark.
+                                Box(
+                                    Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF1B1C18))
+                                        .border(2.dp, Color.White, CircleShape),
+                                )
+                            }
+                        }
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    }
+                }
+                // Keep the last row's swatches the same width as the full rows'.
+                repeat(3 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

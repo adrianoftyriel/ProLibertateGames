@@ -23,7 +23,7 @@
     <string name="gamesc_level_club">Club</string>
     <string name="gamesc_level_strong">Strong</string>
     <string name="gamesc_your_turn">Your turn</string>
-    <string name="gamesc_seat_playing">Seat %1$d is playing…</string>
+    <string name="gamesc_seat_playing">%1$s is playing…</string>
     <string name="gamesc_end_body_table">The game ends here. Anyone else at the table is told you have left.</string>
     <string name="gamesc_end_body_board">The board is left as it stands.</string>
     <string name="gamesc_mm_set_prompt">Set the code they will have to break</string>
@@ -86,9 +86,9 @@
     <string name="gamesc_seq_dealing">Dealing…</string>
     <string name="gamesc_seq_back_menu">Back to the menu</string>
     <string name="gamesc_seq_free_corner">Free corner</string>
-    <string name="gamesc_seq_you_team">You are team %1$d</string>
-    <string name="gamesc_seq_team_progress">Team %1$d: %2$d / %3$d sequences</string>
-    <string name="gamesc_seq_team_wins">Team %1$d wins!</string>
+    <string name="gamesc_seq_you_team">You are on the %1$s</string>
+    <string name="gamesc_seq_team_progress">%1$s: %2$d / %3$d sequences</string>
+    <string name="gamesc_seq_team_wins">The %1$s wins!</string>
     <string name="gamesc_seq_your_hand">Your hand</string>
     <string name="gamesc_seq_hint_wild">%1$s is wild — tap any empty square.</string>
     <string name="gamesc_seq_hint_remove">%1$s removes a chip — tap an opponent\'s, as long as it isn\'t part of a finished sequence.</string>
@@ -96,10 +96,10 @@
     <string name="gamesc_seq_confirm_remove">Play %1$s to remove the chip on %2$s?</string>
     <string name="gamesc_seq_confirm_yes">Remove chip</string>
     <string name="gamesc_seq_confirm_cancel">Cancel</string>
-    <string name="gamesc_seq_summary_team">Team %1$d: %2$d</string>
-    <string name="gamesc_seq_summary_wins">Team %1$d wins</string>
+    <string name="gamesc_seq_summary_team">%1$s: %2$d</string>
+    <string name="gamesc_seq_summary_wins">The %1$s wins</string>
     <string name="gamesc_yz_cards_full">Cards full.</string>
-    <string name="gamesc_yz_seat_throwing">Seat %1$d is throwing…</string>
+    <string name="gamesc_yz_seat_throwing">%1$s is throwing…</string>
     <string name="gamesc_yz_your_turn_throw">Your turn — throw the dice.</string>
     <string name="gamesc_yz_throw_rest">Throw the rest</string>
     <string name="gamesc_yz_throw">Throw</string>
@@ -129,9 +129,8 @@
     <string name="gamesc_yz_bonus_at_63">Bonus at 63</string>
     <string name="gamesc_yz_total">Total</string>
     <string name="gamesc_yz_you">You</string>
-    <string name="gamesc_yz_seat_short">S%1$d</string>
-    <string name="gamesc_yz_summary_winner">Winner: seat %1$d on %2$d</string>
-    <string name="gamesc_yz_summary_to_throw">Seat %1$d to throw</string>
+    <string name="gamesc_yz_summary_winner">Winner: %1$s on %2$d</string>
+    <string name="gamesc_yz_summary_to_throw">%1$s to throw</string>
     <string name="gamesc_yz_cat_ones">Ones</string>
     <string name="gamesc_yz_cat_twos">Twos</string>
     <string name="gamesc_yz_cat_threes">Threes</string>
@@ -249,8 +248,8 @@
         <item quantity="other">Game over: %1$d points</item>
     </plurals>
     <plurals name="gamesc_yz_summary_rolls_left">
-        <item quantity="one">Seat %1$d, %2$d roll left</item>
-        <item quantity="other">Seat %1$d, %2$d rolls left</item>
+        <item quantity="one">%1$s, %2$d roll left</item>
+        <item quantity="other">%1$s, %2$d rolls left</item>
     </plurals>
     <plurals name="gamesc_ty_tiles_left">
         <item quantity="one">%1$d tile left.</item>

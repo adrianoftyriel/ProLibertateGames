@@ -44,12 +44,9 @@
     <string name="lobby_copy_address">Copy address</string>
     <string name="lobby_hotspot_hint">If the other phone doesn\'t find the game on its own — which happens when you\'re sharing this phone\'s hotspot — type that into its Join screen.</string>
     <string name="lobby_seats">Seats</string>
-    <string name="lobby_seat_name">Seat %1$d — %2$s</string>
     <string name="lobby_kind_you">You</string>
     <string name="lobby_kind_joined">Joined</string>
     <string name="lobby_kind_computer">Computer</string>
-    <string name="lobby_team">Team %1$d</string>
-    <string name="lobby_computer_n">Computer %1$d</string>
     <string name="lobby_drop">Drop</string>
     <string name="lobby_start_game">Start game</string>
     <string name="lobby_ai_fill_hint">Any seat still showing Computer will be played by the AI.</string>

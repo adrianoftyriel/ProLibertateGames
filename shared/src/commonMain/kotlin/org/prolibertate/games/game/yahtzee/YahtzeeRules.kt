@@ -1,5 +1,6 @@
 package org.prolibertate.games.game.yahtzee
 
+import org.prolibertate.games.game.engine.seatColour
 import org.prolibertate.games.i18n.Str
 import org.prolibertate.games.i18n.Plr
 
@@ -157,14 +158,14 @@ object YahtzeeRules : GameRules<YahtzeeState, YahtzeeMove> {
         state.isOver -> {
             val totals = state.cards.indices.map { state.totalFor(it) }
             val best = totals.max()
-            AppText.get(Str.gamesc_yz_summary_winner, totals.indexOf(best), best)
+            AppText.get(Str.gamesc_yz_summary_winner, seatColour(totals.indexOf(best)).label(), best)
         }
 
-        !state.hasRolled -> AppText.get(Str.gamesc_yz_summary_to_throw, state.turn)
+        !state.hasRolled -> AppText.get(Str.gamesc_yz_summary_to_throw, seatColour(state.turn).label())
         else -> AppText.plural(
             Plr.gamesc_yz_summary_rolls_left,
             state.rollsLeft,
-            state.turn,
+            seatColour(state.turn).label(),
             state.rollsLeft,
         )
     }
