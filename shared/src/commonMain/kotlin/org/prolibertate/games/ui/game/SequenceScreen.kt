@@ -157,7 +157,9 @@ fun SequenceScreen(
     val observation = state?.turnObservation()
     LaunchedEffect(observation) {
         if (observation != null) {
-            if (shouldAnnounceTurn(lastObserved, observation, localSeat)) announceTurn = true
+            if (shouldAnnounceTurn(lastObserved, observation, localSeat, multiplayer = controller.isMultiplayer)) {
+                announceTurn = true
+            }
             lastObserved = observation
         }
     }
@@ -264,7 +266,7 @@ fun SequenceScreen(
                 }
             }
 
-            if (announceTurn && !current.turnObservation().over) {
+            if (controller.isMultiplayer && announceTurn && !current.turnObservation().over) {
                 TurnSplash(
                     accent = TeamColours.getOrElse(current.teamOf(localSeat)) { Color.Gray },
                     onDismiss = { announceTurn = false },
@@ -323,18 +325,16 @@ private fun BoardCell(
     val fade = if (preview) OFF_TURN_MARK_ALPHA else 1f
     val baseColor = if (card == null) MaterialTheme.colorScheme.primary else Color(0xFFFFFDF8)
     // Selected-card squares get a heavy outline; squares merely playable this
-    // turn get a lighter one. Jack-only squares are lighter still, since a wild
-    // jack makes nearly every empty square playable, and removals are red.
+    // turn get a lighter one, and one-eyed jack removals are red.
     val borderWidth = when (mark) {
         CellMark.SELECTED_PLACE, CellMark.SELECTED_REMOVE -> (size * 0.10f).coerceIn(3.dp, 6.dp)
         CellMark.PLAY -> (size * 0.06f).coerceIn(2.dp, 3.dp)
-        CellMark.JACK_PLACE, CellMark.JACK_REMOVE -> 1.5.dp
+        CellMark.JACK_REMOVE -> 1.5.dp
         CellMark.NONE -> 0.75.dp
     }
     val borderColor = when (mark) {
         CellMark.SELECTED_PLACE -> highlight.copy(alpha = fade)
         CellMark.PLAY -> highlight.copy(alpha = 0.85f * fade)
-        CellMark.JACK_PLACE -> highlight.copy(alpha = 0.45f * fade)
         CellMark.SELECTED_REMOVE -> HighlightRemoveColor.copy(alpha = fade)
         CellMark.JACK_REMOVE -> HighlightRemoveColor.copy(alpha = 0.6f * fade)
         CellMark.NONE -> if (card == null) WallaceGold.copy(alpha = 0.7f) else Color(0x33000000)

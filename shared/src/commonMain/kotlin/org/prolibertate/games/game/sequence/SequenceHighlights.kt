@@ -9,9 +9,6 @@ import org.prolibertate.games.game.cards.Card
 enum class CellMark {
     NONE,
 
-    /** Reachable only by a two-eyed jack (wild): every empty square, so kept faint. */
-    JACK_PLACE,
-
     /** Reachable only by a one-eyed jack: an opposing chip that can be removed. */
     JACK_REMOVE,
 
@@ -29,10 +26,12 @@ enum class CellMark {
  * Marks for every square the local player can act on, from their [legal] moves
  * (or, off-turn, the preview from [sequenceViewMoves]).
  *
- * Squares reachable by any card in hand are marked as available; squares the
- * [selected] card specifically can reach are marked more strongly. A selection
- * with no legal board move (a dead card, or a card no longer in hand) adds
- * nothing. Squares with no mark are absent from the map.
+ * Squares reachable by any normal card or one-eyed jack in hand are marked as
+ * available; squares the [selected] card specifically can reach are marked more
+ * strongly. Wild cards (two-eyed jacks) are deliberately not highlighted, since
+ * they can claim every open square and would light up the whole board. A
+ * selection with no legal board move (a dead card, a wild card, or a card no
+ * longer in hand) adds nothing. Squares with no mark are absent from the map.
  */
 fun sequenceCellMarks(legal: List<SequenceMove>, selected: Card?): Map<Int, CellMark> {
     val marks = HashMap<Int, CellMark>()
@@ -42,14 +41,13 @@ fun sequenceCellMarks(legal: List<SequenceMove>, selected: Card?): Map<Int, Cell
     }
     for (move in legal) {
         when (move) {
-            is PlaceChip -> mark(
-                move.cell,
-                when {
-                    move.card == selected -> CellMark.SELECTED_PLACE
-                    isTwoEyedJack(move.card) -> CellMark.JACK_PLACE
-                    else -> CellMark.PLAY
-                },
-            )
+            is PlaceChip -> {
+                if (isTwoEyedJack(move.card)) continue
+                mark(
+                    move.cell,
+                    if (move.card == selected) CellMark.SELECTED_PLACE else CellMark.PLAY,
+                )
+            }
 
             is RemoveChip -> mark(
                 move.cell,

@@ -45,7 +45,11 @@ data class TableConfig(
     val seed: Long,
     /** How hard the computer seats play. Old saves and old hosts omit it and get the standard opponent. */
     val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
-)
+) {
+    /** True when more than one human is seated (i.e. not a computer-opponent-only table). */
+    val isMultiplayer: Boolean
+        get() = seats.count { it.kind != PlayerKind.AI } > 1
+}
 
 /**
  * A game's rules, expressed as a pure state machine.
