@@ -66,6 +66,10 @@ class MatchController<S : Any, M : Any>(
 
     enum class Role { HOST, CLIENT }
 
+    /** True when the table has more than one human player (not a computer-opponent-only match). */
+    val isMultiplayer: Boolean
+        get() = config.isMultiplayer
+
     private val _state = MutableStateFlow<S?>(null)
 
     /** What the local player should see: redacted on the host, as-sent on a client. */

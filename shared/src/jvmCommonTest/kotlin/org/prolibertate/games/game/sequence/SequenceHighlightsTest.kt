@@ -65,10 +65,10 @@ class SequenceHighlightsTest {
     }
 
     @Test
-    fun `two eyed jack is faint until selected, then a strong place mark`() {
+    fun `two eyed jack marks no squares, whether selected or not`() {
         val legal = placements(wild, listOf(11, 12, 13))
-        assertTrue(sequenceCellMarks(legal, null).values.all { it == CellMark.JACK_PLACE })
-        assertTrue(sequenceCellMarks(legal, wild).values.all { it == CellMark.SELECTED_PLACE })
+        assertTrue(sequenceCellMarks(legal, null).isEmpty())
+        assertTrue(sequenceCellMarks(legal, wild).isEmpty())
     }
 
     @Test
@@ -86,11 +86,12 @@ class SequenceHighlightsTest {
     }
 
     @Test
-    fun `a normal card outranks a jack on a shared square`() {
+    fun `selecting a wild jack does not escalate a normal card square`() {
         val cell = squares(normal).first()
-        val legal = placements(wild, listOf(cell)) + placements(normal, listOf(cell))
-        assertEquals(CellMark.PLAY, sequenceCellMarks(legal, null)[cell])
-        assertEquals(CellMark.SELECTED_PLACE, sequenceCellMarks(legal, wild)[cell])
+        val legal = placements(wild, listOf(cell, 11)) + placements(normal, listOf(cell))
+        assertEquals(mapOf(cell to CellMark.PLAY), sequenceCellMarks(legal, null))
+        assertEquals(mapOf(cell to CellMark.PLAY), sequenceCellMarks(legal, wild))
+        assertEquals(mapOf(cell to CellMark.SELECTED_PLACE), sequenceCellMarks(legal, normal))
     }
 
     @Test
@@ -197,15 +198,10 @@ class SequenceHighlightsTest {
     }
 
     @Test
-    fun `off turn a two eyed jack faintly marks every open square`() {
+    fun `off turn a two eyed jack marks no squares`() {
         val state = offTurn(listOf(wild), chips = mapOf(11 to 0))
-        val marks = previewMarks(state)
-
-        assertTrue(marks.values.all { it == CellMark.JACK_PLACE })
-        assertNull(marks[11])
-        assertNull("corners are never open", marks[0])
-        assertEquals(BOARD_CELLS - 4 - 1, marks.size)
-        assertTrue(previewMarks(state, selected = wild).values.all { it == CellMark.SELECTED_PLACE })
+        assertTrue(previewMarks(state).isEmpty())
+        assertTrue(previewMarks(state, selected = wild).isEmpty())
     }
 
     @Test
