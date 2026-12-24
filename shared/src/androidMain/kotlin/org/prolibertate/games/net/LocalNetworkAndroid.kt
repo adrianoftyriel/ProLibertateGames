@@ -5,21 +5,66 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 
-/** The Wi-Fi network this device is on, internet or no internet. */
+private fun ConnectivityManager.nonVpnNetworks(): List<Network> {
+    @Suppress("DEPRECATION")
+    return allNetworks.filter { network ->
+        val capabilities = getNetworkCapabilities(network) ?: return@filter false
+        !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+    }
+}
+
+/**
+ * The non-VPN Wi-Fi network this device is on, internet or no internet.
+ *
+ * Excludes VPN networks: on Android, a VPN running over Wi-Fi carries both
+ * [NetworkCapabilities.TRANSPORT_WIFI] and [NetworkCapabilities.TRANSPORT_VPN],
+ * so binding a LAN socket to it routes local addresses into the VPN tunnel.
+ */
 fun wifiNetwork(context: Context): Network? {
     val manager = context.applicationContext
         .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         ?: return null
-    @Suppress("DEPRECATION")
-    return manager.allNetworks.firstOrNull { network ->
-        val capabilities = manager.getNetworkCapabilities(network)
-        capabilities != null &&
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    return manager.nonVpnNetworks().firstOrNull { network ->
+        manager.getNetworkCapabilities(network)
+            ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
     }
+}
+
+/**
+ * The best non-VPN Android [Network] for reaching [target]: first one whose
+ * assigned IPv4 address is on the same /24 subnet as [target], then any
+ * non-VPN Wi-Fi network.
+ */
+fun networkForTarget(context: Context, target: String): Network? {
+    val manager = context.applicationContext
+        .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        ?: return null
+    val candidates = manager.nonVpnNetworks()
+    val subnetMatch = candidates.firstOrNull { network ->
+        val links = manager.getLinkProperties(network)?.linkAddresses.orEmpty()
+        links.any { link ->
+            val addr = link.address
+            addr is Inet4Address && !addr.isLoopbackAddress &&
+                sameSubnet(addr.hostAddress.orEmpty(), target)
+        }
+    }
+    if (subnetMatch != null) return subnetMatch
+    return candidates.firstOrNull { network ->
+        manager.getNetworkCapabilities(network)
+            ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+    }
+}
+
+/** Binds [socket] to a local IPv4 source address on [target]'s subnet, if one exists. */
+fun bindSourceAddress(socket: Socket, target: String) {
+    val source = localIpv4Addresses().firstOrNull { sameSubnet(it, target) } ?: return
+    runCatching { socket.bind(InetSocketAddress(InetAddress.getByName(source), 0)) }
 }
 
 /**
@@ -27,13 +72,12 @@ fun wifiNetwork(context: Context): Network? {
  * connects.
  */
 fun bindForTarget(context: Context, socket: Socket, target: String) {
-    val network = wifiNetwork(context)
+    val network = networkForTarget(context, target)
     if (network != null) {
         runCatching { network.bindSocket(socket) }
         return
     }
-    val source = localIpv4Addresses().firstOrNull { sameSubnet(it, target) } ?: return
-    runCatching { socket.bind(InetSocketAddress(InetAddress.getByName(source), 0)) }
+    bindSourceAddress(socket, target)
 }
 
 /**

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -92,10 +95,14 @@ class LanTransport(private val context: Context) : EndpointTransport {
 
         // The known port when it can be had, so that joining by hand needs an
         // address and nothing else; anything free if something already has it.
-        val server = runCatching { ServerSocket(DEFAULT_HOST_PORT) }
-            .getOrElse { ServerSocket(0) }
+        // Created on IO with SO_REUSEADDR so re-hosting does not stumble over a
+        // TIME_WAIT socket and silently fall back to a random port.
+        val (server, addresses) = withContext(Dispatchers.IO) {
+            val s = openServerSocket()
+            s to localIpv4Addresses()
+        }
         serverSocket = server
-        _endpoint.value = HostEndpoint(localIpv4Addresses(), server.localPort)
+        _endpoint.value = HostEndpoint(addresses, server.localPort)
 
         // Advertising is mDNS, and mDNS is multicast.
         multicast.acquire()
@@ -118,11 +125,16 @@ class LanTransport(private val context: Context) : EndpointTransport {
 
         val acceptJob = scope.launch(Dispatchers.IO) {
             while (isActive && !server.isClosed) {
-                val socket = runCatching { server.accept() }.getOrNull() ?: break
+                val socket = try {
+                    server.accept()
+                } catch (_: Exception) {
+                    if (server.isClosed || !isActive) break else continue
+                }
                 socket.tcpNoDelay = true
                 socket.keepAlive = true
+                val remoteAddr = socket.inetAddress?.hostAddress ?: "unknown"
                 val connection = StreamConnection(
-                    peerId = socket.inetAddress?.hostAddress ?: "unknown",
+                    peerId = "$remoteAddr:${socket.port}",
                     kind = TransportKind.LAN,
                     input = socket.getInputStream(),
                     output = socket.getOutputStream(),
@@ -178,12 +190,11 @@ class LanTransport(private val context: Context) : EndpointTransport {
                 }
 
                 override fun onServiceResolved(info: NsdServiceInfo) {
-                    val address = info.host?.hostAddress
+                    val address = preferredAddress(info)
                     if (address != null) {
                         val host = DiscoveredHost(
                             id = "lan:$address:${info.port}",
-                            name = info.serviceName.substringAfter("@ ").trim()
-                                .ifBlank { info.serviceName },
+                            name = displayNameOf(info.serviceName),
                             kind = TransportKind.LAN,
                             address = address,
                             port = info.port,
@@ -214,8 +225,11 @@ class LanTransport(private val context: Context) : EndpointTransport {
             }
 
             override fun onServiceLost(info: NsdServiceInfo) {
+                val lostName = displayNameOf(info.serviceName)
                 synchronized(found) {
-                    val key = found.entries.firstOrNull { it.value.name == info.serviceName }?.key
+                    val key = found.entries.firstOrNull {
+                        it.value.name == lostName || it.value.name == info.serviceName
+                    }?.key
                     if (key != null) found.remove(key)
                 }
                 publish()
@@ -239,7 +253,10 @@ class LanTransport(private val context: Context) : EndpointTransport {
             nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         }.onFailure { close() }
 
-        awaitClose { stopDiscovery() }
+        awaitClose {
+            runCatching { nsdManager.stopServiceDiscovery(listener) }
+            if (discoveryListener === listener) discoveryListener = null
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -249,13 +266,7 @@ class LanTransport(private val context: Context) : EndpointTransport {
     override suspend fun join(host: DiscoveredHost, scope: CoroutineScope): Connection =
         withContext(Dispatchers.IO) {
             holdRadio()
-            val socket = Socket()
-            // Before connecting, and this is the fix for hotspot play: a
-            // hotspot has no internet behind it, so Android leaves mobile data
-            // as the default network and an unbound socket goes out over
-            // cellular looking for a 192.168 address.
-            bindForTarget(context, socket, host.address)
-            socket.connect(InetSocketAddress(host.address, host.port), CONNECT_TIMEOUT_MS)
+            val socket = connectSocket(host.address, host.port)
             socket.tcpNoDelay = true
             socket.keepAlive = true
             StreamConnection(
@@ -267,6 +278,72 @@ class LanTransport(private val context: Context) : EndpointTransport {
                 onClosed = { runCatching { socket.close() } },
             )
         }
+
+    /**
+     * Connects to [address]:[port], first over the matching non-VPN Wi-Fi
+     * [android.net.Network] (so hotspot play works when mobile data is default),
+     * then falling back to the system routing table if that bound attempt fails
+     * (e.g. host on another interface or reachable through a routed network).
+     */
+    private fun connectSocket(address: String, port: Int): Socket {
+        val network = networkForTarget(context, address)
+        if (network != null) {
+            val bound = Socket()
+            try {
+                runCatching { network.bindSocket(bound) }
+                bound.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MS)
+                return bound
+            } catch (firstError: Exception) {
+                runCatching { bound.close() }
+                val fallback = Socket()
+                return try {
+                    bindSourceAddress(fallback, address)
+                    fallback.connect(InetSocketAddress(address, port), FALLBACK_TIMEOUT_MS)
+                    fallback
+                } catch (_: Exception) {
+                    runCatching { fallback.close() }
+                    throw firstError
+                }
+            }
+        }
+        val socket = Socket()
+        return try {
+            bindSourceAddress(socket, address)
+            socket.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MS)
+            socket
+        } catch (e: Exception) {
+            runCatching { socket.close() }
+            throw e
+        }
+    }
+
+    private fun openServerSocket(): ServerSocket = runCatching {
+        ServerSocket().apply {
+            reuseAddress = true
+            bind(InetSocketAddress(DEFAULT_HOST_PORT))
+        }
+    }.getOrElse {
+        ServerSocket().apply {
+            reuseAddress = true
+            bind(InetSocketAddress(0))
+        }
+    }
+
+    /** Prefers an IPv4 LAN address over IPv6 link-local addresses NSD may advertise first. */
+    private fun preferredAddress(info: NsdServiceInfo): String? {
+        val candidates: List<InetAddress> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            info.hostAddresses
+        } else {
+            @Suppress("DEPRECATION")
+            listOfNotNull(info.host)
+        }
+        val chosen = candidates.firstOrNull { it is Inet4Address && !it.isLoopbackAddress && !it.isLinkLocalAddress }
+            ?: candidates.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
+            ?: candidates.firstOrNull { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+            ?: candidates.firstOrNull { !it.isLoopbackAddress }
+            ?: return null
+        return chosen.hostAddress
+    }
 
     // -----------------------------------------------------------------------
 
@@ -307,7 +384,13 @@ class LanTransport(private val context: Context) : EndpointTransport {
                 HostPurpose.GAME
             }
 
-        const val CONNECT_TIMEOUT_MS = 8_000
+        fun displayNameOf(serviceName: String?): String {
+            val raw = serviceName.orEmpty()
+            return raw.substringAfter("@ ", missingDelimiterValue = raw).trim().ifBlank { raw }
+        }
+
+        const val CONNECT_TIMEOUT_MS = 5_000
+        const val FALLBACK_TIMEOUT_MS = 5_000
         const val WIFI_LOCK_TAG = "ProLibertateGames:lan"
     }
 }
