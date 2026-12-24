@@ -45,10 +45,22 @@ class DesktopLanTransport : EndpointTransport {
         scope: CoroutineScope,
         purpose: HostPurpose,
     ): Flow<Connection> = callbackFlow {
-        val server = runCatching { ServerSocket(DEFAULT_HOST_PORT) }
-            .getOrElse { ServerSocket(0) }
+        val (server, addresses) = withContext(Dispatchers.IO) {
+            val s = runCatching {
+                ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(DEFAULT_HOST_PORT))
+                }
+            }.getOrElse {
+                ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(0))
+                }
+            }
+            s to localIpv4Addresses()
+        }
         serverSocket = server
-        _endpoint.value = HostEndpoint(localIpv4Addresses(), server.localPort)
+        _endpoint.value = HostEndpoint(addresses, server.localPort)
 
         val mdns = createJmDns()
         val info = ServiceInfo.create(
@@ -65,11 +77,16 @@ class DesktopLanTransport : EndpointTransport {
 
         val acceptJob = scope.launch(Dispatchers.IO) {
             while (isActive && !server.isClosed) {
-                val socket = runCatching { server.accept() }.getOrNull() ?: break
+                val socket = try {
+                    server.accept()
+                } catch (_: Exception) {
+                    if (server.isClosed || !isActive) break else continue
+                }
                 socket.tcpNoDelay = true
                 socket.keepAlive = true
+                val remoteAddr = socket.inetAddress?.hostAddress ?: "unknown"
                 val connection = StreamConnection(
-                    peerId = socket.inetAddress?.hostAddress ?: "unknown",
+                    peerId = "$remoteAddr:${socket.port}",
                     kind = TransportKind.LAN,
                     input = socket.getInputStream(),
                     output = socket.getOutputStream(),
@@ -152,12 +169,34 @@ class DesktopLanTransport : EndpointTransport {
 
     override suspend fun join(host: DiscoveredHost, scope: CoroutineScope): Connection =
         withContext(Dispatchers.IO) {
-            val socket = Socket()
             val source = localIpv4Addresses().firstOrNull { sameSubnet(it, host.address) }
-            if (source != null) {
-                runCatching { socket.bind(InetSocketAddress(InetAddress.getByName(source), 0)) }
+            val socket = if (source != null) {
+                val bound = Socket()
+                try {
+                    runCatching { bound.bind(InetSocketAddress(InetAddress.getByName(source), 0)) }
+                    bound.connect(InetSocketAddress(host.address, host.port), CONNECT_TIMEOUT_MS)
+                    bound
+                } catch (firstError: Exception) {
+                    runCatching { bound.close() }
+                    val fallback = Socket()
+                    try {
+                        fallback.connect(InetSocketAddress(host.address, host.port), CONNECT_TIMEOUT_MS)
+                        fallback
+                    } catch (_: Exception) {
+                        runCatching { fallback.close() }
+                        throw firstError
+                    }
+                }
+            } else {
+                Socket().also { s ->
+                    try {
+                        s.connect(InetSocketAddress(host.address, host.port), CONNECT_TIMEOUT_MS)
+                    } catch (e: Exception) {
+                        runCatching { s.close() }
+                        throw e
+                    }
+                }
             }
-            socket.connect(InetSocketAddress(host.address, host.port), CONNECT_TIMEOUT_MS)
             socket.tcpNoDelay = true
             socket.keepAlive = true
             StreamConnection(

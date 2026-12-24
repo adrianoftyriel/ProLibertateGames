@@ -4,7 +4,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -54,6 +57,7 @@ abstract class LineConnection(
 
     private val writeLock = Mutex()
     private val closed = AtomicFlag(false)
+    private val closedState = MutableStateFlow(false)
 
     /**
      * Whether this end closed the link on purpose, as leaving a game does.
@@ -103,7 +107,19 @@ abstract class LineConnection(
                     when (message) {
                         is Ping -> send(Pong)
                         is Pong -> Unit
-                        else -> _incoming.emit(message)
+                        else -> {
+                            // A fast peer (e.g. a client sending Hello the instant TCP
+                            // connects) can deliver its first message on IoDispatcher
+                            // before the host's lobby coroutine has subscribed to
+                            // incoming. Holding delivery until a collector attaches
+                            // ensures the opening handshake is never silently dropped.
+                            if (_incoming.subscriptionCount.value == 0) {
+                                combine(_incoming.subscriptionCount, closedState) { count, isClosed ->
+                                    count > 0 || isClosed
+                                }.first { it }
+                            }
+                            if (!closed.get()) _incoming.emit(message)
+                        }
                     }
                 }
             } catch (_: Exception) {
@@ -189,6 +205,7 @@ abstract class LineConnection(
     /** Lets go of the link without saying anything about why. */
     protected fun shutdown() {
         if (!closed.compareAndSet(false, true)) return
+        closedState.value = true
         closeLink()
     }
 
