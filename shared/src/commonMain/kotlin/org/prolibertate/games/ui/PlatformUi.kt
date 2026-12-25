@@ -21,3 +21,17 @@ expect fun ConfigureSystemBars(
 )
 
 expect fun tightPlatformTextStyle(): PlatformTextStyle?
+
+/**
+ * Whether [rememberShareText] opens a native system share sheet rather than
+ * copying the text to the clipboard.
+ */
+expect val supportsSystemShareSheet: Boolean
+
+/**
+ * Returns an action that shares plain text via the platform share sheet
+ * (Android chooser, iOS share sheet) or copies it to the clipboard on desktop.
+ * Returns true if the share action succeeded.
+ */
+@Composable
+expect fun rememberShareText(): (subject: String, text: String) -> Boolean

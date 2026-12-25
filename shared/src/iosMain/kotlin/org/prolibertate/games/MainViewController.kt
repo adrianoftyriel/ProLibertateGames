@@ -21,6 +21,8 @@ import org.prolibertate.games.settings.SettingsRepository
 import org.prolibertate.games.settings.YahtzeeStatsRepository
 import org.prolibertate.games.ui.AppEnv
 import org.prolibertate.games.ui.AppRoot
+import org.prolibertate.games.ui.IosShareHandler
+import org.prolibertate.games.ui.iosShareHandler
 import org.prolibertate.games.ui.audio.IosSoundPlayer
 import org.prolibertate.games.ui.theme.ProLibertateTheme
 import org.prolibertate.games.update.IosUpdater
@@ -46,6 +48,14 @@ fun MainViewController(): UIViewController = ComposeUIViewController {
             }
         }
     }
+}
+
+/** Hands an incoming invite URL (`plg://join?...` or `plg-dev://join?...`) to the app. */
+fun handleIncomingUrl(url: String): Boolean = IosApp.env.offerInvite(url)
+
+/** Lets the Swift shell wire up `UIActivityViewController` for native iOS sharing. */
+fun registerShareHandler(handler: IosShareHandler) {
+    iosShareHandler = handler
 }
 
 /**

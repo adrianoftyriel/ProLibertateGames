@@ -22,6 +22,7 @@ case "$channel" in
     plg_channel="production"
     bundle_suffix=""
     display_name="Pro Libertate Games"
+    url_scheme="plg"
     icon="AppIcon"
     short_version="${series}.${build}"
     ;;
@@ -30,6 +31,7 @@ case "$channel" in
     plg_channel="dev"
     bundle_suffix=".dev"
     display_name="PLG DEV"
+    url_scheme="plg-dev"
     icon="AppIconDev"
     short_version="${series}.${build}"
     ;;
@@ -38,6 +40,7 @@ case "$channel" in
     plg_channel=""
     bundle_suffix=".dev"
     display_name="PLG DEV"
+    url_scheme="plg-dev"
     icon="AppIconDev"
     short_version="${series}.0"
     ;;
@@ -54,5 +57,6 @@ echo "PLG_CHANNEL=$plg_channel" >> "$GITHUB_ENV"
   echo "build_number=$build"
   echo "bundle_suffix=$bundle_suffix"
   echo "display_name=$display_name"
+  echo "url_scheme=$url_scheme"
   echo "icon=$icon"
 } >> "$GITHUB_OUTPUT"

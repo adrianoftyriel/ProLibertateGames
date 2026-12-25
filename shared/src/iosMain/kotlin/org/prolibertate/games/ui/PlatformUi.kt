@@ -3,6 +3,7 @@ package org.prolibertate.games.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.PlatformTextStyle
@@ -12,6 +13,7 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
+import platform.UIKit.UIPasteboard
 
 /** iOS has no back button; every screen that needs one draws its own. */
 @Composable
@@ -68,3 +70,26 @@ actual fun ConfigureSystemBars(
 ) = Unit
 
 actual fun tightPlatformTextStyle(): PlatformTextStyle? = null
+
+/** Native iOS share bridge implemented in the Swift shell (`iOSApp.swift`). */
+interface IosShareHandler {
+    fun share(subject: String, text: String): Boolean
+}
+
+internal var iosShareHandler: IosShareHandler? = null
+
+actual val supportsSystemShareSheet: Boolean = true
+
+@Composable
+actual fun rememberShareText(): (subject: String, text: String) -> Boolean =
+    remember {
+        { subject, text ->
+            val handler = iosShareHandler
+            if (handler != null) {
+                handler.share(subject, text)
+            } else {
+                UIPasteboard.generalPasteboard.string = text
+                true
+            }
+        }
+    }

@@ -1,14 +1,17 @@
 package org.prolibertate.games.ui
 
 import android.app.Activity
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.PlatformTextStyle
@@ -72,3 +75,23 @@ actual fun ConfigureSystemBars(
 
 actual fun tightPlatformTextStyle(): PlatformTextStyle? =
     PlatformTextStyle(includeFontPadding = false)
+
+actual val supportsSystemShareSheet: Boolean = true
+
+@Composable
+actual fun rememberShareText(): (subject: String, text: String) -> Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        { subject, text ->
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                if (subject.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            val chooser = Intent.createChooser(send, subject.ifBlank { null }).apply {
+                if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(chooser) }.isSuccess
+        }
+    }
+}

@@ -57,6 +57,7 @@ fun main(args: Array<String>) {
     val peerId = loadOrCreatePeerId(dataDir)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val env = buildAppEnv(dataDir, peerId, scope, withAudio = true)
+    args.firstOrNull { env.offerInvite(it) }
 
     application {
         val backDispatcher = remember { DesktopBackDispatcher() }

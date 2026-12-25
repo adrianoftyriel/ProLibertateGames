@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join a Game — Pro Libertate Games</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f3ea;
+    --surface: #ffffff;
+    --surface-border: #d8cfc0;
+    --ink: #1b1b1b;
+    --muted: #5c5449;
+    --emerald: #1e4d2b;
+    --emerald-hover: #163a20;
+    --gold: #c9a227;
+    --gold-ink: #1b1b1b;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121613;
+      --surface: #1b221d;
+      --surface-border: #2f3b32;
+      --ink: #f3eee4;
+      --muted: #b0a899;
+      --emerald: #2b6b3c;
+      --emerald-hover: #358249;
+      --gold: #e0b83d;
+      --gold-ink: #151515;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+  }
+  .tartan-bar {
+    height: 10px;
+    width: 100%;
+    background: repeating-linear-gradient(
+      90deg,
+      #8b1e24 0 28px,
+      #1b1b1b 28px 34px,
+      #c9a227 34px 37px,
+      #1b1b1b 37px 43px,
+      #1e4d2b 43px 68px,
+      #1b1b1b 68px 74px,
+      #c9a227 74px 77px,
+      #1b1b1b 77px 83px
+    );
+    border-bottom: 1.5px solid var(--gold);
+  }
+  main {
+    max-width: 34rem;
+    margin: 2.5rem auto;
+    padding: 0 1.25rem;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .crest {
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+  }
+  h1 {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.55rem;
+  }
+  .subtitle {
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+    font-size: 0.94rem;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: 0.85rem;
+    padding: 1.3rem 1.25rem;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  }
+  .card h2 {
+    margin: 0 0 0.35rem;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.25rem;
+  }
+  .meta {
+    margin: 0 0 1rem;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 1rem 0;
+  }
+  a.btn, button.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.65rem 1.15rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+    transition: background-color 0.15s ease;
+  }
+  .btn-primary {
+    background: var(--emerald);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--emerald-hover); }
+  .btn-dev {
+    background: var(--gold);
+    color: var(--gold-ink);
+  }
+  .btn-dev:hover { filter: brightness(0.95); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--surface-border);
+  }
+  .btn-secondary:hover {
+    background: color-mix(in srgb, var(--surface) 75%, var(--gold) 12%);
+  }
+  .address-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--bg) 75%, var(--surface) 25%);
+    border: 1px solid var(--surface-border);
+    margin: 0.75rem 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.98rem;
+    word-break: break-all;
+  }
+  .hint {
+    margin: 0.85rem 0 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .footer-link {
+    display: inline-block;
+    margin-top: 1.25rem;
+    color: var(--emerald);
+    font-weight: 600;
+    text-decoration: none;
+    font-size: 0.93rem;
+  }
+  .footer-link:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="tartan-bar" aria-hidden="true"></div>
+<main>
+  <header>
+    <svg class="crest" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M12,10 L52,10 L52,31 C52,44 39,53 32,57 C25,53 12,44 12,31 Z" fill="#141414" stroke="#f2c518" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M16,14 L48,14 L48,30.5 C48,41 37.5,48.5 32,52 C26.5,48.5 16,41 16,30.5 Z" fill="none" stroke="rgba(242,197,24,0.6)" stroke-width="1"/>
+      <path d="M21,21 L43,41 M43,21 L21,41" fill="none" stroke="#f7efd8" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M32,19 L35.5,27.5 L44,31 L35.5,34.5 L32,43 L28.5,34.5 L20,31 L28.5,27.5 Z" fill="#f2c518"/>
+      <path d="M32,26.5 L36.5,31 L32,35.5 L27.5,31 Z" fill="#141414"/>
+    </svg>
+    <div>
+      <h1>Pro Libertate Games</h1>
+      <p class="subtitle">Multiplayer game invite</p>
+    </div>
+  </header>
+
+  <section class="card" id="invite-card">
+    <h2 id="headline">Join a multiplayer game</h2>
+    <p class="meta" id="meta"></p>
+
+    <div class="actions" id="primary-actions" hidden>
+      <a class="btn btn-primary" id="open-app" href="#">Open in Pro Libertate Games</a>
+    </div>
+
+    <div class="address-box" id="address-row" hidden>
+      <span id="address-text"></span>
+      <button type="button" class="btn btn-secondary" id="copy-btn">Copy</button>
+    </div>
+
+    <p class="hint" id="hint">
+      Make sure both devices are on the same Wi-Fi network or hotspot, then tap the button above or paste the address into <strong>Join a game</strong>.
+    </p>
+  </section>
+
+  <a class="footer-link" id="download-link" href="../">Don’t have Pro Libertate Games yet? Download it here →</a>
+</main>
+<script>
+const GAME_TITLES = {
+  euchre: "Euchre",
+  kaiser: "Kaiser",
+  president: "President",
+  golf: "Golf",
+  wizard: "Wizard",
+  crazy8s: "Crazy 8s",
+  cribbage: "Cribbage",
+  hearts: "Hearts",
+  yahtzee: "Yahtzee",
+  sequence: "Sequence",
+  mastermind: "Mastermind",
+  backgammon: "Backgammon",
+  chess: "Chess",
+  checkers: "Checkers",
+  tayu: "Ta Yü",
+  morris: "Nine Men’s Morris",
+  pirates: "Pirates and Bulgars",
+  catan: "Katan",
+};
+
+const params = new URLSearchParams(location.search);
+const rawHost = (params.get("host") || params.get("h") || "").trim();
+const rawPort = (params.get("port") || params.get("p") || "").trim();
+const gameId = (params.get("game") || params.get("g") || "").trim();
+const hostName = (params.get("by") || params.get("hostName") || "").trim();
+const isDev = params.get("dev") === "1";
+
+const headline = document.getElementById("headline");
+const meta = document.getElementById("meta");
+const primaryActions = document.getElementById("primary-actions");
+const openApp = document.getElementById("open-app");
+const addressRow = document.getElementById("address-row");
+const addressText = document.getElementById("address-text");
+const copyBtn = document.getElementById("copy-btn");
+const hint = document.getElementById("hint");
+
+const validHost = rawHost.length > 0 && !/\s/.test(rawHost);
+const portNum = rawPort ? Number(rawPort) : 47654;
+const validPort = Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535;
+
+if (!validHost || !validPort) {
+  headline.textContent = "Invalid invite link";
+  meta.textContent = "This link doesn’t include a valid game address. Ask the host to share a fresh invite from their lobby.";
+  hint.hidden = true;
+} else {
+  const gameTitle = GAME_TITLES[gameId] || "";
+  if (hostName && gameTitle) {
+    headline.textContent = `Join ${hostName}’s game of ${gameTitle}`;
+  } else if (gameTitle) {
+    headline.textContent = `Join a game of ${gameTitle}`;
+  } else if (hostName) {
+    headline.textContent = `Join ${hostName}’s game`;
+  }
+
+  const displayAddress = portNum === 47654 ? rawHost : `${rawHost}:${portNum}`;
+  meta.textContent = isDev
+    ? "Hosted on Pro Libertate Games DEV"
+    : "Hosted on Pro Libertate Games";
+
+  const deepParams = new URLSearchParams();
+  deepParams.set("host", rawHost);
+  if (portNum !== 47654) deepParams.set("port", String(portNum));
+  if (gameId) deepParams.set("game", gameId);
+  if (hostName) deepParams.set("by", hostName);
+
+  const scheme = isDev ? "plg-dev" : "plg";
+  openApp.href = `${scheme}://join?${deepParams.toString()}`;
+  if (isDev) {
+    openApp.textContent = "Open in Pro Libertate Games DEV";
+    openApp.className = "btn btn-dev";
+  }
+  primaryActions.hidden = false;
+
+  addressText.textContent = displayAddress;
+  addressRow.hidden = false;
+
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(displayAddress);
+      copyBtn.textContent = "Copied";
+      setTimeout(() => { copyBtn.textContent = "Copy"; }, 1800);
+    } catch {
+      copyBtn.textContent = "Copy failed";
+    }
+  });
+}
+</script>
+</body>
+</html>
