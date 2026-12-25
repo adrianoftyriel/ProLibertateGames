@@ -10,6 +10,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.prolibertate.games.game.engine.AiDifficulty
 import org.prolibertate.games.game.engine.PlayerKind
@@ -56,6 +58,7 @@ class LobbyController(
     private val connections = linkedMapOf<String, Connection>()
     private var clientLink: Connection? = null
     private var clientJob: Job? = null
+    private var joinJob: Job? = null
     private val jobs = mutableListOf<Job>()
 
     /**
@@ -316,7 +319,8 @@ class LobbyController(
     }
 
     fun join(host: DiscoveredHost, displayName: String, peerId: String) {
-        jobs += scope.launch {
+        joinJob?.cancel()
+        joinJob = scope.launch {
             _state.value = _state.value.copy(message = AppText.get(Str.net_connecting_to, host.name))
             joinedHost = host
             joinedName = displayName
@@ -338,51 +342,89 @@ class LobbyController(
      * Starts reading [connection] as this device's way to the host, and
      * introduces itself on it.
      *
+     * [Hello] is sent from inside [onSubscription] so the reply cannot arrive
+     * before this collector is attached, and retried until the host answers in
+     * case the host had not yet attached its lobby collector when TCP accepted.
+     *
      * Any previous reader is stopped first: collecting a connection's messages
      * never ends on its own, so a link that has been replaced would otherwise
      * leave its collector behind writing into the same lobby state.
      */
     private suspend fun attachClientLink(connection: Connection) {
         clientJob?.cancel()
+        clientLink?.let { old -> if (old !== connection) runCatching { old.close() } }
         clientLink = connection
+        val hello = Hello(peerId = joinedPeerId, displayName = joinedName)
         clientJob = scope.launch {
-            connection.incoming.collect { message ->
-                when (message) {
-                    is Welcome -> _state.value = if (message.accepted) {
-                        _state.value.copy(
-                            connected = true,
-                            gameId = message.gameId,
-                            hostName = message.hostName,
-                            message = AppText.get(Str.net_joined_waiting, message.hostName),
-                        )
-                    } else {
-                        _state.value.copy(message = message.reason?.let { localizedReason(it) } ?: AppText.get(Str.net_host_declined))
-                    }
-
-                    is LobbyUpdate -> _state.value = _state.value.copy(
-                        seats = message.seats,
-                        gameId = message.gameId,
-                        optionsJson = message.optionsJson,
-                        hostName = message.hostName,
+            var welcomed = false
+            val retryJob = launch {
+                var tries = 0
+                while (isActive && !welcomed && connection.isOpen && tries++ < HELLO_TRIES) {
+                    delay(HELLO_RETRY_MILLIS)
+                    if (!welcomed && connection.isOpen) connection.send(hello)
+                }
+                if (!welcomed && connection.isOpen && isActive) {
+                    _state.value = _state.value.copy(
+                        message = AppText.get(Str.net_connect_failed, "timed out waiting for host"),
                     )
-
-                    is StartGame -> _state.value = _state.value.copy(started = message.config)
-
-                    is Bye -> {
-                        _state.value =
-                            _state.value.copy(connected = false, message = AppText.get(Str.net_host_left))
-                        // A link that has gone is worth replacing while there is
-                        // still a table to come back to. In its own job, because
-                        // taking the new link into use stops this one.
-                        if (rebinder != null) jobs += scope.launch { reconnect() }
-                    }
-
-                    else -> Unit
+                    connection.close()
                 }
             }
-        }
+            try {
+                connection.incoming
+                    .onSubscription { connection.send(hello) }
+                    .collect { message ->
+                        when (message) {
+                            is Welcome -> {
+                                welcomed = true
+                                retryJob.cancel()
+                                _state.value = if (message.accepted) {
+                                    _state.value.copy(
+                                        connected = true,
+                                        gameId = message.gameId,
+                                        hostName = message.hostName,
+                                        message = AppText.get(Str.net_joined_waiting, message.hostName),
+                                    )
+                                } else {
+                                    _state.value.copy(message = message.reason?.let { localizedReason(it) } ?: AppText.get(Str.net_host_declined))
+                                }
+                            }
 
-        connection.send(Hello(peerId = joinedPeerId, displayName = joinedName))
+                            is LobbyUpdate -> {
+                                welcomed = true
+                                retryJob.cancel()
+                                _state.value = _state.value.copy(
+                                    seats = message.seats,
+                                    gameId = message.gameId,
+                                    optionsJson = message.optionsJson,
+                                    hostName = message.hostName,
+                                )
+                            }
+
+                            is StartGame -> {
+                                welcomed = true
+                                retryJob.cancel()
+                                _state.value = _state.value.copy(started = message.config)
+                            }
+
+                            is Bye -> {
+                                welcomed = true
+                                retryJob.cancel()
+                                _state.value =
+                                    _state.value.copy(connected = false, message = AppText.get(Str.net_host_left))
+                                // A link that has gone is worth replacing while there is
+                                // still a table to come back to. In its own job, because
+                                // taking the new link into use stops this one.
+                                if (rebinder != null) jobs += scope.launch { reconnect() }
+                            }
+
+                            else -> Unit
+                        }
+                    }
+            } finally {
+                retryJob.cancel()
+            }
+        }
     }
 
     /**
@@ -442,6 +484,8 @@ class LobbyController(
     }
 
     fun stop() {
+        joinJob?.cancel()
+        joinJob = null
         jobs.forEach { it.cancel() }
         jobs.clear()
         clientJob?.cancel()
@@ -467,6 +511,8 @@ class LobbyController(
          */
         const val RECONNECT_ATTEMPTS = 4
         const val RECONNECT_BACKOFF_MILLIS = 750L
+        const val HELLO_RETRY_MILLIS = 500L
+        const val HELLO_TRIES = 12
     }
 }
 

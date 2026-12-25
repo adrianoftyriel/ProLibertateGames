@@ -79,7 +79,7 @@ class IosLanTransport : EndpointTransport {
                 } catch (_: Exception) {
                     break
                 } ?: continue
-                trySend(SocketConnection(peerId = accepted.address, fd = accepted.fd, scope = scope))
+                trySend(SocketConnection(peerId = "${accepted.address}:${accepted.fd}", fd = accepted.fd, scope = scope))
             }
         }
         acceptJob.invokeOnCompletion { closeListener() }
