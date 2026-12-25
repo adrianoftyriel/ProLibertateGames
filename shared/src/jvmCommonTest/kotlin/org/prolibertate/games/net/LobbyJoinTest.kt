@@ -170,6 +170,45 @@ class LobbyJoinTest {
     }
 
     @Test
+    fun `LobbyController joins a hosted game from a shared invite message`() = runBlocking {
+        val hostScope = newScope()
+        val guestScope = newScope()
+        val hostLobby = LobbyController(LoopbackLanTransport(), hostScope)
+        val guestLobby = LobbyController(LoopbackLanTransport(), guestScope)
+        closeables += { hostLobby.stop() }
+        closeables += { guestLobby.stop() }
+
+        hostLobby.startHosting(
+            gameId = GameCatalog.CATAN,
+            optionsJson = "{}",
+            hostName = "Alice",
+            seatCount = 3,
+            teamOf = { it },
+        )
+        val endpoint = withTimeout(3_000) {
+            hostLobby.state.first { it.endpoint != null }.endpoint!!
+        }
+
+        val invite = GameInvite(
+            address = "127.0.0.1",
+            port = endpoint.port,
+            gameId = GameCatalog.CATAN,
+            hostName = "Alice",
+        )
+        val sharedText = formatInviteShareText(invite, gameTitle = "Katan", devBuild = false)
+
+        guestLobby.joinAt(sharedText, displayName = "Bob", peerId = "guest-device-2")
+
+        val guestState = withTimeout(4_000) {
+            guestLobby.state.first { it.connected && it.seats.any { s -> s.deviceId == "guest-device-2" } }
+        }
+        assertTrue(guestState.connected)
+        assertFalse(guestState.connecting)
+        assertEquals(GameCatalog.CATAN, guestState.gameId)
+        assertEquals("Alice", guestState.hostName)
+    }
+
+    @Test
     fun `isReachableLanInterface excludes VPN, cellular, p2p and container bridges`() {
         assertTrue(isReachableLanInterface("wlan0"))
         assertTrue(isReachableLanInterface("swlan0"))

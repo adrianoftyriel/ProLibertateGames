@@ -32,10 +32,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,10 +61,13 @@ import kotlinx.coroutines.delay
 import org.prolibertate.games.game.GameCatalog
 import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.game.engine.TableConfig
+import org.prolibertate.games.net.GameInvite
 import org.prolibertate.games.net.LobbyController
+import org.prolibertate.games.net.formatInviteShareText
+import org.prolibertate.games.net.formatInviteSubject
 import org.prolibertate.games.net.seatForDevice
 import org.prolibertate.games.ui.theme.IconBadge
-import org.prolibertate.games.ui.theme.TeamColours
+import org.prolibertate.games.ui.theme.iconRes
 import org.prolibertate.games.platform.currentTimeMillis
 
 /**
@@ -80,6 +85,14 @@ fun LobbyScreen(
     onStart: (TableConfig, Boolean, Int) -> Unit,
 ) {
     val state by env.lobby.state.collectAsState()
+    val shareText = rememberShareText()
+    var inviteCopied by remember { mutableStateOf(false) }
+    LaunchedEffect(inviteCopied) {
+        if (inviteCopied) {
+            delay(2_000L)
+            inviteCopied = false
+        }
+    }
 
     LaunchedEffect(route) {
         if (route.hosting) {
@@ -96,6 +109,9 @@ fun LobbyScreen(
             )
         } else {
             env.lobby.startDiscovery()
+            route.invite?.let { invite ->
+                env.lobby.joinInvite(invite, playerName, env.peerId)
+            }
         }
     }
 
@@ -111,9 +127,49 @@ fun LobbyScreen(
         onStart(config, route.hosting, seat)
     }
 
+    val hostGameTitle = remember(route.gameId) { GameCatalog.byId(route.gameId)?.title }
+    val hostInvite = if (route.hosting) {
+        state.endpoint?.let { ep ->
+            ep.addresses.firstOrNull()?.let { addr ->
+                GameInvite(
+                    address = addr,
+                    port = ep.port,
+                    gameId = route.gameId.takeIf { it.isNotBlank() },
+                    hostName = state.hostName.ifBlank { playerName },
+                )
+            }
+        }
+    } else {
+        null
+    }
+    val onShareInvite: () -> Unit = {
+        hostInvite?.let { invite ->
+            val subject = formatInviteSubject(hostGameTitle)
+            val body = formatInviteShareText(invite, hostGameTitle)
+            if (shareText(subject, body) && !supportsSystemShareSheet) {
+                inviteCopied = true
+            }
+        }
+    }
+
     val title = stringResource(if (route.hosting) Str.lobby_title_hosting else Str.lobby_title_join)
 
-    ScreenScaffold(title = title, onBack = onBack) { modifier ->
+    ScreenScaffold(
+        title = title,
+        onBack = onBack,
+        actions = {
+            if (route.hosting && hostInvite != null) {
+                IconButton(onClick = onShareInvite) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_ui_share),
+                        contentDescription = stringResource(
+                            if (supportsSystemShareSheet) Str.lobby_share_invite else Str.lobby_copy_invite,
+                        ),
+                    )
+                }
+            }
+        },
+    ) { modifier ->
         // Scrolls rather than filling: a lazy list here took the whole screen
         // and pushed the Start button — and now the address to type in — off
         // the bottom of it. There are never more than a handful of rows.
@@ -155,9 +211,16 @@ fun LobbyScreen(
 
             if (route.hosting) {
                 val teamBased = GameCatalog.byId(route.gameId)?.teamBased == true
-                HostingBody(env.lobby, state, teamBased)
+                HostingBody(
+                    lobby = env.lobby,
+                    state = state,
+                    teamBased = teamBased,
+                    invite = hostInvite,
+                    inviteCopied = inviteCopied,
+                    onShareInvite = onShareInvite,
+                )
             } else {
-                JoiningBody(env, state, playerName)
+                JoiningBody(env, state, playerName, route.invite)
             }
         }
     }
@@ -168,6 +231,9 @@ private fun HostingBody(
     lobby: LobbyController,
     state: LobbyController.State,
     teamBased: Boolean,
+    invite: GameInvite?,
+    inviteCopied: Boolean,
+    onShareInvite: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
@@ -220,6 +286,28 @@ private fun HostingBody(
                             painter = painterResource(Res.drawable.ic_ui_copy),
                             contentDescription = stringResource(Str.lobby_copy_address),
                             tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                if (invite != null) {
+                    FilledTonalButton(
+                        onClick = onShareInvite,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_ui_share),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            stringResource(
+                                when {
+                                    inviteCopied -> Str.lobby_invite_copied
+                                    supportsSystemShareSheet -> Str.lobby_share_invite
+                                    else -> Str.lobby_copy_invite
+                                },
+                            ),
                         )
                     }
                 }
@@ -350,7 +438,172 @@ private fun JoiningBody(
     env: AppEnv,
     state: LobbyController.State,
     playerName: String,
+    invite: GameInvite?,
 ) {
+    if (invite != null) {
+        val resolvedGame = (state.gameId?.takeIf { it.isNotBlank() } ?: invite.gameId)
+            ?.let { GameCatalog.byId(it) }
+        val resolvedHost = state.hostName.takeIf { it.isNotBlank() } ?: invite.hostName
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    IconBadge(
+                        iconRes = resolvedGame?.iconRes() ?: Res.drawable.ic_ui_wifi,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (resolvedGame != null) {
+                                stringResource(Str.lobby_invite_banner_title, resolvedGame.title)
+                            } else {
+                                stringResource(Str.lobby_invite_banner_generic)
+                            },
+                            fontWeight = FontWeight.Bold,
+                        )
+                        val detail = listOfNotNull(
+                            resolvedHost?.let { stringResource(Str.lobby_invite_hosted_by, it) },
+                            invite.addressText(),
+                        ).joinToString(" · ")
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (state.connecting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                }
+                if (!state.connecting && !state.connected) {
+                    OutlinedButton(
+                        onClick = { env.lobby.joinInvite(invite, playerName, env.peerId) },
+                    ) {
+                        Text(stringResource(Str.lobby_invite_retry))
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.connected && state.seats.isNotEmpty()) {
+        val teamBased = state.gameId?.let { GameCatalog.byId(it)?.teamBased } == true
+        Text(stringResource(Str.lobby_seats), fontWeight = FontWeight.Bold)
+        state.seats.forEach { slot ->
+            val isSelf = slot.deviceId == env.peerId
+            val (roleIcon, badgeBg, badgeFg) = when {
+                slot.seat == 0 -> Triple(
+                    Res.drawable.ic_ui_crown,
+                    MaterialTheme.colorScheme.tertiaryContainer,
+                    MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+                slot.kind == PlayerKind.HUMAN_REMOTE -> Triple(
+                    Res.drawable.ic_ui_person,
+                    MaterialTheme.colorScheme.primaryContainer,
+                    MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                else -> Triple(
+                    Res.drawable.ic_ui_bot,
+                    MaterialTheme.colorScheme.surfaceVariant,
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    IconBadge(
+                        iconRes = roleIcon,
+                        containerColor = badgeBg,
+                        contentColor = badgeFg,
+                        size = 38.dp,
+                        iconSize = 20.dp,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        val colour = seatColourFor(state.gameId.orEmpty(), slot.seat, slot.team)
+                        val named = !isUnnamedSeat(slot.name)
+                        if (teamBased) {
+                            Text(seatNameText(slot.name, colour), fontWeight = FontWeight.SemiBold)
+                        } else {
+                            ColourChip(
+                                colour = colour,
+                                text = seatNameText(slot.name, colour),
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = when {
+                                    isSelf -> stringResource(Str.lobby_kind_you)
+                                    slot.seat == 0 || slot.kind == PlayerKind.HUMAN_REMOTE ->
+                                        stringResource(Str.lobby_kind_joined)
+                                    else -> stringResource(Str.lobby_kind_computer)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (teamBased) {
+                                Text(
+                                    text = "·",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                ColourDot(colour, size = 10.dp)
+                                Text(
+                                    text = colour.teamLabelText(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else if (named) {
+                                Text(
+                                    text = "·",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = colour.nameText(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val discovered = state.discovered
 
     if (discovered.isEmpty()) {
@@ -428,23 +681,23 @@ private fun JoiningBody(
     }
 
     HorizontalDivider()
-    ManualJoin(env, playerName)
+    ManualJoin(env, playerName, invite)
 }
 
 /**
- * Joining by address.
+ * Joining by address or pasted invite link.
  *
  * Always offered rather than kept for when discovery has failed, because over a
  * phone's hotspot discovery does not fail loudly — it just never finds
  * anything, and a screen that only says "no games found" gives no way forward.
  */
 @Composable
-private fun ManualJoin(env: AppEnv, playerName: String) {
-    var typed by remember { mutableStateOf("") }
+private fun ManualJoin(env: AppEnv, playerName: String, invite: GameInvite?) {
+    var typed by remember(invite) { mutableStateOf(invite?.addressText().orEmpty()) }
 
-    Text(stringResource(Str.lobby_join_by_address), fontWeight = FontWeight.Bold)
+    Text(stringResource(Str.lobby_join_by_address_or_invite), fontWeight = FontWeight.Bold)
     Text(
-        text = stringResource(Str.lobby_join_by_address_hint),
+        text = stringResource(Str.lobby_join_by_address_or_invite_hint),
         style = MaterialTheme.typography.bodySmall,
     )
     Row(

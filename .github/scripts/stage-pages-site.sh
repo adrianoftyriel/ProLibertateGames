@@ -22,8 +22,9 @@ limit=$((25 * 1024 * 1024)) # Cloudflare Pages: 25 MiB per file
 case "$channel" in prod) other=dev ;; dev) other=prod ;; *) echo "bad channel: $channel" >&2; exit 2 ;; esac
 
 rm -rf "$out"
-mkdir -p "$out/$channel" "$out/$other"
+mkdir -p "$out/$channel" "$out/$other" "$out/join"
 cp site/index.html site/404.html site/_headers "$out/"
+cp site/join/index.html "$out/join/"
 
 name="$(basename "$apk")"
 cp "$apk" "$out/$channel/$name"

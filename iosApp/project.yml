@@ -21,6 +21,7 @@ settings:
     # PLG_CHANNEL; ios.yml overrides these three for a production build.
     PLG_BUNDLE_SUFFIX: ".dev"
     PLG_DISPLAY_NAME: "PLG DEV"
+    PLG_URL_SCHEME: "plg-dev"
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDev
 
 targets:

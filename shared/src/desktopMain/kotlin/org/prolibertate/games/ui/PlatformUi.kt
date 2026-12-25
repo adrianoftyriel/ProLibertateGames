@@ -7,6 +7,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
 
 class DesktopBackDispatcher {
@@ -91,3 +93,15 @@ actual fun ConfigureSystemBars(
 ) = Unit
 
 actual fun tightPlatformTextStyle(): PlatformTextStyle? = null
+
+actual val supportsSystemShareSheet: Boolean = false
+
+@Composable
+actual fun rememberShareText(): (subject: String, text: String) -> Boolean {
+    val clipboard = LocalClipboardManager.current
+    return remember(clipboard) {
+        { _, text ->
+            runCatching { clipboard.setText(AnnotatedString(text)) }.isSuccess
+        }
+    }
+}

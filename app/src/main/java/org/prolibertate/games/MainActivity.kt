@@ -1,6 +1,7 @@
 package org.prolibertate.games
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings as AndroidSettings
 import androidx.activity.ComponentActivity
@@ -60,6 +61,8 @@ class MainActivity : ComponentActivity() {
             soundPlayer = AndroidSoundPlayer(applicationContext),
         )
 
+        handleInviteIntent(intent)
+
         setContent {
             // Nothing is drawn until the stored language is known, so the app
             // never flashes the wrong one; the window background (the splash
@@ -85,6 +88,19 @@ class MainActivity : ComponentActivity() {
             AndroidSettings.Secure.getString(contentResolver, AndroidSettings.Secure.ANDROID_ID)
         }.getOrNull()
         return androidId ?: UUID.randomUUID().toString()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleInviteIntent(intent)
+    }
+
+    private fun handleInviteIntent(intent: Intent?) {
+        val raw = intent?.dataString ?: return
+        if (::env.isInitialized) {
+            env.offerInvite(raw)
+        }
     }
 
     override fun onDestroy() {

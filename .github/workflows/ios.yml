@@ -82,6 +82,7 @@ jobs:
             CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build_number }}" \
             PLG_BUNDLE_SUFFIX="${{ steps.version.outputs.bundle_suffix }}" \
             PLG_DISPLAY_NAME="${{ steps.version.outputs.display_name }}" \
+            PLG_URL_SCHEME="${{ steps.version.outputs.url_scheme }}" \
             ASSETCATALOG_COMPILER_APPICON_NAME="${{ steps.version.outputs.icon }}" \
             build
 
