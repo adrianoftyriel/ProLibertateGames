@@ -54,6 +54,7 @@ fun moveSoundCueForGame(gameId: String): SoundCue = when (gameId) {
     GameCatalog.GOLF,
     GameCatalog.WIZARD,
     GameCatalog.CRAZY_EIGHTS,
+    GameCatalog.CORONATION,
     GameCatalog.CRIBBAGE,
     GameCatalog.HEARTS,
     GameCatalog.KLONDIKE,

@@ -57,6 +57,7 @@ import org.prolibertate.games.game.engine.TableConfig
 import org.prolibertate.games.game.backgammon.BackgammonOptions
 import org.prolibertate.games.game.checkers.CheckersOptions
 import org.prolibertate.games.game.chess.ChessOptions
+import org.prolibertate.games.game.coronation.CoronationOptions
 import org.prolibertate.games.game.crazyeights.CrazyEightsOptions
 import org.prolibertate.games.game.cribbage.CribbageOptions
 import org.prolibertate.games.game.euchre.EuchreOptions
@@ -120,6 +121,7 @@ fun GameSetupScreen(
     var golf by remember { mutableStateOf(GolfOptions()) }
     var kaiser by remember { mutableStateOf(KaiserOptions()) }
     var crazyEights by remember { mutableStateOf(CrazyEightsOptions()) }
+    var coronation by remember { mutableStateOf(CoronationOptions()) }
     var cribbage by remember { mutableStateOf(CribbageOptions()) }
     var wizard by remember { mutableStateOf(WizardOptions()) }
     var chess by remember { mutableStateOf(ChessOptions()) }
@@ -153,6 +155,7 @@ fun GameSetupScreen(
         GameCatalog.GOLF -> setupJson.encodeToString(golf)
         GameCatalog.KAISER -> setupJson.encodeToString(kaiser)
         GameCatalog.CRAZY_EIGHTS -> setupJson.encodeToString(crazyEights)
+        GameCatalog.CORONATION -> setupJson.encodeToString(coronation)
         GameCatalog.CRIBBAGE -> setupJson.encodeToString(cribbage)
         GameCatalog.WIZARD -> setupJson.encodeToString(wizard)
         GameCatalog.CHESS -> setupJson.encodeToString(chess)
@@ -221,6 +224,8 @@ fun GameSetupScreen(
                 GameCatalog.CRAZY_EIGHTS -> CrazyEightsOptionsEditor(crazyEights) {
                     crazyEights = it
                 }
+
+                GameCatalog.CORONATION -> CoronationOptionsEditor(coronation) { coronation = it }
 
                 GameCatalog.CRIBBAGE -> CribbageOptionsEditor(cribbage) { cribbage = it }
 
@@ -389,6 +394,9 @@ fun seatCountFor(gameId: String, optionsJson: String): Int {
 
             GameCatalog.CRAZY_EIGHTS ->
                 setupJson.decodeFromString<CrazyEightsOptions>(optionsJson).playerCount
+
+            GameCatalog.CORONATION ->
+                setupJson.decodeFromString<CoronationOptions>(optionsJson).playerCount
 
             GameCatalog.CRIBBAGE ->
                 setupJson.decodeFromString<CribbageOptions>(optionsJson).playerCount
@@ -849,6 +857,32 @@ private fun CrazyEightsOptionsEditor(
         )
         Text(
             text = stringResource(Str.setup_crazy8_note),
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@Composable
+private fun CoronationOptionsEditor(
+    options: CoronationOptions,
+    onChange: (CoronationOptions) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChipRow(
+            label = stringResource(Str.setup_label_players),
+            values = listOf(2, 3, 4, 5, 6, 7),
+            selected = options.playerCount,
+            display = { "$it" },
+            onSelect = { onChange(options.copy(playerCount = it)) },
+        )
+        ToggleRow(
+            title = stringResource(Str.setup_coronation_tiebreak),
+            subtitle = stringResource(Str.setup_coronation_tiebreak_sub),
+            checked = options.tieBreakerRound,
+            onChange = { onChange(options.copy(tieBreakerRound = it)) },
+        )
+        Text(
+            text = stringResource(Str.setup_coronation_note),
             style = MaterialTheme.typography.bodySmall,
         )
     }

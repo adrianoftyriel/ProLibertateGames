@@ -222,4 +222,45 @@
         <item quantity="one">Allez-vous remporter le pli (%1$d en jeu) ?</item>
         <item quantity="other">Combien des %1$d plis allez-vous remporter ?</item>
     </plurals>
+    <string name="cardsa_title_coronation">Couronnement</string>
+    <string name="cardsa_cor_tiebreaker_round">Manche de départage</string>
+    <string name="cardsa_cor_wild_num">Atouts : %1$d &amp; jokers</string>
+    <string name="cardsa_cor_wild_jacks">Atouts : valets &amp; jokers</string>
+    <string name="cardsa_cor_wild_queens">Atouts : dames &amp; jokers</string>
+    <string name="cardsa_cor_wild_kings">Atouts : rois &amp; jokers</string>
+    <string name="cardsa_cor_your_score">Votre score : %1$d</string>
+    <string name="cardsa_cor_out">SORTI</string>
+    <string name="cardsa_cor_points">%1$d pts</string>
+    <string name="cardsa_cor_draw_prompt">À vous : piochez ou prenez la défausse du dessus</string>
+    <string name="cardsa_cor_draw_stock">Piocher</string>
+    <string name="cardsa_cor_take_card">Prendre %1$s</string>
+    <string name="cardsa_cor_tap_to_discard">Touchez une carte pour la défausser</string>
+    <string name="cardsa_cor_discard_card">Défausser %1$s</string>
+    <string name="cardsa_cor_go_out">Sortir ! (Défausser %1$s)</string>
+    <string name="cardsa_cor_discard_only">Seulement défausser</string>
+    <string name="cardsa_cor_can_go_out">Vous pouvez sortir !</string>
+    <string name="cardsa_cor_go_badge">OK</string>
+    <string name="cardsa_cor_lay_down_discard">Poser et défausser %1$s</string>
+    <string name="cardsa_cor_sort_label">Tri</string>
+    <string name="cardsa_cor_sort_melds">Combinaisons</string>
+    <string name="cardsa_cor_sort_rank">Valeur</string>
+    <string name="cardsa_cor_sort_suit">Couleur</string>
+    <string name="cardsa_cor_final_you">Vous êtes sorti ! Les autres jouent un dernier tour.</string>
+    <string name="cardsa_cor_final_other">%1$s est sorti : les autres jouent un dernier tour.</string>
+    <string name="cardsa_cor_laid_down">Posées</string>
+    <string name="cardsa_cor_unused">Restantes</string>
+    <string name="cardsa_cor_called">Personne n\'est sorti : la pioche est vide et la manche est arrêtée.</string>
+    <string name="cardsa_cor_round_points">+%1$d</string>
+    <string name="cardsa_cor_total">Total %1$d</string>
+    <string name="cardsa_cor_deal_tiebreaker">Distribuer le départage</string>
+    <string name="cardsa_cor_you_win">Vous remportez la couronne !</string>
+    <string name="cardsa_cor_seat_wins">%1$s remporte la couronne !</string>
+    <string name="cardsa_cor_shared">La couronne est partagée.</string>
+    <string name="cardsa_cor_your_hand">Votre main</string>
+    <string name="cardsa_cor_on_table">Sur la table</string>
+    <plurals name="cardsa_cor_lay_down_preview">
+        <item quantity="one">Poser %1$d combinaison · %2$d pts</item>
+        <item quantity="other">Poser %1$d combinaisons · %2$d pts</item>
+    </plurals>
+    <string name="cardsa_cor_no_melds_preview">Aucune combinaison · %1$d pts</string>
 </resources>

@@ -234,6 +234,11 @@
         <item quantity="one">%1$d turn back</item>
         <item quantity="other">%1$d turns back</item>
     </plurals>
+    <string name="catalog_coronation_title">Coronation</string>
+    <string name="catalog_coronation_blurb">Five-suit rummy over eleven rounds. A new rank is wild each time. Lowest score wins.</string>
+    <string name="setup_coronation_tiebreak">Tie-breaker round</string>
+    <string name="setup_coronation_tiebreak_sub">If the lowest scores tie after round 11, the tied players play one more round of six cards</string>
+    <string name="setup_coronation_note">Eleven rounds, dealing three cards in the first and one more each round after. Jokers and the round\'s rank are wild. Lay down books and runs to go out; everyone else gets one last turn.</string>
     <plurals name="setup_players_in_total">
         <item quantity="one">%1$d player in total.</item>
         <item quantity="other">%1$d players in total.</item>

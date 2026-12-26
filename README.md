@@ -9,7 +9,7 @@ The app shell is complete and every game in the catalogue is playable end to end
 
 | | |
 | --- | --- |
-| **Cards** | Euchre, Kaiser, President, Golf, Wizard, Crazy 8s, Cribbage |
+| **Cards** | Euchre, Kaiser, President, Golf, Wizard, Crazy 8s, Coronation, Cribbage |
 | **Board** | Sequence, Chess, Checkers, Backgammon, Mastermind, Nine Men's Morris, Pirates and Bulgars, Ta Yü |
 
 Nothing is marked *Coming soon* at the moment, because nothing is waiting. The
@@ -365,6 +365,7 @@ game:
 - [Golf](docs/RULES-golf.md)
 - [Wizard](docs/RULES-wizard.md)
 - [Crazy 8s](docs/RULES-crazy8s.md)
+- [Coronation](docs/RULES-coronation.md)
 - [Cribbage](docs/RULES-cribbage.md) — two, three or four, and **note that four
   play in partnerships pegging on one score**
 - [Chess](docs/RULES-chess.md)
@@ -404,6 +405,7 @@ game/          rules engines and AI — pure Kotlin, unit-tested
   golf/        Golf model, scoring, rules, AI
   wizard/      Wizard model, rules, AI
   crazyeights/ Crazy 8s model, rules, AI
+  coronation/  Coronation model, meld solver, rules, AI
   cribbage/    Cribbage the crib, the play, the show, and a counting AI
   chess/       Chess model, FEN, move generation, search
   morris/      Nine Men's Morris board geometry, mills, rules, search
