@@ -125,7 +125,10 @@ jobs:
         id: stage
         run: |
           set -euo pipefail
-          series="$(sed -n 's/^plgVersionSeries=//p' gradle.properties)"
+          series="$(sed -n 's/^plgDevVersionSeries=//p' gradle.properties)"
+          if [ -z "$series" ]; then
+            series="$(sed -n 's/^plgVersionSeries=//p' gradle.properties)"
+          fi
           test -n "$series"
           offset="$(sed -n 's/^plgVersionRunOffset=//p' gradle.properties)"
           test -n "$offset"

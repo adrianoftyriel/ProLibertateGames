@@ -23,11 +23,6 @@ val stampVersion = buildChannel.isNotEmpty() && runNumber > 0
 val runOffset = (project.findProperty("plgVersionRunOffset") as String?)?.toIntOrNull() ?: 0
 val buildNumber = runNumber + runOffset
 
-// The version series, from gradle.properties. Both workflows read the same
-// property when they name a release tag, so the tag and the APK inside it
-// cannot disagree about which series they belong to.
-val versionSeries = (project.findProperty("plgVersionSeries") as String?) ?: "1.0"
-
 // Anything that is not an explicit production build is a dev build: ci.yml
 // stamps "dev", and a local build with nothing set counts as dev too.
 //
@@ -37,6 +32,14 @@ val versionSeries = (project.findProperty("plgVersionSeries") as String?) ?: "1.
 // move together: a dev package wearing the production name and colours is
 // exactly the confusion having both installed is meant to avoid.
 val isDevBuild = buildChannel != "production"
+
+// The version series, from gradle.properties. Both workflows read the same
+// properties when they name a release tag, so the tag and the APK inside it
+// cannot disagree about which series they belong to.
+val prodVersionSeries = (project.findProperty("plgVersionSeries") as String?) ?: "1.0"
+val devVersionSeries = (project.findProperty("plgDevVersionSeries") as String?)
+    ?.takeIf { it.isNotBlank() } ?: prodVersionSeries
+val versionSeries = if (isDevBuild) devVersionSeries else prodVersionSeries
 
 android {
     namespace = "org.prolibertate.games"
