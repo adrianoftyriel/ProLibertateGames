@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,6 +46,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import org.jetbrains.compose.resources.painterResource
@@ -74,8 +76,13 @@ import org.prolibertate.games.game.GameCatalog
 import org.prolibertate.games.game.GameMenu
 import org.prolibertate.games.game.GameDescriptor
 import org.prolibertate.games.game.engine.TableConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.prolibertate.games.net.GameInvite
 import org.prolibertate.games.net.LobbyController
 import org.prolibertate.games.net.ScorekeeperSession
+import org.prolibertate.games.net.parseGameInvite
 import org.prolibertate.games.score.ScorekeeperRepository
 import org.prolibertate.games.settings.Settings
 import org.prolibertate.games.settings.SettingsRepository
@@ -111,7 +118,23 @@ class AppEnv(
     val saves: SavedGameStore,
     val yahtzeeStats: YahtzeeStatsRepository,
     val soundPlayer: SoundPlayer = NoOpSoundPlayer,
-)
+) {
+    private val _pendingInvite = MutableStateFlow<GameInvite?>(null)
+
+    /** An incoming multiplayer game invite waiting to be opened by [AppRoot]. */
+    val pendingInvite: StateFlow<GameInvite?> = _pendingInvite.asStateFlow()
+
+    /** Parses a deep link, web invite URL, or invite message and queues it for [AppRoot]. */
+    fun offerInvite(raw: String): Boolean {
+        val parsed = parseGameInvite(raw) ?: return false
+        _pendingInvite.value = parsed
+        return true
+    }
+
+    fun consumePendingInvite() {
+        _pendingInvite.value = null
+    }
+}
 
 /**
  * Where the app currently is.
@@ -136,6 +159,7 @@ sealed interface Route {
         val optionsJson: String,
         val hosting: Boolean,
         val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
+        val invite: GameInvite? = null,
     ) : Route
     data class Play(
         val gameId: String,
@@ -185,6 +209,34 @@ fun AppRoot(env: AppEnv) {
     PlatformBackHandler(enabled = stack.size > 1) { pop() }
 
     var splashDone by remember { mutableStateOf(false) }
+    val pendingInvite by env.pendingInvite.collectAsState()
+    var confirmLeaveForInvite by remember { mutableStateOf<GameInvite?>(null) }
+
+    val openInvite: (GameInvite) -> Unit = { invite ->
+        when (stack.lastOrNull()) {
+            is Route.Lobby, is Route.Play -> env.lobby.stop()
+            else -> Unit
+        }
+        stack = listOf(
+            Route.Menu,
+            Route.Lobby(
+                gameId = invite.gameId.orEmpty(),
+                optionsJson = "{}",
+                hosting = false,
+                invite = invite,
+            ),
+        )
+    }
+
+    LaunchedEffect(pendingInvite) {
+        val invite = pendingInvite ?: return@LaunchedEffect
+        if (stack.lastOrNull() is Route.Play) {
+            confirmLeaveForInvite = invite
+        } else {
+            env.consumePendingInvite()
+            openInvite(invite)
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Card motion reads its speed from here rather than from a parameter.
@@ -212,6 +264,48 @@ fun AppRoot(env: AppEnv) {
                 push = push,
                 pop = pop,
             )
+
+            confirmLeaveForInvite?.let { invite ->
+                val inviteLabel = invite.gameId?.let { GameCatalog.byId(it)?.title }
+                    ?: invite.hostName?.takeIf { it.isNotBlank() }
+                AlertDialog(
+                    onDismissRequest = {
+                        confirmLeaveForInvite = null
+                        env.consumePendingInvite()
+                    },
+                    title = { Text(stringResource(Str.lobby_invite_confirm_title)) },
+                    text = {
+                        Text(
+                            if (inviteLabel != null) {
+                                stringResource(Str.lobby_invite_confirm_body_named, inviteLabel)
+                            } else {
+                                stringResource(Str.lobby_invite_confirm_body)
+                            },
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                confirmLeaveForInvite = null
+                                env.consumePendingInvite()
+                                openInvite(invite)
+                            },
+                        ) {
+                            Text(stringResource(Str.lobby_invite_confirm_join))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                confirmLeaveForInvite = null
+                                env.consumePendingInvite()
+                            },
+                        ) {
+                            Text(stringResource(Str.shell_keep_playing))
+                        }
+                    },
+                )
+            }
         }
 
         // Over the top, so the menu behind it is already composed when it fades.
@@ -245,7 +339,7 @@ private fun AppContent(
                 is Route.Menu -> "menu"
                 is Route.Section -> "section:${route.menu}"
                 is Route.Setup -> "setup:${route.gameId}"
-                is Route.Lobby -> "lobby:${route.hosting}"
+                is Route.Lobby -> "lobby:${route.hosting}:${route.invite?.address.orEmpty()}:${route.invite?.port ?: 0}"
                 is Route.Play -> "play:${route.gameId}"
                 is Route.Resume -> "resume"
                 is Route.Settings -> "settings"

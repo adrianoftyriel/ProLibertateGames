@@ -36,6 +36,7 @@ class LobbyController(
     data class State(
         val hosting: Boolean = false,
         val joining: Boolean = false,
+        val connecting: Boolean = false,
         val connected: Boolean = false,
         val gameId: String? = null,
         val optionsJson: String = "{}",
@@ -289,29 +290,33 @@ class LobbyController(
     }
 
     /**
-     * Joins a host at an address somebody typed in.
+     * Joins a host from an invite link, pasted invite message, or address
+     * somebody typed in.
      *
-     * The way in when discovery cannot work. Two phones on one phone's hotspot
-     * is exactly that case: mDNS over a tethering interface is unreliable in
-     * both directions, and no amount of listening harder fixes it, but the
-     * address is right there on the host's screen and a TCP connection to it
-     * works perfectly well once the socket is pointed at the right network.
+     * The way in when discovery cannot work (such as over a phone's hotspot) or
+     * when a player received a shared invite link.
      */
     fun joinAt(typed: String, displayName: String, peerId: String) {
-        val parsed = parseManualAddress(typed)
-        if (parsed == null) {
+        val invite = parseGameInvite(typed)
+        if (invite == null) {
             _state.value = _state.value.copy(
                 message = AppText.get(Str.net_bad_address),
             )
             return
         }
+        joinInvite(invite, displayName, peerId)
+    }
+
+    /** Joins the hosted game described by [invite]. */
+    fun joinInvite(invite: GameInvite, displayName: String, peerId: String) {
+        val label = invite.hostName?.takeIf { it.isNotBlank() } ?: invite.address
         join(
             host = DiscoveredHost(
-                id = "lan:${parsed.address}:${parsed.port}",
-                name = parsed.address,
+                id = "lan:${invite.address}:${invite.port}",
+                name = label,
                 kind = TransportKind.LAN,
-                address = parsed.address,
-                port = parsed.port,
+                address = invite.address,
+                port = invite.port,
             ),
             displayName = displayName,
             peerId = peerId,
@@ -321,7 +326,11 @@ class LobbyController(
     fun join(host: DiscoveredHost, displayName: String, peerId: String) {
         joinJob?.cancel()
         joinJob = scope.launch {
-            _state.value = _state.value.copy(message = AppText.get(Str.net_connecting_to, host.name))
+            _state.value = _state.value.copy(
+                connecting = true,
+                connected = false,
+                message = AppText.get(Str.net_connecting_to, host.name),
+            )
             joinedHost = host
             joinedName = displayName
             joinedPeerId = peerId
@@ -331,9 +340,15 @@ class LobbyController(
     }
 
     private suspend fun dial(host: DiscoveredHost): Connection? {
-        val transport = transports.firstOrNull { it.kind == host.kind } ?: return null
+        val transport = transports.firstOrNull { it.kind == host.kind } ?: run {
+            _state.value = _state.value.copy(connecting = false)
+            return null
+        }
         return runCatching { transport.join(host, scope) }.getOrElse { error ->
-            _state.value = _state.value.copy(message = AppText.get(Str.net_connect_failed, error.message.orEmpty()))
+            _state.value = _state.value.copy(
+                connecting = false,
+                message = AppText.get(Str.net_connect_failed, error.message.orEmpty()),
+            )
             null
         }
     }
@@ -365,6 +380,7 @@ class LobbyController(
                 }
                 if (!welcomed && connection.isOpen && isActive) {
                     _state.value = _state.value.copy(
+                        connecting = false,
                         message = AppText.get(Str.net_connect_failed, "timed out waiting for host"),
                     )
                     connection.close()
@@ -380,13 +396,17 @@ class LobbyController(
                                 retryJob.cancel()
                                 _state.value = if (message.accepted) {
                                     _state.value.copy(
+                                        connecting = false,
                                         connected = true,
                                         gameId = message.gameId,
                                         hostName = message.hostName,
                                         message = AppText.get(Str.net_joined_waiting, message.hostName),
                                     )
                                 } else {
-                                    _state.value.copy(message = message.reason?.let { localizedReason(it) } ?: AppText.get(Str.net_host_declined))
+                                    _state.value.copy(
+                                        connecting = false,
+                                        message = message.reason?.let { localizedReason(it) } ?: AppText.get(Str.net_host_declined),
+                                    )
                                 }
                             }
 
@@ -394,6 +414,7 @@ class LobbyController(
                                 welcomed = true
                                 retryJob.cancel()
                                 _state.value = _state.value.copy(
+                                    connecting = false,
                                     seats = message.seats,
                                     gameId = message.gameId,
                                     optionsJson = message.optionsJson,
@@ -404,14 +425,20 @@ class LobbyController(
                             is StartGame -> {
                                 welcomed = true
                                 retryJob.cancel()
-                                _state.value = _state.value.copy(started = message.config)
+                                _state.value = _state.value.copy(
+                                    connecting = false,
+                                    started = message.config,
+                                )
                             }
 
                             is Bye -> {
                                 welcomed = true
                                 retryJob.cancel()
-                                _state.value =
-                                    _state.value.copy(connected = false, message = AppText.get(Str.net_host_left))
+                                _state.value = _state.value.copy(
+                                    connecting = false,
+                                    connected = false,
+                                    message = AppText.get(Str.net_host_left),
+                                )
                                 // A link that has gone is worth replacing while there is
                                 // still a table to come back to. In its own job, because
                                 // taking the new link into use stops this one.

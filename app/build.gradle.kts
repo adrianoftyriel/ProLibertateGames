@@ -88,6 +88,7 @@ android {
         resValue("color", "ic_launcher_background", if (isDevBuild) "#145C2D" else "#B3121B")
 
         buildConfigField("boolean", "DEV_BUILD", isDevBuild.toString())
+        manifestPlaceholders["plgUrlScheme"] = if (isDevBuild) "plg-dev" else "plg"
     }
 
     signingConfigs {
