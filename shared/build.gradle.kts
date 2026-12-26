@@ -18,8 +18,11 @@ val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "").toIntOrNull() ?: 0
 val stampVersion = buildChannel.isNotEmpty() && runNumber > 0
 val runOffset = (project.findProperty("plgVersionRunOffset") as String?)?.toIntOrNull() ?: 0
 val buildNumber = runNumber + runOffset
-val versionSeries = (project.findProperty("plgVersionSeries") as String?) ?: "1.0"
 val isDevBuild = buildChannel != "production"
+val prodVersionSeries = (project.findProperty("plgVersionSeries") as String?) ?: "1.0"
+val devVersionSeries = (project.findProperty("plgDevVersionSeries") as String?)
+    ?.takeIf { it.isNotBlank() } ?: prodVersionSeries
+val versionSeries = if (isDevBuild) devVersionSeries else prodVersionSeries
 
 val computedVersionCode = if (stampVersion) buildNumber else 1
 val computedVersionName = when {

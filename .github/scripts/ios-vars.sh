@@ -10,8 +10,15 @@
 set -euo pipefail
 
 channel="${1:?usage: ios-vars.sh <dev|prod|pr>}"
-series="$(sed -n 's/^plgVersionSeries=//p' gradle.properties)"
-test -n "$series"
+prod_series="$(sed -n 's/^plgVersionSeries=//p' gradle.properties)"
+test -n "$prod_series"
+dev_series="$(sed -n 's/^plgDevVersionSeries=//p' gradle.properties)"
+dev_series="${dev_series:-$prod_series}"
+if [ "$channel" = "prod" ]; then
+  series="$prod_series"
+else
+  series="$dev_series"
+fi
 offset="$(sed -n 's/^plgVersionRunOffset=//p' gradle.properties)"
 test -n "$offset"
 build=$(( ${GITHUB_RUN_NUMBER:?GITHUB_RUN_NUMBER is not set} + offset ))
