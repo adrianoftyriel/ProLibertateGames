@@ -105,6 +105,7 @@ object GameCatalog {
     const val GOLF = "golf"
     const val WIZARD = "wizard"
     const val CRAZY_EIGHTS = "crazy8s"
+    const val CORONATION = "coronation"
     const val CRIBBAGE = "cribbage"
 
     const val HEARTS = "hearts"
@@ -191,6 +192,16 @@ object GameCatalog {
             maxPlayers = 6,
             teamBased = false,
             blurbRes = Str.catalog_crazy8s_blurb,
+            available = true,
+        ),
+        GameDescriptor(
+            id = CORONATION,
+            titleRes = Str.catalog_coronation_title,
+            menus = setOf(GameMenu.CARDS),
+            minPlayers = 2,
+            maxPlayers = 7,
+            teamBased = false,
+            blurbRes = Str.catalog_coronation_blurb,
             available = true,
         ),
         GameDescriptor(

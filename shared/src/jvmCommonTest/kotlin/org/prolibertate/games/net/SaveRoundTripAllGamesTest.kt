@@ -24,6 +24,9 @@ import org.prolibertate.games.game.checkers.CheckersRules
 import org.prolibertate.games.game.chess.ChessAi
 import org.prolibertate.games.game.chess.ChessOptions
 import org.prolibertate.games.game.chess.ChessRules
+import org.prolibertate.games.game.coronation.CoronationAi
+import org.prolibertate.games.game.coronation.CoronationOptions
+import org.prolibertate.games.game.coronation.CoronationRules
 import org.prolibertate.games.game.crazyeights.CrazyEightsAi
 import org.prolibertate.games.game.crazyeights.CrazyEightsOptions
 import org.prolibertate.games.game.crazyeights.CrazyEightsRules
@@ -149,6 +152,7 @@ class SaveRoundTripAllGamesTest {
     @Test fun kaiser() = exercise(GameCatalog.KAISER, KaiserRules, KaiserAi(), opts(KaiserOptions()))
     @Test fun wizard() = exercise(GameCatalog.WIZARD, WizardRules, WizardAi(), opts(WizardOptions()))
     @Test fun crazyEights() = exercise(GameCatalog.CRAZY_EIGHTS, CrazyEightsRules, CrazyEightsAi(), opts(CrazyEightsOptions()))
+    @Test fun coronation() = exercise(GameCatalog.CORONATION, CoronationRules, CoronationAi(), opts(CoronationOptions()), steps = 400)
     @Test fun cribbage() = exercise(GameCatalog.CRIBBAGE, CribbageRules, CribbageAi(), opts(CribbageOptions()))
     @Test fun tayu() = exercise(GameCatalog.TAYU, TayuRules, TayuAi(), opts(TayuOptions()))
     @Test fun checkers() = exercise(GameCatalog.CHECKERS, CheckersRules, CheckersAi(), opts(CheckersOptions()))

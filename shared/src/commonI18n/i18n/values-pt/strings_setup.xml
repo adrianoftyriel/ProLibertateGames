@@ -234,6 +234,11 @@
         <item quantity="one">%1$d regresso</item>
         <item quantity="other">%1$d regressos</item>
     </plurals>
+    <string name="catalog_coronation_title">Coroação</string>
+    <string name="catalog_coronation_blurb">Rummy de cinco naipes em onze rondas. Em cada ronda um valor diferente é coringa. Ganha quem tiver menos pontos.</string>
+    <string name="setup_coronation_tiebreak">Ronda de desempate</string>
+    <string name="setup_coronation_tiebreak_sub">Se as pontuações mais baixas empatarem após a ronda 11, os empatados jogam mais uma ronda de seis cartas</string>
+    <string name="setup_coronation_note">Onze rondas: três cartas na primeira e mais uma em cada ronda seguinte. Os jokers e o valor da ronda são coringas. Baixe trincas e sequências para bater; os outros têm uma última jogada.</string>
     <plurals name="setup_players_in_total">
         <item quantity="one">%1$d jogador no total.</item>
         <item quantity="other">%1$d jogadores no total.</item>

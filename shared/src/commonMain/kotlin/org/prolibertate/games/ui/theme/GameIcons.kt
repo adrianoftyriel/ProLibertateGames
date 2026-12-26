@@ -34,6 +34,7 @@ fun gameIconRes(gameId: String): DrawableResource = when (gameId) {
     GameCatalog.GOLF -> Res.drawable.ic_game_golf
     GameCatalog.WIZARD -> Res.drawable.ic_game_wizard
     GameCatalog.CRAZY_EIGHTS -> Res.drawable.ic_game_crazy8s
+    GameCatalog.CORONATION -> Res.drawable.ic_game_coronation
     GameCatalog.CRIBBAGE -> Res.drawable.ic_game_cribbage
     GameCatalog.HEARTS -> Res.drawable.ic_game_hearts
     GameCatalog.KLONDIKE -> Res.drawable.ic_game_klondike

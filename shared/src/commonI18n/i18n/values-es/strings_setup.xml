@@ -234,6 +234,11 @@
         <item quantity="one">%1$d vuelta atrás</item>
         <item quantity="other">%1$d vueltas atrás</item>
     </plurals>
+    <string name="catalog_coronation_title">Coronación</string>
+    <string name="catalog_coronation_blurb">Rummy de cinco palos en once rondas. En cada ronda un valor distinto es comodín. Gana quien tenga menos puntos.</string>
+    <string name="setup_coronation_tiebreak">Ronda de desempate</string>
+    <string name="setup_coronation_tiebreak_sub">Si los puntos más bajos empatan tras la ronda 11, los empatados juegan una ronda más de seis cartas</string>
+    <string name="setup_coronation_note">Once rondas: tres cartas en la primera y una más en cada ronda siguiente. Los jokers y el valor de la ronda son comodines. Baja tus tríos y escaleras para cerrar; los demás tienen un último turno.</string>
     <plurals name="setup_players_in_total">
         <item quantity="one">%1$d jugador en total.</item>
         <item quantity="other">%1$d jugadores en total.</item>

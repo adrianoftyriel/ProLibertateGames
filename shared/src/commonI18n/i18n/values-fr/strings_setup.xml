@@ -234,6 +234,11 @@
         <item quantity="one">%1$d retournement</item>
         <item quantity="other">%1$d retournements</item>
     </plurals>
+    <string name="catalog_coronation_title">Couronnement</string>
+    <string name="catalog_coronation_blurb">Rami à cinq couleurs en onze manches. Une nouvelle valeur est joker à chaque manche. Le plus petit score gagne.</string>
+    <string name="setup_coronation_tiebreak">Manche de départage</string>
+    <string name="setup_coronation_tiebreak_sub">Si les plus petits scores sont à égalité après la manche 11, les joueurs concernés jouent une manche de plus à six cartes</string>
+    <string name="setup_coronation_note">Onze manches : trois cartes à la première, puis une de plus à chaque manche. La valeur de la manche est atout, en plus des jokers. Posez brelans et suites pour finir ; chacun a droit à un dernier tour.</string>
     <plurals name="setup_players_in_total">
         <item quantity="one">%1$d joueur au total.</item>
         <item quantity="other">%1$d joueurs au total.</item>
