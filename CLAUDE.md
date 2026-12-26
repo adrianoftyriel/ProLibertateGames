@@ -97,13 +97,16 @@ common code has not reached for a JVM API. The app shell is `iosApp/`, an
 XcodeGen spec (`iosApp/project.yml`) rather than a committed `.xcodeproj`;
 see `iosApp/README.md`.
 
-iOS builds on GitHub next to everything else: the `build-ios` job (macOS runner) in
-`.github/workflows/ci.yml` and `release.yml` runs in parallel with the Android and
-desktop `build` job and uses the same run number + `plgVersionRunOffset`, so it
-carries the same version tag. A push to `dev` or `main` refreshes the rolling
-GitHub release `ios-dev` or `ios-prod` (an unsigned `.ipa` and `ios-latest.json`),
-which `site/index.html` reads from the GitHub API next to each channel's
-`latest.json`; the versioned `.ipa` is also attached to the Gitea release.
+iOS builds on GitHub in parallel with everything else: the `build-ios` job
+(macOS runner) in `.github/workflows/ci.yml` and `release.yml` uses the same run
+number + `plgVersionRunOffset`, so it carries the same version tag. Android and
+desktop deploy to Cloudflare Pages/R2 (`deploy-pages`) and sync to Gitea
+(`sync-gitea`) as soon as `build` finishes without waiting on macOS; when
+`build-ios` finishes, it refreshes the rolling GitHub release `ios-dev` or
+`ios-prod` (an unsigned `.ipa` and `ios-latest.json`, which `site/index.html`
+reads from the GitHub API next to each channel's `latest.json`) and
+`sync-gitea-ios` attaches the versioned `.ipa` to the same Gitea release
+(serialised with `sync-gitea` via a shared concurrency group).
 `ios.yml` is now a manual (`workflow_dispatch`) artifact-only build. The helpers are
 `.github/scripts/ios-vars.sh`, `package-ios.sh` and `publish-ios-release.sh`.
 
