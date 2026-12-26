@@ -161,6 +161,7 @@ class CatalogTest {
                 GameCatalog.GOLF,
                 GameCatalog.KAISER,
                 GameCatalog.CRAZY_EIGHTS,
+                GameCatalog.CORONATION,
                 GameCatalog.CRIBBAGE,
                 GameCatalog.HEARTS,
                 GameCatalog.PEG_SOLITAIRE,

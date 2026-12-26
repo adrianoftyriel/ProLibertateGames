@@ -222,4 +222,45 @@
         <item quantity="one">Will you take the trick?</item>
         <item quantity="other">How many of the %1$d tricks will you take?</item>
     </plurals>
+    <string name="cardsa_title_coronation">Coronation</string>
+    <string name="cardsa_cor_tiebreaker_round">Tie-breaker round</string>
+    <string name="cardsa_cor_wild_num">Wild: %1$ds &amp; Jokers</string>
+    <string name="cardsa_cor_wild_jacks">Wild: Jacks &amp; Jokers</string>
+    <string name="cardsa_cor_wild_queens">Wild: Queens &amp; Jokers</string>
+    <string name="cardsa_cor_wild_kings">Wild: Kings &amp; Jokers</string>
+    <string name="cardsa_cor_your_score">Your score: %1$d</string>
+    <string name="cardsa_cor_out">OUT</string>
+    <string name="cardsa_cor_points">%1$d pts</string>
+    <string name="cardsa_cor_draw_prompt">Your turn — draw from the stock or take the top discard</string>
+    <string name="cardsa_cor_draw_stock">Draw stock</string>
+    <string name="cardsa_cor_take_card">Take %1$s</string>
+    <string name="cardsa_cor_tap_to_discard">Tap a card to discard</string>
+    <string name="cardsa_cor_discard_card">Discard %1$s</string>
+    <string name="cardsa_cor_go_out">Go out! (Discard %1$s)</string>
+    <string name="cardsa_cor_discard_only">Discard only</string>
+    <string name="cardsa_cor_can_go_out">You can go out!</string>
+    <string name="cardsa_cor_go_badge">GO</string>
+    <string name="cardsa_cor_lay_down_discard">Lay down &amp; discard %1$s</string>
+    <string name="cardsa_cor_sort_label">Sort</string>
+    <string name="cardsa_cor_sort_melds">Melds</string>
+    <string name="cardsa_cor_sort_rank">Rank</string>
+    <string name="cardsa_cor_sort_suit">Suit</string>
+    <string name="cardsa_cor_final_you">You went out! Everyone else gets one last turn.</string>
+    <string name="cardsa_cor_final_other">%1$s went out — everyone else gets one last turn.</string>
+    <string name="cardsa_cor_laid_down">Laid down</string>
+    <string name="cardsa_cor_unused">Left over</string>
+    <string name="cardsa_cor_called">Nobody went out — the stock ran dry and the round was called.</string>
+    <string name="cardsa_cor_round_points">+%1$d</string>
+    <string name="cardsa_cor_total">Total %1$d</string>
+    <string name="cardsa_cor_deal_tiebreaker">Deal the tie-breaker</string>
+    <string name="cardsa_cor_you_win">You win the crown!</string>
+    <string name="cardsa_cor_seat_wins">%1$s wins the crown!</string>
+    <string name="cardsa_cor_shared">The crown is shared.</string>
+    <string name="cardsa_cor_your_hand">Your hand</string>
+    <string name="cardsa_cor_on_table">On the table</string>
+    <plurals name="cardsa_cor_lay_down_preview">
+        <item quantity="one">Lay down %1$d meld · %2$d pts</item>
+        <item quantity="other">Lay down %1$d melds · %2$d pts</item>
+    </plurals>
+    <string name="cardsa_cor_no_melds_preview">No melds · %1$d pts</string>
 </resources>

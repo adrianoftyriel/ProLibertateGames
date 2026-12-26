@@ -222,4 +222,45 @@
         <item quantity="one">Vai levar a vaza (%1$d em jogo)?</item>
         <item quantity="other">Quantas das %1$d vazas você vai levar?</item>
     </plurals>
+    <string name="cardsa_title_coronation">Coroação</string>
+    <string name="cardsa_cor_tiebreaker_round">Ronda de desempate</string>
+    <string name="cardsa_cor_wild_num">Coringa: %1$d e jokers</string>
+    <string name="cardsa_cor_wild_jacks">Coringa: valetes e jokers</string>
+    <string name="cardsa_cor_wild_queens">Coringa: damas e jokers</string>
+    <string name="cardsa_cor_wild_kings">Coringa: reis e jokers</string>
+    <string name="cardsa_cor_your_score">Sua pontuação: %1$d</string>
+    <string name="cardsa_cor_out">BATEU</string>
+    <string name="cardsa_cor_points">%1$d pts</string>
+    <string name="cardsa_cor_draw_prompt">Sua vez: compre do monte ou pegue o descarte do topo</string>
+    <string name="cardsa_cor_draw_stock">Comprar</string>
+    <string name="cardsa_cor_take_card">Pegar %1$s</string>
+    <string name="cardsa_cor_tap_to_discard">Toque numa carta para descartá-la</string>
+    <string name="cardsa_cor_discard_card">Descartar %1$s</string>
+    <string name="cardsa_cor_go_out">Bater! (Descartar %1$s)</string>
+    <string name="cardsa_cor_discard_only">Só descartar</string>
+    <string name="cardsa_cor_can_go_out">Você pode bater!</string>
+    <string name="cardsa_cor_go_badge">JÁ</string>
+    <string name="cardsa_cor_lay_down_discard">Baixar e descartar %1$s</string>
+    <string name="cardsa_cor_sort_label">Ordenar</string>
+    <string name="cardsa_cor_sort_melds">Jogos</string>
+    <string name="cardsa_cor_sort_rank">Valor</string>
+    <string name="cardsa_cor_sort_suit">Naipe</string>
+    <string name="cardsa_cor_final_you">Você bateu! Os outros têm uma última jogada.</string>
+    <string name="cardsa_cor_final_other">%1$s bateu: os outros têm uma última jogada.</string>
+    <string name="cardsa_cor_laid_down">Baixados</string>
+    <string name="cardsa_cor_unused">Sobras</string>
+    <string name="cardsa_cor_called">Ninguém bateu: o monte acabou e a ronda foi encerrada.</string>
+    <string name="cardsa_cor_round_points">+%1$d</string>
+    <string name="cardsa_cor_total">Total %1$d</string>
+    <string name="cardsa_cor_deal_tiebreaker">Distribuir o desempate</string>
+    <string name="cardsa_cor_you_win">Você ganha a coroa!</string>
+    <string name="cardsa_cor_seat_wins">%1$s ganha a coroa!</string>
+    <string name="cardsa_cor_shared">A coroa é partilhada.</string>
+    <string name="cardsa_cor_your_hand">Sua mão</string>
+    <string name="cardsa_cor_on_table">Na mesa</string>
+    <plurals name="cardsa_cor_lay_down_preview">
+        <item quantity="one">Baixar %1$d jogo · %2$d pts</item>
+        <item quantity="other">Baixar %1$d jogos · %2$d pts</item>
+    </plurals>
+    <string name="cardsa_cor_no_melds_preview">Sem jogos · %1$d pts</string>
 </resources>

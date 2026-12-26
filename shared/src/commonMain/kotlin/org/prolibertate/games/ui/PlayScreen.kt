@@ -24,6 +24,11 @@ import org.prolibertate.games.game.chess.ChessAi
 import org.prolibertate.games.game.chess.ChessMove
 import org.prolibertate.games.game.chess.ChessRules
 import org.prolibertate.games.game.chess.ChessState
+import org.prolibertate.games.game.coronation.CoronationAi
+import org.prolibertate.games.game.coronation.CoronationMove
+import org.prolibertate.games.game.coronation.CoronationPhase
+import org.prolibertate.games.game.coronation.CoronationRules
+import org.prolibertate.games.game.coronation.CoronationState
 import org.prolibertate.games.game.crazyeights.CrazyEightsAi
 import org.prolibertate.games.game.crazyeights.CrazyEightsMove
 import org.prolibertate.games.game.crazyeights.CrazyEightsPhase
@@ -130,6 +135,7 @@ import org.prolibertate.games.ui.game.BackgammonScreen
 import org.prolibertate.games.ui.game.catan.CatanScreen
 import org.prolibertate.games.ui.game.CheckersScreen
 import org.prolibertate.games.ui.game.ChessScreen
+import org.prolibertate.games.ui.game.CoronationScreen
 import org.prolibertate.games.ui.game.CrazyEightsScreen
 import org.prolibertate.games.ui.game.CribbageScreen
 import org.prolibertate.games.ui.game.HeartsScreen
@@ -375,6 +381,33 @@ fun PlayScreen(
                 }
                 StartMatch(env, controller, route)
                 CrazyEightsScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
+            }
+
+            GameCatalog.CORONATION -> {
+                val controller = remember(route) {
+                    MatchController<CoronationState, CoronationMove>(
+                        rules = CoronationRules,
+                        ai = CoronationAi(AiProfiles(route.config)),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        advanceIdle = { state ->
+                            if (state.phase == CoronationPhase.ROUND_OVER) {
+                                CoronationRules.nextRound(state)
+                            } else {
+                                null
+                            }
+                        },
+                        awaitsConfirmation = { state ->
+                            state.phase == CoronationPhase.ROUND_OVER
+                        },
+                        aiThinkingMillis = { settings.scaled(450L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                CoronationScreen(controller = controller, localSeat = route.localSeat, onExit = onExit)
             }
 
             GameCatalog.CRIBBAGE -> {

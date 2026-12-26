@@ -222,4 +222,45 @@
         <item quantity="one">¿Te llevarás la baza?</item>
         <item quantity="other">¿Cuántas de las %1$d bazas te llevarás?</item>
     </plurals>
+    <string name="cardsa_title_coronation">Coronación</string>
+    <string name="cardsa_cor_tiebreaker_round">Ronda de desempate</string>
+    <string name="cardsa_cor_wild_num">Comodín: %1$d y jokers</string>
+    <string name="cardsa_cor_wild_jacks">Comodín: jotas y jokers</string>
+    <string name="cardsa_cor_wild_queens">Comodín: reinas y jokers</string>
+    <string name="cardsa_cor_wild_kings">Comodín: reyes y jokers</string>
+    <string name="cardsa_cor_your_score">Tu puntuación: %1$d</string>
+    <string name="cardsa_cor_out">CERRÓ</string>
+    <string name="cardsa_cor_points">%1$d pts</string>
+    <string name="cardsa_cor_draw_prompt">Tu turno: roba del mazo o toma el descarte de arriba</string>
+    <string name="cardsa_cor_draw_stock">Robar mazo</string>
+    <string name="cardsa_cor_take_card">Tomar %1$s</string>
+    <string name="cardsa_cor_tap_to_discard">Toca una carta para descartarla</string>
+    <string name="cardsa_cor_discard_card">Descartar %1$s</string>
+    <string name="cardsa_cor_go_out">¡Cerrar! (Descartar %1$s)</string>
+    <string name="cardsa_cor_discard_only">Solo descartar</string>
+    <string name="cardsa_cor_can_go_out">¡Puedes cerrar!</string>
+    <string name="cardsa_cor_go_badge">YA</string>
+    <string name="cardsa_cor_lay_down_discard">Bajar y descartar %1$s</string>
+    <string name="cardsa_cor_sort_label">Ordenar</string>
+    <string name="cardsa_cor_sort_melds">Combinaciones</string>
+    <string name="cardsa_cor_sort_rank">Valor</string>
+    <string name="cardsa_cor_sort_suit">Palo</string>
+    <string name="cardsa_cor_final_you">¡Has cerrado! Los demás juegan un último turno.</string>
+    <string name="cardsa_cor_final_other">%1$s ha cerrado: los demás juegan un último turno.</string>
+    <string name="cardsa_cor_laid_down">Bajadas</string>
+    <string name="cardsa_cor_unused">Sobrantes</string>
+    <string name="cardsa_cor_called">Nadie cerró: se acabó el mazo y la ronda terminó.</string>
+    <string name="cardsa_cor_round_points">+%1$d</string>
+    <string name="cardsa_cor_total">Total %1$d</string>
+    <string name="cardsa_cor_deal_tiebreaker">Repartir el desempate</string>
+    <string name="cardsa_cor_you_win">¡Ganas la corona!</string>
+    <string name="cardsa_cor_seat_wins">¡%1$s gana la corona!</string>
+    <string name="cardsa_cor_shared">La corona se comparte.</string>
+    <string name="cardsa_cor_your_hand">Tu mano</string>
+    <string name="cardsa_cor_on_table">En la mesa</string>
+    <plurals name="cardsa_cor_lay_down_preview">
+        <item quantity="one">Bajar %1$d combinación · %2$d pts</item>
+        <item quantity="other">Bajar %1$d combinaciones · %2$d pts</item>
+    </plurals>
+    <string name="cardsa_cor_no_melds_preview">Sin combinaciones · %1$d pts</string>
 </resources>
