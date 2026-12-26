@@ -8,11 +8,14 @@ name: Build and Release
 #                          GitHub mirror. Nothing else runs there, no Gradle.
 #   GitHub (github.com):   push to main and manual runs build
 #                          the release packages and also
-#                          - builds the iOS app on macOS (`build-ios`, same version tag),
 #                          - publishes Android to Cloudflare Pages and Linux/Windows to R2
 #                            (`deploy-pages`, serving apps.saskvalleytech.com/plg and
-#                            plg.wallacenet.ca), and
-#                          - syncs every package into a Gitea Release (`sync-gitea`).
+#                            plg.wallacenet.ca) as soon as `build` finishes,
+#                          - syncs Android and desktop packages into a Gitea Release
+#                            (`sync-gitea`) right after `build`, and
+#                          - builds the iOS app on macOS (`build-ios`, same version tag) in
+#                            parallel, refreshes `ios-prod`, and attaches the `.ipa` to the
+#                            same Gitea Release (`sync-gitea-ios`) once it finishes.
 #
 # Never `git push --mirror` to GitHub: it would delete the ios-dev / ios-prod
 # release tags the download page reads.
@@ -150,6 +153,8 @@ jobs:
     if: ${{ startsWith(github.server_url, 'https://github.com') && github.ref == 'refs/heads/main' }}
     runs-on: macos-latest
     timeout-minutes: 90
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -226,7 +231,7 @@ jobs:
 
   deploy-pages:
     name: Deploy to Cloudflare R2 & Pages
-    needs: [ build, build-ios ]
+    needs: [ build ]
     if: ${{ startsWith(github.server_url, 'https://github.com') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     concurrency:
@@ -241,12 +246,6 @@ jobs:
         with:
           name: ProLibertateGames-build
           path: staged
-
-      - name: Download the iOS package
-        uses: actions/download-artifact@v4
-        with:
-          name: ProLibertateGames-ios
-          path: staged-ios
 
       - name: Upload desktop builds to Cloudflare R2
         env:
@@ -273,10 +272,13 @@ jobs:
           npx --yes wrangler@3 pages deploy pages-out --project-name plg --branch main --commit-dirty=true
 
   sync-gitea:
-    name: Sync packages to a Gitea release
-    needs: [ build, build-ios ]
+    name: Sync Android & desktop packages to Gitea
+    needs: [ build ]
     if: ${{ startsWith(github.server_url, 'https://github.com') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: gitea-release-${{ github.workflow }}-${{ github.run_id }}
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -287,12 +289,6 @@ jobs:
           name: ProLibertateGames-build
           path: staged
 
-      - name: Download the iOS package
-        uses: actions/download-artifact@v4
-        with:
-          name: ProLibertateGames-ios
-          path: staged-ios
-
       - name: Sync to Gitea
         env:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
@@ -302,5 +298,31 @@ jobs:
           .github/scripts/sync-gitea-release.sh prod "${{ needs.build.outputs.version }}" "${{ github.sha }}" \
             "staged/${{ needs.build.outputs.apk }}" \
             "staged/${{ needs.build.outputs.linux }}" \
-            "staged/${{ needs.build.outputs.windows }}" \
-            "staged-ios/ProLibertateGames-${{ needs.build.outputs.version }}-ios-unsigned.ipa"
+            "staged/${{ needs.build.outputs.windows }}"
+
+  sync-gitea-ios:
+    name: Sync iOS package to Gitea
+    needs: [ build-ios ]
+    if: ${{ startsWith(github.server_url, 'https://github.com') && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gitea-release-${{ github.workflow }}-${{ github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the iOS package
+        uses: actions/download-artifact@v4
+        with:
+          name: ProLibertateGames-ios
+          path: staged-ios
+
+      - name: Sync iOS to Gitea
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          GITEA_URL: ${{ vars.GITEA_URL || 'https://git.wallacenet.ca' }}
+          GITEA_REPO: ${{ vars.GITEA_REPO || 'devadmin/ProLibertateGames' }}
+        run: |
+          .github/scripts/sync-gitea-release.sh prod "${{ needs.build-ios.outputs.version }}" "${{ github.sha }}" \
+            "staged-ios/ProLibertateGames-${{ needs.build-ios.outputs.version }}-ios-unsigned.ipa"
