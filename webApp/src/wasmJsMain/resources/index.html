@@ -15,6 +15,11 @@
       color: #f3eee4;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
+    body > canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
     #loading {
       position: fixed;
       inset: 0;
@@ -43,7 +48,6 @@
     <h1>Pro Libertate Games</h1>
     <p id="loading-msg">Loading games…</p>
   </div>
-  <canvas id="ComposeTarget"></canvas>
   <script>
     window.addEventListener("error", function () {
       var msg = document.getElementById("loading-msg");
