@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.prolibertate.games.game.starfarers.EncounterCategory
 import org.prolibertate.games.game.starfarers.SfMove
 import org.prolibertate.games.game.starfarers.SfPhase
 import org.prolibertate.games.game.starfarers.StarfarersState
@@ -35,6 +36,14 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.ui.ScreenScaffold
 import org.prolibertate.games.ui.game.catan.ZoomPanBox
 import org.prolibertate.games.ui.theme.LocalHighlightColor
+
+private data class PendingEncounterOutcome(
+    val title: String,
+    val category: EncounterCategory,
+    val choiceLabel: String,
+    val outcomeMessage: String,
+    val flightSpeed: Int?,
+)
 
 /**
  * Top-level Starfarers of Katan match screen.
@@ -64,6 +73,10 @@ fun StarfarersScreen(
     var showRules by remember { mutableStateOf(false) }
     var showLegend by remember { mutableStateOf(false) }
     var introFocus by remember { mutableStateOf(StarfarersTutorial.BoardFocus.NONE) }
+    var awaitingEncounterTitle by remember { mutableStateOf<String?>(null) }
+    var awaitingEncounterCategory by remember { mutableStateOf<EncounterCategory?>(null) }
+    var awaitingEncounterChoice by remember { mutableStateOf("") }
+    var encounterOutcome by remember { mutableStateOf<PendingEncounterOutcome?>(null) }
     var inspectedSeat by remember { mutableStateOf<Int?>(null) }
     var confirmingEnd by remember { mutableStateOf(false) }
     var resultDismissed by remember { mutableStateOf(false) }
@@ -113,6 +126,29 @@ fun StarfarersScreen(
     }
 
     val current = state
+    LaunchedEffect(current?.phase, current?.activeEncounter, current?.lastEvent, current?.log?.size) {
+        val st = current ?: return@LaunchedEffect
+        val title = awaitingEncounterTitle ?: return@LaunchedEffect
+        val category = awaitingEncounterCategory ?: return@LaunchedEffect
+        if (st.phase != SfPhase.ENCOUNTER && st.activeEncounter == null) {
+            val outcome = if (st.phase == SfPhase.GAME_OVER && st.log.size >= 2) {
+                // When an encounter wins the game, checkVictory appends a win line after the outcome.
+                st.log.dropLast(1).lastOrNull() ?: st.lastEvent
+            } else {
+                st.lastEvent
+            }
+            encounterOutcome = PendingEncounterOutcome(
+                title = title,
+                category = category,
+                choiceLabel = awaitingEncounterChoice,
+                outcomeMessage = outcome,
+                flightSpeed = if (st.phase == SfPhase.FLIGHT) st.lastTotalSpeed else null,
+            )
+            awaitingEncounterTitle = null
+            awaitingEncounterCategory = null
+            awaitingEncounterChoice = ""
+        }
+    }
     val tutorialEnabled = tutorialOverride ?: (current?.options?.tutorial == true)
     val guideLabel = stringResource(Str.sf_btn_guide)
     val rulesLabel = stringResource(Str.sf_btn_rules)
@@ -344,7 +380,17 @@ fun StarfarersScreen(
             abandoned?.let {
                 StarfarersAbandonedDialog(it, onExit = onExit, onStay = controller::dismissAbandoned)
             }
-            if (current.phase == SfPhase.GAME_OVER && !resultDismissed && abandoned == null) {
+            encounterOutcome?.let { outcome ->
+                StarfarersEncounterResultDialog(
+                    title = outcome.title,
+                    category = outcome.category,
+                    choiceLabel = outcome.choiceLabel,
+                    outcomeMessage = outcome.outcomeMessage,
+                    flightSpeed = outcome.flightSpeed,
+                    onContinue = { encounterOutcome = null },
+                )
+            }
+            if (current.phase == SfPhase.GAME_OVER && !resultDismissed && abandoned == null && encounterOutcome == null) {
                 StarfarersGameOverDialog(
                     state = current,
                     seats = seats,
@@ -354,7 +400,7 @@ fun StarfarersScreen(
             }
 
             // Interactive phase dialogs (shown only when local seat must act)
-            if (abandoned == null && !confirmingEnd && current.phase != SfPhase.GAME_OVER && !showRules && !showLegend && inspectedSeat == null) {
+            if (abandoned == null && !confirmingEnd && current.phase != SfPhase.GAME_OVER && !showRules && !showLegend && encounterOutcome == null && inspectedSeat == null) {
                 when {
                     current.phase == SfPhase.DISCARDING && localSeat in current.pendingDiscards -> {
                         StarfarersDiscardDialog(current, localSeat, onConfirm = submit)
@@ -371,7 +417,15 @@ fun StarfarersScreen(
                         StarfarersEncounterDialog(
                             state = current,
                             choices = StarfarersInteraction.encounterChoices(legal),
-                            onChoose = submit,
+                            onChoose = { choice ->
+                                val enc = current.activeEncounter
+                                if (enc != null) {
+                                    awaitingEncounterTitle = enc.title
+                                    awaitingEncounterCategory = enc.category
+                                    awaitingEncounterChoice = enc.choices.getOrElse(choice.choiceIndex) { "" }
+                                }
+                                submit(choice)
+                            },
                         )
                     }
                     current.phase == SfPhase.TRADE_PENDING && availability.canRespondTrade -> {

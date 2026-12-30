@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.prolibertate.games.game.starfarers.AlienCiv
+import org.prolibertate.games.game.starfarers.EncounterCategory
 import org.prolibertate.games.game.starfarers.PlanetTokenKind
 import org.prolibertate.games.game.starfarers.SF_MAX_BOOSTERS
 import org.prolibertate.games.game.starfarers.SF_MAX_CANNONS
@@ -817,6 +818,63 @@ fun StarfarersEncounterDialog(
             }
         },
         confirmButton = {},
+    )
+}
+
+/** Popup displaying the outcome of a resolved Encounter Card before continuing to Flight. */
+@Composable
+fun StarfarersEncounterResultDialog(
+    title: String,
+    category: EncounterCategory,
+    choiceLabel: String,
+    outcomeMessage: String,
+    flightSpeed: Int?,
+    onContinue: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(StarfarersIcons.encounter), contentDescription = null, modifier = Modifier.size(24.dp))
+                Column {
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        StarfarersText.encounterCategory(category),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (choiceLabel.isNotBlank()) {
+                    Text(
+                        text = "Choice: $choiceLabel",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(outcomeMessage, style = MaterialTheme.typography.bodyMedium)
+                if (flightSpeed != null && flightSpeed > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                    ) {
+                        Text(
+                            text = "Flight speed this turn: $flightSpeed MP per ship",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onContinue) { Text("Continue") }
+        },
     )
 }
 
