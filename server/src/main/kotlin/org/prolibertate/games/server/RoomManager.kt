@@ -17,6 +17,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import org.prolibertate.games.game.GameCatalog
 import org.prolibertate.games.game.GameRegistry
+import org.prolibertate.games.game.engine.GameRules
+import org.prolibertate.games.mcp.InspectedSession
+import org.prolibertate.games.mcp.InspectedSessionSummary
 import org.prolibertate.games.game.engine.AiDifficulty
 import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.game.engine.PlayerSlot
@@ -146,6 +149,90 @@ class RoomManager(
         val code = normalizeRoomCode(codeRaw)
         return db.withConnection { c -> loadSummary(c, code, userId) }
             ?: throw RoomException(404, "Room not found.")
+    }
+
+    /** Lists game rooms (live in-memory or persisted in SQLite) for read-only MCP inspection. */
+    fun listInspectableGameRooms(): List<InspectedSessionSummary> = db.withConnection { c ->
+        val codes = c.createStatement().use { st ->
+            st.executeQuery(
+                "SELECT code FROM rooms WHERE kind = 'GAME' ORDER BY updated_at DESC LIMIT 50",
+            ).use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
+        }
+        codes.mapNotNull { code ->
+            val row = loadRoomRow(c, code) ?: return@mapNotNull null
+            val liveSnap = (rooms[code] as? LiveGameRoom)?.inspect(code)
+            val seats = loadSeats(c, code)
+            InspectedSessionSummary(
+                id = code,
+                source = "server-room",
+                gameId = row.gameId,
+                status = row.status.name,
+                summary = liveSnap?.let { it.rules.summary(it.state) } ?: row.summary,
+                isLive = liveSnap != null,
+                hasAuthoritativeState = liveSnap?.authoritative == true || !row.stateJson.isNullOrBlank(),
+                currentSeat = liveSnap?.let { it.rules.currentSeat(it.state) },
+                seatCount = seats.size,
+                eventCount = liveSnap?.history?.size ?: 0,
+                updatedAtMillis = liveSnap?.updatedAtMillis ?: row.updatedAt,
+            )
+        }
+    }
+
+    /** Loads a live or SQLite-persisted game room for read-only MCP inspection. */
+    @Suppress("UNCHECKED_CAST")
+    fun inspectGameRoom(codeRaw: String): InspectedSession? {
+        val code = normalizeRoomCode(codeRaw)
+        val row = db.withConnection { c -> loadRoomRow(c, code) } ?: return null
+        if (row.kind != RoomKind.GAME) return null
+        val liveSnap = (rooms[code] as? LiveGameRoom)?.inspect(code)
+        if (liveSnap != null) {
+            return InspectedSession(
+                id = code,
+                source = "server-room-live",
+                gameId = row.gameId,
+                status = row.status.name,
+                config = liveSnap.config,
+                localSeat = null,
+                authoritative = liveSnap.authoritative,
+                rules = liveSnap.rules,
+                state = liveSnap.state,
+                history = liveSnap.history,
+                updatedAtMillis = liveSnap.updatedAtMillis,
+            )
+        }
+        val stateJson = row.stateJson?.takeIf { it.isNotBlank() } ?: return null
+        val registered = GameRegistry.byId(row.gameId) ?: return null
+        val rules = registered.rules as GameRules<Any, Any>
+        val state = runCatching { rules.decodeState(stateJson) }.getOrNull() ?: return null
+        val seats = db.withConnection { c -> loadSeats(c, code) }.map { seat ->
+            PlayerSlot(
+                seat = seat.seat,
+                name = seat.name,
+                kind = if (seat.isAi) PlayerKind.AI else PlayerKind.HUMAN_REMOTE,
+                team = seat.team,
+                deviceId = seat.userId,
+            )
+        }
+        val config = TableConfig(
+            gameId = row.gameId,
+            seats = seats,
+            optionsJson = row.optionsJson,
+            seed = row.seed,
+            aiDifficulty = row.aiDifficulty,
+        )
+        return InspectedSession(
+            id = code,
+            source = "server-room-persisted",
+            gameId = row.gameId,
+            status = row.status.name,
+            config = config,
+            localSeat = null,
+            authoritative = true,
+            rules = rules,
+            state = state,
+            history = emptyList(),
+            updatedAtMillis = row.updatedAt,
+        )
     }
 
     fun createGameRoom(
@@ -605,6 +692,8 @@ class RoomManager(
         private var currentConfig: TableConfig? = null
 
         fun isSeatOnline(seat: Int): Boolean = seatSockets[seat]?.isOpen == true
+
+        fun inspect(roomCode: String) = controller?.inspectSnapshot(id = roomCode, onlineRoomCode = roomCode)
 
         suspend fun attach(seat: Int, user: AuthUser, conn: ServerSocketConnection) {
             seatSockets.put(seat, conn)?.close()

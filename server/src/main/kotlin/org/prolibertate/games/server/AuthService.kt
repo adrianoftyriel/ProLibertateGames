@@ -1,5 +1,7 @@
 package org.prolibertate.games.server
 
+import org.prolibertate.games.mcp.AdminCreateMcpTokenResponse
+import org.prolibertate.games.mcp.McpTokenDto
 import org.prolibertate.games.net.online.AdminCreateInviteRequest
 import org.prolibertate.games.net.online.AdminCreateInviteResponse
 import org.prolibertate.games.net.online.AdminCreateUserRequest
@@ -324,6 +326,94 @@ class AuthService(
         c.prepareStatement("DELETE FROM invites WHERE id = ?").use { ps ->
             ps.setString(1, id)
             ps.executeUpdate()
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // MCP Bearer tokens (read-only game inspector access)
+    // -----------------------------------------------------------------------
+
+    fun createMcpToken(label: String, createdBy: String, baseUrl: String): AdminCreateMcpTokenResponse {
+        val raw = "plg_mcp_${Crypto.newToken()}"
+        val hash = Crypto.sha256Hex(raw)
+        val id = UUID.randomUUID().toString()
+        val cleanLabel = label.trim().ifBlank { "MCP Inspector" }.take(64)
+        val now = System.currentTimeMillis()
+        db.withConnection { c ->
+            c.prepareStatement(
+                "INSERT INTO mcp_tokens(id, token_hash, label, created_by, created_at) VALUES(?,?,?,?,?)",
+            ).use { ps ->
+                ps.setString(1, id)
+                ps.setString(2, hash)
+                ps.setString(3, cleanLabel)
+                ps.setString(4, createdBy)
+                ps.setLong(5, now)
+                ps.executeUpdate()
+            }
+        }
+        return AdminCreateMcpTokenResponse(
+            tokenInfo = McpTokenDto(
+                id = id,
+                label = cleanLabel,
+                createdAtMillis = now,
+                lastUsedAtMillis = null,
+                revoked = false,
+            ),
+            token = raw,
+            endpointUrl = "${baseUrl.trimEnd('/')}/mcp",
+        )
+    }
+
+    fun listMcpTokens(): List<McpTokenDto> = db.withConnection { c ->
+        c.createStatement().use { st ->
+            st.executeQuery(
+                "SELECT id, label, created_at, last_used_at, revoked_at FROM mcp_tokens ORDER BY created_at DESC",
+            ).use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        val lastUsed = rs.getLong("last_used_at").takeIf { !rs.wasNull() }
+                        val revoked = rs.getObject("revoked_at") != null
+                        add(
+                            McpTokenDto(
+                                id = rs.getString("id"),
+                                label = rs.getString("label"),
+                                createdAtMillis = rs.getLong("created_at"),
+                                lastUsedAtMillis = lastUsed,
+                                revoked = revoked,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun revokeMcpToken(id: String) = db.withConnection { c ->
+        c.prepareStatement("UPDATE mcp_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").use { ps ->
+            ps.setLong(1, System.currentTimeMillis())
+            ps.setString(2, id)
+            ps.executeUpdate()
+        }
+    }
+
+    fun authenticateMcpToken(rawToken: String?): Boolean {
+        val clean = rawToken?.trim().orEmpty()
+        if (clean.isEmpty()) return false
+        val hash = Crypto.sha256Hex(clean)
+        val now = System.currentTimeMillis()
+        return db.withConnection { c ->
+            val tokenId = c.prepareStatement(
+                "SELECT id FROM mcp_tokens WHERE token_hash = ? AND revoked_at IS NULL",
+            ).use { ps ->
+                ps.setString(1, hash)
+                ps.executeQuery().use { rs -> if (rs.next()) rs.getString("id") else null }
+            } ?: return@withConnection false
+            c.prepareStatement("UPDATE mcp_tokens SET last_used_at = ? WHERE id = ?").use { ps ->
+                ps.setLong(1, now)
+                ps.setString(2, tokenId)
+                ps.executeUpdate()
+            }
+            true
         }
     }
 

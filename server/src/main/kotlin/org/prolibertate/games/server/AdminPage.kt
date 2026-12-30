@@ -154,6 +154,29 @@ object WebPages {
         <tbody id="roomsBody"></tbody></table>
       </div>
     </section>
+
+    <section class="card">
+      <h2>MCP Inspector Tokens</h2>
+      <p class="sub">Read-only Bearer tokens for connecting an AI assistant to <span class="mono">/mcp</span>. Tokens are shown once when created.</p>
+      <form id="mcpForm" class="row">
+        <div><label for="mcpLabel">Label</label><input id="mcpLabel" placeholder="e.g. Dev Assistant"></div>
+        <button type="submit">Create Token</button>
+      </form>
+      <div id="mcpOut" class="msg ok hidden"></div>
+      <div style="overflow-x:auto;margin-top:.75rem">
+        <table><thead><tr><th>Label</th><th>Status</th><th>Created</th><th>Last Used</th><th></th></tr></thead>
+        <tbody id="mcpBody"></tbody></table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Debug Snapshots</h2>
+      <p class="sub">Solo/local game snapshots uploaded by players for MCP inspection (<span class="mono">snapshot:&lt;id&gt;</span>).</p>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>ID</th><th>Game</th><th>User</th><th>Note</th><th>Events</th><th>Created</th><th></th></tr></thead>
+        <tbody id="snapshotsBody"></tbody></table>
+      </div>
+    </section>
   </div>
 </main>
 <script>
@@ -202,7 +225,7 @@ async function refresh() {
       return;
     }
     ${'$'}('dashboard').classList.remove('hidden');
-    await Promise.all([loadUsers(), loadInvites(), loadRooms()]);
+    await Promise.all([loadUsers(), loadInvites(), loadRooms(), loadMcpTokens(), loadSnapshots()]);
   } catch (e) { notify(e.message, false); }
 }
 
@@ -350,6 +373,76 @@ ${'$'}('userForm').onsubmit = async ev => {
     ${'$'}('userForm').reset();
     notify('User added.');
     await loadUsers();
+  } catch (e) { notify(e.message, false); }
+};
+
+async function loadMcpTokens() {
+  const tokens = await api('/api/admin/mcp-tokens');
+  const tbody = ${'$'}('mcpBody');
+  tbody.innerHTML = '';
+  for (const t of tokens) {
+    const tr = document.createElement('tr');
+    const lbl = document.createElement('td'); lbl.textContent = t.label;
+    const st = document.createElement('td');
+    st.innerHTML = '<span class="badge ' + (t.revoked ? 'off' : '') + '"></span>';
+    st.firstChild.textContent = t.revoked ? 'Revoked' : 'Active';
+    const cr = document.createElement('td'); cr.textContent = fmtDate(t.createdAtMillis);
+    const lu = document.createElement('td'); lu.textContent = t.lastUsedAtMillis ? fmtDate(t.lastUsedAtMillis) : 'Never';
+    const act = document.createElement('td');
+    if (!t.revoked) {
+      const rev = document.createElement('button'); rev.className = 'danger'; rev.textContent = 'Revoke';
+      rev.onclick = async () => {
+        try { await api('/api/admin/mcp-tokens/' + t.id, {method: 'DELETE'}); await loadMcpTokens(); }
+        catch (e) { notify(e.message, false); }
+      };
+      act.appendChild(rev);
+    }
+    tr.append(lbl, st, cr, lu, act);
+    tbody.appendChild(tr);
+  }
+}
+
+async function loadSnapshots() {
+  const list = await api('/api/admin/snapshots');
+  const tbody = ${'$'}('snapshotsBody');
+  tbody.innerHTML = '';
+  for (const s of list) {
+    const tr = document.createElement('tr');
+    const id = document.createElement('td'); id.className = 'mono'; id.textContent = s.id;
+    const g = document.createElement('td'); g.textContent = s.gameId;
+    const u = document.createElement('td'); u.textContent = s.username ? '@' + s.username : '—';
+    const n = document.createElement('td'); n.textContent = s.note || s.summary || '—';
+    const ev = document.createElement('td'); ev.textContent = String(s.eventCount || 0);
+    const cr = document.createElement('td'); cr.textContent = fmtDate(s.createdAtMillis);
+    const act = document.createElement('td');
+    const del = document.createElement('button'); del.className = 'danger'; del.textContent = 'Delete';
+    del.onclick = async () => {
+      try { await api('/api/debug/snapshots/' + s.id, {method: 'DELETE'}); await loadSnapshots(); }
+      catch (e) { notify(e.message, false); }
+    };
+    act.appendChild(del);
+    tr.append(id, g, u, n, ev, cr, act);
+    tbody.appendChild(tr);
+  }
+}
+
+${'$'}('mcpForm').onsubmit = async ev => {
+  ev.preventDefault();
+  try {
+    const res = await api('/api/admin/mcp-tokens', {method: 'POST', body: JSON.stringify({
+      label: ${'$'}('mcpLabel').value
+    })});
+    const out = ${'$'}('mcpOut');
+    out.classList.remove('hidden');
+    out.innerHTML = 'MCP endpoint: <span class="mono"></span><br>Bearer token (save now, shown once): <span class="mono"></span> ';
+    const spans = out.querySelectorAll('span');
+    spans[0].textContent = res.endpointUrl;
+    spans[1].textContent = res.token;
+    const copy = document.createElement('button'); copy.className = 'secondary'; copy.textContent = 'Copy token';
+    copy.onclick = () => navigator.clipboard?.writeText(res.token);
+    out.appendChild(copy);
+    ${'$'}('mcpLabel').value = '';
+    await loadMcpTokens();
   } catch (e) { notify(e.message, false); }
 };
 

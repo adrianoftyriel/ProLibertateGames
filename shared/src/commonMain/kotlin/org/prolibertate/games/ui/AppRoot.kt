@@ -124,6 +124,9 @@ class AppEnv(
     val onlineClient: OnlineClient = OnlineClient(baseUrlProvider = { "" }, tokenProvider = { "" }),
     val isWeb: Boolean = false,
     val initialOnlineRoom: Pair<RoomKind, String>? = null,
+    val supportsLocalMcp: Boolean = false,
+    val mcpTokenGenerator: () -> String = { "" },
+    val mcpServerStatus: StateFlow<String> = MutableStateFlow(""),
 ) {
     /** Active WebSocket connection handed off from [OnlineRoomScreen] to [PlayScreen]. */
     var onlineConnection: Connection? = null
@@ -935,7 +938,19 @@ fun ScreenScaffold(
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.primary,
                     ),
-                    actions = { actions() },
+                    actions = {
+                        actions()
+                        val snapshotAction = LocalDebugSnapshotAction.current
+                        if (snapshotAction != null) {
+                            IconButton(onClick = snapshotAction) {
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_ui_share),
+                                    contentDescription = "Share game snapshot",
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    },
                 )
                 TartanAccentBar()
             }
