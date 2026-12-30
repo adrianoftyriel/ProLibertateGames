@@ -1,0 +1,457 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Title -->
+    <string name="sf_title">Viajeros Estelares de Katan</string>
+
+    <!-- Generic Actions -->
+    <string name="sf_btn_roll">Tirar dados</string>
+    <string name="sf_btn_roll_short">Tirar</string>
+    <string name="sf_btn_discard">Descartar</string>
+    <string name="sf_btn_steal">Robar</string>
+    <string name="sf_btn_trade">Comerciar</string>
+    <string name="sf_btn_bank">Reserva</string>
+    <string name="sf_btn_build">Construir</string>
+    <string name="sf_btn_end_phase">Fin de fase</string>
+    <string name="sf_btn_end_turn">Fin de turno</string>
+    <string name="sf_btn_fly">Volar</string>
+    <string name="sf_btn_shake">Agitar nave nodriza</string>
+    <string name="sf_btn_land">Aterrizar</string>
+    <string name="sf_btn_launch">Lanzar</string>
+    <string name="sf_btn_upgrade">Mejorar</string>
+    <string name="sf_btn_encounter">Encuentro</string>
+    <string name="sf_btn_confirm">Confirmar</string>
+    <string name="sf_btn_cancel">Cancelar</string>
+    <string name="sf_btn_pass">Pasar</string>
+    <string name="sf_btn_accept">Aceptar</string>
+    <string name="sf_btn_decline">Rechazar</string>
+    <string name="sf_btn_counter">Contraoferta…</string>
+    <string name="sf_btn_send_counter">Enviar contraoferta</string>
+    <string name="sf_btn_close">Cerrar</string>
+    <string name="sf_btn_next">Siguiente</string>
+    <string name="sf_btn_back">Atrás</string>
+    <string name="sf_btn_skip">Saltar</string>
+    <string name="sf_btn_rules">Reglas</string>
+    <string name="sf_btn_guide">Guía</string>
+    <string name="sf_btn_log">Registro</string>
+    <string name="sf_btn_end_game">Terminar partida</string>
+    <string name="sf_btn_leave">Salir</string>
+    <string name="sf_btn_look_board">Ver tablero</string>
+    <string name="sf_btn_done">Listo</string>
+    <string name="sf_btn_clear">Limpiar</string>
+    <string name="sf_btn_got_it">Entendido</string>
+    <string name="sf_btn_turn_off">Desactivar</string>
+    <string name="sf_btn_start_playing">Empezar a jugar</string>
+    <string name="sf_btn_keep_playing">Seguir jugando</string>
+    <string name="sf_btn_clear_pirate">Combatir piratas</string>
+    <string name="sf_btn_clear_ice">Terraformar hielo</string>
+    <string name="sf_btn_dock">Atracar estación</string>
+    <string name="sf_btn_found_colony">Fundar colonia</string>
+    <string name="sf_btn_yes">Sí</string>
+    <string name="sf_btn_no">No</string>
+
+    <!-- Generic Labels -->
+    <string name="sf_lbl_setting_up">Preparando…</string>
+    <string name="sf_lbl_victory">¡Victoria!</string>
+    <string name="sf_lbl_defeat">Fin de la partida</string>
+    <string name="sf_lbl_game_over">Fin de la partida</string>
+    <string name="sf_lbl_game_ended">La partida ha terminado</string>
+    <string name="sf_lbl_winner">Ganador: %1$s</string>
+    <string name="sf_lbl_winner_summary">%1$s gana con %2$d PV.</string>
+    <string name="sf_lbl_your_turn">Tu turno</string>
+    <string name="sf_lbl_waiting_for">Esperando a %1$s…</string>
+    <string name="sf_lbl_turn_n">Turno %1$d</string>
+    <string name="sf_lbl_vp_short">PV</string>
+    <string name="sf_lbl_vp_target">Objetivo: %1$d PV</string>
+    <string name="sf_lbl_vp_count">%1$d / %2$d PV</string>
+    <string name="sf_lbl_cards_count">%1$d cartas</string>
+    <string name="sf_lbl_end_game_title">¿Terminar esta partida?</string>
+    <string name="sf_lbl_end_game_body">La partida termina aquí y no se guarda la posición. Se avisará a los demás jugadores de que has salido.</string>
+    <string name="sf_lbl_board_cd">Mapa galáctico de Viajeros Estelares de Katan</string>
+    <string name="sf_lbl_you">Tú</string>
+    <string name="sf_lbl_hand">Mano</string>
+    <string name="sf_lbl_supply">Suministro</string>
+    <string name="sf_lbl_cost">Coste</string>
+    <string name="sf_lbl_owned">Tienes: %1$d</string>
+    <string name="sf_lbl_max">Máx. %1$d</string>
+    <string name="sf_lbl_none">Ninguno</string>
+    <string name="sf_lbl_active_ships">Naves activas: %1$d/3</string>
+    <string name="sf_lbl_ship_mp">Velocidad: %1$d</string>
+
+    <!-- 5 Resources -->
+    <string name="sf_res_fuel">Combustible</string>
+    <string name="sf_res_food">Alimentos</string>
+    <string name="sf_res_ore">Mineral</string>
+    <string name="sf_res_carbon">Carbono</string>
+    <string name="sf_res_goods">Mercancías</string>
+    <string name="sf_res_fuel_short">Comb.</string>
+    <string name="sf_res_food_short">Alim.</string>
+    <string name="sf_res_ore_short">Min.</string>
+    <string name="sf_res_carbon_short">Carb.</string>
+    <string name="sf_res_goods_short">Merc.</string>
+
+    <!-- Pieces & Modules -->
+    <string name="sf_piece_colony_ship">Nave colonia</string>
+    <string name="sf_piece_trade_ship">Nave comercial</string>
+    <string name="sf_piece_colony">Colonia</string>
+    <string name="sf_piece_spaceport">Puerto espacial</string>
+    <string name="sf_piece_trade_station">Estación comercial</string>
+    <string name="sf_piece_transporter">Transbordador</string>
+    <string name="sf_piece_fame_medal">Medalla de fama</string>
+    <string name="sf_piece_medal_piece">Trozo de medalla</string>
+    <string name="sf_piece_pirate_base">Base pirata</string>
+    <string name="sf_piece_ice_planet">Planeta helado</string>
+    <string name="sf_piece_reserve_pile">Pila de reserva (?)</string>
+    <string name="sf_piece_supplies_earth">Suministros de la Tierra</string>
+    <string name="sf_piece_number_disc">Ficha numérica</string>
+    <string name="sf_piece_home_system">Sistema natal</string>
+    <string name="sf_piece_deep_space">Espacio profundo</string>
+    <string name="sf_piece_unexplored">Sistema inexplorado</string>
+    <string name="sf_piece_wormhole">Agujero de gusano</string>
+    <string name="sf_mod_booster">Propulsor</string>
+    <string name="sf_mod_cannon">Cañón</string>
+    <string name="sf_mod_freight_pod">Módulo de carga</string>
+    <string name="sf_mod_mothership">Nave nodriza</string>
+    <string name="sf_mod_booster_desc">+1 de velocidad de vuelo para todas tus naves activas (máx. 6).</string>
+    <string name="sf_mod_cannon_desc">+1 de fuerza de combate contra bases piratas y encuentros (máx. 6).</string>
+    <string name="sf_mod_freight_pod_desc">Necesario para planetas helados y estaciones alienígenas (máx. 5).</string>
+    <string name="sf_build_colony_ship_cost">1 mineral + 1 combustible + 1 carbono + 1 alimentos</string>
+    <string name="sf_build_trade_ship_cost">1 mineral + 1 combustible + 2 mercancías</string>
+    <string name="sf_build_spaceport_cost">3 carbono + 2 alimentos</string>
+    <string name="sf_build_booster_cost">2 combustible</string>
+    <string name="sf_build_cannon_cost">2 carbono</string>
+    <string name="sf_build_freight_pod_cost">2 mineral</string>
+    <string name="sf_build_cap_reached">Máximo alcanzado.</string>
+    <string name="sf_build_need_transporter">No hay transbordadores libres (máx. 3 naves activas).</string>
+    <string name="sf_build_need_spaceport">Requiere un puerto espacial para el lanzamiento.</string>
+    <string name="sf_build_need_colony">Requiere una colonia existente para mejorarla.</string>
+
+    <!-- 4 Alien Civilizations -->
+    <string name="sf_alien_green_folk">Pueblo Verde</string>
+    <string name="sf_alien_merchants">Mercaderes</string>
+    <string name="sf_alien_scientists">Científicos</string>
+    <string name="sf_alien_diplomats">Diplomáticos</string>
+    <string name="sf_alien_friendship_card">Carta de amistad</string>
+    <string name="sf_alien_friendship_cards">Cartas de amistad</string>
+    <string name="sf_alien_friendship_marker">Marcador de amistad</string>
+    <string name="sf_alien_friendship_markers">Marcadores de amistad</string>
+    <string name="sf_alien_outpost">Puesto alienígena</string>
+    <string name="sf_alien_stations_count">%1$d / 5 estaciones</string>
+    <string name="sf_alien_marker_held">En manos de %1$s</string>
+    <string name="sf_alien_marker_vp">+2 PV</string>
+    <string name="sf_alien_req_pods">Requiere %1$d módulo(s) de carga</string>
+    <string name="sf_alien_green_folk_power">Obtén +1 recurso extra cada vez que tus planetas produzcan ese recurso sin salir un 7.</string>
+    <string name="sf_alien_merchants_power">Mejora tus tasas de cambio con el suministro (2:1 en recursos concretos, 1:1 en mercancías).</string>
+    <string name="sf_alien_scientists_power">Obtén bonos permanentes de velocidad y combate más allá del límite de la nave nodriza.</string>
+    <string name="sf_alien_diplomats_power">Recibe ayuda galáctica, fama extra y menores tributos en sietes o encuentros.</string>
+    <string name="sf_alien_choose_card">Elige una carta de amistad de %1$s:</string>
+
+    <!-- Turn Phases -->
+    <string name="sf_phase_setup_1">Preparación (Ronda 1)</string>
+    <string name="sf_phase_setup_2">Preparación (Ronda 2)</string>
+    <string name="sf_phase_roll">Producción</string>
+    <string name="sf_phase_discard">Descarte con 7</string>
+    <string name="sf_phase_steal">Robo con 7</string>
+    <string name="sf_phase_trade_build">Comercio y construcción</string>
+    <string name="sf_phase_flight_shake">Vuelo de la nodriza</string>
+    <string name="sf_phase_encounter">Encuentro</string>
+    <string name="sf_phase_flight_move">Movimiento de naves</string>
+    <string name="sf_phase_trade_pending">Oferta comercial</string>
+    <string name="sf_phase_game_over">Fin de partida</string>
+
+    <!-- Phase Prompts -->
+    <string name="sf_prompt_setup_colony">Toca un planeta brillante del sistema natal para colocar una colonia inicial.</string>
+    <string name="sf_prompt_setup_spaceport">Toca una de tus colonias para mejorarla a puerto espacial.</string>
+    <string name="sf_prompt_setup_ship">Toca una ruta libre junto a tu puerto espacial para lanzar tu primera nave colonia.</string>
+    <string name="sf_prompt_roll">Tira 2d6 para la producción planetaria y los Suministros de la Tierra.</string>
+    <string name="sf_prompt_rolled_seven">¡Salió un 7! Sin ladrón ni producción. Quien tenga más de 7 descarta la mitad y luego robas 1 carta.</string>
+    <string name="sf_prompt_supplies_earth">Suministros de la Tierra: %1$s robó %2$d carta(s) de reserva.</string>
+    <string name="sf_prompt_discard">Elige cartas para descartar hasta reducir tu mano a la mitad.</string>
+    <string name="sf_prompt_discard_wait">Esperando a que los jugadores descarten la mitad…</string>
+    <string name="sf_prompt_steal">Elige un rival para robarle 1 carta de recurso al azar.</string>
+    <string name="sf_prompt_steal_wait">%1$s está robando una carta de recurso…</string>
+    <string name="sf_prompt_trade_build">Comercia recursos, construye naves o puertos espaciales, mejora la nodriza o inicia el vuelo.</string>
+    <string name="sf_prompt_launch_site">Toca un nodo brillante junto a uno de tus puertos espaciales para lanzar la nave.</string>
+    <string name="sf_prompt_upgrade_colony">Toca una de tus colonias para mejorarla a puerto espacial.</string>
+    <string name="sf_prompt_flight_shake">Agita tu nave nodriza para sacar 2 bolas (4/10 Encuentro, o velocidad 3–5).</string>
+    <string name="sf_prompt_encounter">¡Carta de encuentro! Resuélvela antes de mover tus naves.</string>
+    <string name="sf_prompt_encounter_wait">%1$s está resolviendo una carta de encuentro…</string>
+    <string name="sf_prompt_flight_move">Elige una nave activa y toca una ruta resaltada para volar, explorar o aterrizar.</string>
+    <string name="sf_prompt_select_ship">Elige una nave para mover (%1$d PM restantes).</string>
+    <string name="sf_prompt_ship_moved">Nave movida. Quedan %1$d PM.</string>
+    <string name="sf_prompt_trade_pending">%1$s envió una oferta comercial. Acepta, rechaza o haz una contraoferta.</string>
+    <string name="sf_prompt_trade_counter">Ajusta tu contraoferta y envíala de vuelta.</string>
+    <string name="sf_prompt_trade_waiting">Esperando respuestas a tu oferta comercial…</string>
+    <string name="sf_prompt_pirate_challenge">Base pirata (requiere %1$d de fuerza). Tienes %2$d.</string>
+    <string name="sf_prompt_ice_challenge">Planeta helado (requiere %1$d módulos de carga). Tienes %2$d.</string>
+    <string name="sf_prompt_system_revealed">¡Sistema del espacio profundo revelado!</string>
+    <string name="sf_prompt_system_full">Este sistema planetario ha alcanzado su límite de colonias.</string>
+
+    <!-- Trade Board -->
+    <string name="sf_trade_title">Comercio</string>
+    <string name="sf_trade_bank_tab">Suministro</string>
+    <string name="sf_trade_players_tab">Jugadores</string>
+    <string name="sf_trade_give">Dar</string>
+    <string name="sf_trade_get">Recibir</string>
+    <string name="sf_trade_offer_to">Ofrecer a</string>
+    <string name="sf_trade_table">La mesa</string>
+    <string name="sf_trade_ratio">%1$d:1</string>
+    <string name="sf_trade_bank_standard">Tasa estándar del suministro: 3:1</string>
+    <string name="sf_trade_bank_goods">Tasa de mercancías: 2:1</string>
+    <string name="sf_trade_bank_merchant">Bono de Mercaderes activo: %1$d:1</string>
+    <string name="sf_trade_bank_unavailable">No tienes suficientes cartas de un mismo recurso para comerciar con el suministro.</string>
+    <string name="sf_trade_offer_summary_table">%1$s ofrece %2$s a la mesa por %3$s</string>
+    <string name="sf_trade_offer_summary_you">%1$s te ofrece %2$s por %3$s</string>
+    <string name="sf_trade_counter_offer">Contraoferta</string>
+    <string name="sf_trade_counter_offers">Contraofertas</string>
+    <string name="sf_trade_counter_summary">%1$s da %2$s por tu %3$s</string>
+    <string name="sf_trade_cannot_accept">No se puede aceptar: una de las partes ya no tiene las cartas necesarias.</string>
+    <string name="sf_trade_counters_unmet">Ninguna contraoferta puede cumplirse ya.</string>
+    <string name="sf_trade_no_offers">No hay ofertas comerciales activas.</string>
+    <string name="sf_trade_send_offer">Enviar oferta</string>
+
+    <!-- Mothership Flight Results -->
+    <string name="sf_flight_title">Tirada de nave nodriza</string>
+    <string name="sf_flight_ball_yellow">Amarilla (2)</string>
+    <string name="sf_flight_ball_red">Roja (3)</string>
+    <string name="sf_flight_ball_blue">Azul (1)</string>
+    <string name="sf_flight_ball_black">Negra (Encuentro / 0)</string>
+    <string name="sf_flight_result_encounter">¡Encuentro! (Velocidad base 3 tras la carta)</string>
+    <string name="sf_flight_result_speed">Velocidad base: %1$d</string>
+    <string name="sf_flight_result_speed_3">Velocidad base 3</string>
+    <string name="sf_flight_result_speed_4">Velocidad base 4</string>
+    <string name="sf_flight_result_speed_5">Velocidad base 5</string>
+    <string name="sf_flight_base_speed">Velocidad base: %1$d</string>
+    <string name="sf_flight_boosters_bonus">Propulsores: +%1$d</string>
+    <string name="sf_flight_scientist_bonus">Científicos: +%1$d</string>
+    <string name="sf_flight_total_speed">Velocidad total: %1$d</string>
+    <string name="sf_flight_per_ship_note">Cada nave activa recibe la velocidad completa.</string>
+    <string name="sf_flight_combat_roll">Prueba de combate: %1$d (bolas %2$d + cañones %3$d + bono %4$d)</string>
+    <string name="sf_flight_combat_win">¡Victoria!</string>
+    <string name="sf_flight_combat_loss">Derrota</string>
+    <string name="sf_flight_pirate_defeated">¡Base pirata derrotada! Medalla de +1 PV y nueva ficha numérica colocada.</string>
+    <string name="sf_flight_ice_terraformed">¡Planeta helado terraformado! Medalla de +1 PV y nueva ficha numérica colocada.</string>
+    <string name="sf_flight_colony_founded">¡Colonia fundada! (+1 PV; transbordador devuelto.)</string>
+    <string name="sf_flight_station_built">¡Estación comercial construida! Elige una carta de amistad.</string>
+    <string name="sf_flight_wormhole_jump">¡Salto por agujero de gusano! Nave reubicada en la galaxia.</string>
+
+    <!-- Encounter Cards -->
+    <string name="sf_enc_title">Carta de encuentro</string>
+    <string name="sf_enc_card_n">Encuentro n.º %1$d</string>
+    <string name="sf_enc_choose_option">Elige tu respuesta:</string>
+    <string name="sf_enc_choose_amount">Elige una cantidad (%1$d–%2$d):</string>
+    <string name="sf_enc_reward_medals">Obtuviste %1$d trozo(s) de medalla de fama.</string>
+    <string name="sf_enc_reward_resources">Obtuviste %1$s.</string>
+    <string name="sf_enc_penalty_resources">Perdiste %1$s.</string>
+    <string name="sf_enc_no_ship">Ninguna nave cumple los requisitos para este efecto.</string>
+    <string name="sf_enc_result_title">Resultado del encuentro</string>
+    <string name="sf_enc_cat_pirates">Piratas espaciales</string>
+    <string name="sf_enc_cat_merchants">Mercaderes del espacio</string>
+    <string name="sf_enc_cat_rescue">Llamada de auxilio</string>
+    <string name="sf_enc_cat_diplomats">Consejo galáctico</string>
+    <string name="sf_enc_cat_wormhole">Agujero de gusano</string>
+    <string name="sf_enc_cat_hazard">Peligro espacial</string>
+
+    <!-- VP Breakdown -->
+    <string name="sf_vp_title">Puntos de victoria</string>
+    <string name="sf_vp_colonies">Colonias (%1$d × 1 PV)</string>
+    <string name="sf_vp_spaceports">Puertos espaciales (%1$d × 2 PV)</string>
+    <string name="sf_vp_friendship_markers">Marcadores de amistad (%1$d × 2 PV)</string>
+    <string name="sf_vp_pirate_medals">Medallas de piratas (%1$d × 1 PV)</string>
+    <string name="sf_vp_ice_medals">Medallas de hielo (%1$d × 1 PV)</string>
+    <string name="sf_vp_loose_medals">Trozos de medalla (%1$d → %2$d PV)</string>
+    <string name="sf_vp_trade_stations">Estaciones comerciales (%1$d construidas, 0 PV direct.)</string>
+    <string name="sf_vp_total">Total: %1$d / %2$d PV</string>
+    <string name="sf_vp_line">%1$s: %2$d PV</string>
+
+    <!-- Rules Guide Topics -->
+    <string name="sf_topic_overview">Resumen y victoria</string>
+    <string name="sf_topic_turn">Fases del turno</string>
+    <string name="sf_topic_resources">Recursos y Tierra</string>
+    <string name="sf_topic_ships">Naves y mejoras</string>
+    <string name="sf_topic_explore">Exploración</string>
+    <string name="sf_topic_aliens">Alienígenas</string>
+    <string name="sf_topic_encounters">Encuentros y medallas</string>
+    <string name="sf_topic_trading">Comercio</string>
+    <string name="sf_topic_costs">Costes</string>
+
+    <!-- Rules Guide Sections -->
+    <string name="sf_rg_title">Reglas de Viajeros Estelares de Katan</string>
+    <string name="sf_rg_overview_head">Objetivo y puntos de victoria</string>
+    <string name="sf_rg_overview_1">De 3 a 4 jugadores compiten por llegar a %1$d puntos de victoria (estándar: 15 PV) en su propio turno.</string>
+    <string name="sf_rg_overview_2">Todos empiezan con 4 PV: 2 colonias (1 PV cada una) y 1 puerto espacial (2 PV en total), más 1 nave colonia lanzada.</string>
+    <string name="sf_rg_overview_3">Se consiguen más PV con marcadores de amistad (2 PV), bases piratas derrotadas (1 PV), planetas helados terraformados (1 PV) y pares de trozos de medalla (2 = 1 PV).</string>
+    <string name="sf_rg_overview_4">Con 3 jugadores, un 4.º sistema natal ficticio bloquea sitios y los sistemas del espacio profundo admiten como máximo 2 colonias en lugar de 3.</string>
+
+    <string name="sf_rg_turn_head">Secuencia del turno (3 fases)</string>
+    <string name="sf_rg_turn_1">1. Producción: tira 2d6. Si no sale 7, los planetas con ese número producen 1 por colonia y 2 por puerto espacial. Después recibes Suministros de la Tierra.</string>
+    <string name="sf_rg_turn_2">2. Comercio y construcción: comercia con el suministro o jugadores, construye naves colonia o comerciales, mejora colonias a puertos espaciales y añade módulos a tu nodriza.</string>
+    <string name="sf_rg_turn_3">3. Vuelo: agita la nave nodriza (2 bolas). Resuelve primero cualquier carta de encuentro y luego mueve cada nave activa hasta tu velocidad total completa.</string>
+
+    <string name="sf_rg_resources_head">Recursos y Suministros de la Tierra</string>
+    <string name="sf_rg_resources_1">5 recursos, 20 cartas de cada (100 en total): Combustible, Alimentos, Mineral, Carbono y Mercancías.</string>
+    <string name="sf_rg_resources_2">12 de cada están en el suministro abierto; 8 de cada (40 en total) forman la pila de reserva boca abajo (?).</string>
+    <string name="sf_rg_resources_3">Suministros de la Tierra (cada turno, incluso con producción 0 o un 7): roba 2 cartas de reserva con 4–7 PV, 1 con 8–9 PV y 0 con 10+ PV.</string>
+    <string name="sf_rg_resources_4">Al sacar un 7: NO hay ladrón ni producción. Las manos de 8 o más cartas descartan la mitad (redondeando hacia abajo) y robas 1 carta al azar a cualquier rival.</string>
+
+    <string name="sf_rg_ships_head">Naves, piezas y mejoras de nodriza</string>
+    <string name="sf_rg_ships_1">Cada jugador tiene 9 colonias, 3 anillos de puerto espacial, 7 estaciones comerciales y 3 transbordadores reutilizables (máx. 3 naves activas en el espacio).</string>
+    <string name="sf_rg_ships_2">Al aterrizar una nave colonia o comercial, su transbordador regresa de inmediato para poder construir otra nave más adelante.</string>
+    <string name="sf_rg_ships_3">Propulsores (+1 velocidad a cada nave, máx. 6), Cañones (+1 combate, máx. 6) y Módulos de carga (planetas helados y estaciones, máx. 5).</string>
+
+    <string name="sf_rg_explore_head">Exploración, piratas y planetas helados</string>
+    <string name="sf_rg_explore_1">Los sistemas del espacio profundo empiezan boca abajo. Vuela junto a ellos para revelar sus fichas numéricas.</string>
+    <string name="sf_rg_explore_2">3 bases piratas (se superan sin riesgo con cañones + bono de Científicos, o arriesgando una prueba de combate) y 2 planetas helados (con módulos de carga) bloquean el aterrizaje hasta resolverse.</string>
+    <string name="sf_rg_explore_3">Superar una base pirata o un planeta helado otorga su reverso como medalla permanente de 1 PV y coloca una ficha numérica de reserva para que produzca.</string>
+    <string name="sf_rg_explore_4">Bolas de la nodriza (5: 2 amarillas=2, 1 roja=3, 1 azul=1, 1 negra=Encuentro): 4/10 Encuentro (vel. base 3), 2/10 vel. 3, 2/10 vel. 4 y 2/10 vel. 5.</string>
+
+    <string name="sf_rg_aliens_head">Civilizaciones alienígenas y estaciones</string>
+    <string name="sf_rg_aliens_1">Cuatro puestos alienígenas en el espacio profundo: Pueblo Verde, Mercaderes, Científicos y Diplomáticos (hasta 5 estaciones cada uno).</string>
+    <string name="sf_rg_aliens_2">Atracar una nave comercial exige estrictamente más módulos de carga que estaciones ya presentes en ese puesto (1.ª ≥1, 2.ª ≥2, hasta ≥5).</string>
+    <string name="sf_rg_aliens_3">Cada estación comercial vale 0 PV directos y otorga la carta de amistad permanente superior del mazo de esa civilización.</string>
+    <string name="sf_rg_aliens_4">Marcador de amistad (2 PV): lo obtiene el primero en llegar y solo se arrebata construyendo estrictamente más estaciones que quien lo posee.</string>
+    <string name="sf_rg_aliens_5">Pueblo Verde: +1 producción extra. Mercaderes: mejores tasas de suministro. Científicos: +velocidad/+combate virtual. Diplomáticos: ayuda y protección ante tributos.</string>
+
+    <string name="sf_rg_encounters_head">Cartas de encuentro y medallas de fama</string>
+    <string name="sf_rg_encounters_1">El mazo de 32 cartas de encuentro se activa cada vez que sale una bola negra al iniciar la fase de vuelo.</string>
+    <string name="sf_rg_encounters_2">Casi todas ofrecen una decisión Sí/No o un número (0–3 recursos). Los combates sacan 2 bolas (Negra=0) + cañones + bono de Científicos.</string>
+    <string name="sf_rg_encounters_3">Los encuentros dan o quitan recursos, trozos de medalla (2 = 1 PV) o saltos por agujero de gusano (#25–27). Nunca otorgan cartas de amistad.</string>
+
+    <string name="sf_rg_trading_head">Reglas de comercio</string>
+    <string name="sf_rg_trading_1">Solo puedes comerciar durante tu fase de Comercio y construcción (nunca en Producción ni en Vuelo).</string>
+    <string name="sf_rg_trading_2">Suministro: 3:1 para combustible, alimentos, mineral o carbono; 2:1 para mercancías. Las cartas de Mercaderes mejoran estas tasas.</string>
+    <string name="sf_rg_trading_3">Comercio entre jugadores: solo el jugador activo puede iniciar o aceptar tratos. No se pueden intercambiar cartas de amistad ni medallas.</string>
+
+    <string name="sf_rg_costs_head">Referencia rápida de costes</string>
+    <string name="sf_rg_costs_1">Nave colonia: 1 mineral + 1 combustible + 1 carbono + 1 alimentos (4 cartas)</string>
+    <string name="sf_rg_costs_2">Nave comercial: 1 mineral + 1 combustible + 2 mercancías (4 cartas)</string>
+    <string name="sf_rg_costs_3">Puerto espacial (mejora colonia): 3 carbono + 2 alimentos (5 cartas, 2 PV en total)</string>
+    <string name="sf_rg_costs_4">Propulsor: 2 combustible (máx. 6) · Cañón: 2 carbono (máx. 6) · Módulo de carga: 2 mineral (máx. 5)</string>
+    <string name="sf_rg_costs_5">Objetivos de victoria: 10 PV (rápida) · 12 PV (corta) · 15 PV (estándar)</string>
+
+    <!-- Guided Tutorial Controls -->
+    <string name="sf_tu_guide">Guía: %1$s</string>
+    <string name="sf_tu_step">Paso %1$d de %2$d</string>
+    <string name="sf_tu_skip">Saltar</string>
+    <string name="sf_tu_rules">Reglas</string>
+    <string name="sf_tu_start">Empezar a jugar</string>
+    <string name="sf_tu_next">Siguiente</string>
+    <string name="sf_tu_back">Atrás</string>
+    <string name="sf_tu_turn_off">Desactivar</string>
+    <string name="sf_tu_got_it">Entendido</string>
+
+    <!-- Guided Tutorial Intro Slides -->
+    <string name="sf_tu_welcome_title">Te damos la bienvenida a Viajeros Estelares de Katan</string>
+    <string name="sf_tu_welcome_body">¡Dirige una expedición espacial! Explora el espacio profundo, comercia con civilizaciones alienígenas y alcanza %1$d puntos de victoria en tu turno.</string>
+    <string name="sf_tu_galaxy_title">La galaxia y los sistemas natales</string>
+    <string name="sf_tu_galaxy_body">Empiezas con 4 PV: 2 colonias y 1 puerto espacial en los sistemas natales de la parte inferior, más 1 nave colonia lista para despegar.</string>
+    <string name="sf_tu_production_title">Producción y Suministros de la Tierra</string>
+    <string name="sf_tu_production_body">Tira 2d6 cada turno para obtener combustible, alimentos, mineral, carbono y mercancías. Con 4–7 PV también robas 2 cartas de reserva (1 con 8–9 PV) como Suministros de la Tierra, ¡aunque no produzcas nada!</string>
+    <string name="sf_tu_seven_title">Sacar un 7 (¡sin ladrón!)</string>
+    <string name="sf_tu_seven_body">¡No hay ladrón en el espacio! Cuando sale un 7, nadie produce, las manos con 8 o más cartas descartan la mitad y quien tiró roba 1 carta al azar a cualquier rival.</string>
+    <string name="sf_tu_build_title">Naves y mejoras de la nodriza</string>
+    <string name="sf_tu_build_body">Lanza hasta 3 naves activas desde tus puertos espaciales. Añade propulsores (velocidad), cañones (piratas) y módulos de carga (hielo y puestos alienígenas) a tu nave nodriza.</string>
+    <string name="sf_tu_flight_title">Tirada de la nave nodriza</string>
+    <string name="sf_tu_flight_body">Empieza el vuelo sacando 2 bolas de tu nodriza (2 amarillas, 1 roja, 1 azul, 1 negra). La negra activa un encuentro con velocidad base 3; si no, la base es 3, 4 o 5. ¡Cada nave recibe la velocidad completa más propulsores!</string>
+    <string name="sf_tu_explore_title">Planetas, piratas y hielo</string>
+    <string name="sf_tu_explore_body">Vuela junto a los sistemas boca abajo para descubrir sus números. Las bases piratas exigen cañones y los planetas helados exigen módulos de carga; superarlos da una medalla permanente de 1 PV y abre el planeta.</string>
+    <string name="sf_tu_aliens_title">Puestos alienígenas y estaciones</string>
+    <string name="sf_tu_aliens_body">Atraca una nave comercial en el Pueblo Verde, Mercaderes, Científicos o Diplomáticos para fundar una estación. Necesitas más módulos de carga que estaciones ya presentes allí.</string>
+    <string name="sf_tu_encounters_title">Cartas de encuentro</string>
+    <string name="sf_tu_encounters_body">Cuando sale una bola negra, resuelve una carta del mazo de 32 encuentros antes de moverte. Elige bien: pueden dar recursos, trozos de medalla, combates o agujeros de gusano.</string>
+    <string name="sf_tu_medals_title">Marcadores de amistad y medallas</string>
+    <string name="sf_tu_medals_body">Cada estación otorga una carta de amistad permanente. Quien lidere un puesto retiene su marcador de amistad de 2 PV. Dos trozos de medalla equivalen a 1 PV.</string>
+    <string name="sf_tu_trade_title">Comercio galáctico</string>
+    <string name="sf_tu_trade_body">¡Aquí no hay puertos! Cambia directamente con el suministro a 3:1 (2:1 para mercancías), mejora tus tasas con Mercaderes o negocia con otros jugadores en tu fase de Comercio y construcción.</string>
+    <string name="sf_tu_win_title">Ganar con %1$d PV</string>
+    <string name="sf_tu_win_body">Combina colonias, puertos espaciales, medallas y marcadores de amistad para llegar a %1$d PV en tu turno. Pulsa Reglas cuando necesites consultar un dato.</string>
+
+    <!-- Contextual Coach Tips -->
+    <string name="sf_tu_tip_setup_title">Colocación en el sistema natal</string>
+    <string name="sf_tu_tip_setup_body">Elige sitios iniciales con buenos números y recursos variados. ¡Tu primer puerto espacial es tu plataforma hacia el espacio profundo!</string>
+    <string name="sf_tu_tip_roll_title">Tira para producir</string>
+    <string name="sf_tu_tip_roll_body">Tira 2d6 para recolectar de tus colonias y puertos espaciales. También robarás Suministros de la Tierra según tus PV actuales.</string>
+    <string name="sf_tu_tip_seven_title">Salió un 7</string>
+    <string name="sf_tu_tip_seven_body">No hay ladrón que bloquee planetas. Quien tenga 8 o más cartas descarta la mitad y el jugador activo roba 1 carta a cualquier rival.</string>
+    <string name="sf_tu_tip_supplies_earth_title">Suministros de la Tierra</string>
+    <string name="sf_tu_tip_supplies_earth_body">Los jugadores rezagados roban cartas de reserva boca abajo cada turno: 2 con 4–7 PV, 1 con 8–9 PV y 0 con 10+ PV.</string>
+    <string name="sf_tu_tip_trade_build_title">Comercia y construye</string>
+    <string name="sf_tu_tip_trade_build_body">Cambia 3:1 (o 2:1 con mercancías) en el suministro, construye naves o mejora tu nave nodriza antes de iniciar el vuelo.</string>
+    <string name="sf_tu_tip_flight_shake_title">Agita la nave nodriza</string>
+    <string name="sf_tu_tip_flight_shake_body">Saca 2 bolas para fijar tu velocidad de vuelo. Cada nave activa recibe la velocidad total completa, sin repartirla.</string>
+    <string name="sf_tu_tip_encounter_title">¡Encuentro activado!</string>
+    <string name="sf_tu_tip_encounter_body">Salió una bola negra. Resuelve ahora esta carta de encuentro y después vuela con velocidad base 3 más propulsores.</string>
+    <string name="sf_tu_tip_flight_move_title">Traza tu rumbo</string>
+    <string name="sf_tu_tip_flight_move_body">Toca una nave activa y sigue las rutas resaltadas. Acércate a las fichas boca abajo para revelarlas o aterriza en un planeta o puesto alienígena.</string>
+    <string name="sf_tu_tip_pirate_title">Base pirata detectada</string>
+    <string name="sf_tu_tip_pirate_body">No puedes aterrizar aquí hasta derrotar a los piratas. Añade cañones (2 carbono cada uno) para ganar con seguridad, o arriesga una prueba de combate si tienes menos fuerza, y llévate una medalla de 1 PV.</string>
+    <string name="sf_tu_tip_ice_title">Planeta helado detectado</string>
+    <string name="sf_tu_tip_ice_body">Añade módulos de carga (2 mineral cada uno) para terraformar este planeta helado, ganar 1 PV permanente y abrirlo a la colonización.</string>
+    <string name="sf_tu_tip_alien_dock_title">Atraca en un puesto</string>
+    <string name="sf_tu_tip_alien_dock_body">Construye una nave comercial y lleva más módulos de carga que estaciones ya atracadas para conseguir una carta de amistad y disputar el marcador de 2 PV.</string>
+    <string name="sf_tu_tip_medal_title">Medalla de fama conseguida</string>
+    <string name="sf_tu_tip_medal_body">Las bases piratas derrotadas y los planetas helados terraformados valen 1 PV para siempre. Los trozos sueltos valen 1 PV por cada par.</string>
+    <string name="sf_tu_tip_near_win_title">¡Victoria al alcance!</string>
+    <string name="sf_tu_tip_near_win_body">¡Estás muy cerca de %1$d PV! Una nueva colonia, un puerto espacial, un peligro despejado o arrebatar un marcador de amistad puede darte la victoria.</string>
+
+    <!-- Wave 5 UI & Short Labels -->
+    <string name="sf_option_fallback">Opción %1$d</string>
+    <string name="sf_abbr_fuel">Cb</string>
+    <string name="sf_abbr_food">Al</string>
+    <string name="sf_abbr_ore">Mi</string>
+    <string name="sf_abbr_carbon">Ca</string>
+    <string name="sf_abbr_goods">Me</string>
+    <string name="sf_abbr_colony">C</string>
+    <string name="sf_abbr_trade">T</string>
+    <string name="sf_abbr_pirate_fmt">P%1$d</string>
+    <string name="sf_abbr_ice_fmt">H%1$d</string>
+    <string name="sf_mod_short_b">P</string>
+    <string name="sf_mod_short_c">C</string>
+    <string name="sf_mod_short_f">M</string>
+    <string name="sf_alien_short_green">Verde</string>
+    <string name="sf_alien_short_diplomat">Diplo.</string>
+    <string name="sf_alien_short_merchant">Merc.</string>
+    <string name="sf_alien_short_scientist">Cient.</string>
+    <string name="sf_dock_pods_fmt">%1$d mód.</string>
+    <string name="sf_combat_risk_fmt">Riesgo (%1$d/%2$d)</string>
+    <string name="sf_outpost_pods_fmt">%1$d mód. · quedan %2$d</string>
+    <string name="sf_end_game_over_msg">¿Volver a la biblioteca de juegos?</string>
+    <string name="sf_last_event_label">Último suceso</string>
+
+    <!-- Plurals -->
+    <plurals name="sf_p_vp">
+        <item quantity="one">%1$d PV</item>
+        <item quantity="other">%1$d PV</item>
+    </plurals>
+    <plurals name="sf_p_cards">
+        <item quantity="one">%1$d carta</item>
+        <item quantity="other">%1$d cartas</item>
+    </plurals>
+    <plurals name="sf_p_discard">
+        <item quantity="one">Descartar %1$d carta</item>
+        <item quantity="other">Descartar %1$d cartas</item>
+    </plurals>
+    <plurals name="sf_p_discard_intro">
+        <item quantity="one">Salió un 7. Elige %1$d carta para devolver (%2$d de %1$d).</item>
+        <item quantity="other">Salió un 7. Elige %1$d cartas para devolver (%2$d de %1$d).</item>
+    </plurals>
+    <plurals name="sf_p_supplies_earth">
+        <item quantity="one">Suministros de la Tierra: robaste %1$d carta de reserva.</item>
+        <item quantity="other">Suministros de la Tierra: robaste %1$d cartas de reserva.</item>
+    </plurals>
+    <plurals name="sf_p_medals">
+        <item quantity="one">%1$d medalla</item>
+        <item quantity="other">%1$d medallas</item>
+    </plurals>
+    <plurals name="sf_p_ships">
+        <item quantity="one">%1$d nave</item>
+        <item quantity="other">%1$d naves</item>
+    </plurals>
+    <plurals name="sf_p_stations">
+        <item quantity="one">%1$d estación</item>
+        <item quantity="other">%1$d estaciones</item>
+    </plurals>
+    <plurals name="sf_p_pods_needed">
+        <item quantity="one">Requiere %1$d módulo de carga</item>
+        <item quantity="other">Requiere %1$d módulos de carga</item>
+    </plurals>
+</resources>

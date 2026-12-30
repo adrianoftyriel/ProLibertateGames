@@ -243,4 +243,16 @@
         <item quantity="one">%1$d joueur au total.</item>
         <item quantity="other">%1$d joueurs au total.</item>
     </plurals>
+    <string name="catalog_starfarers_title">Les Colons de l\'Espace de Katan</string>
+    <string name="catalog_starfarers_blurb">Explorez l\'espace profond, améliorez votre vaisseau-mère, échangez avec des civilisations extraterrestres et atteignez 15 points de victoire.</string>
+    <string name="setup_starfarers_vp_target">Points de victoire</string>
+    <string name="setup_starfarers_vp_10">10 PV (partie rapide)</string>
+    <string name="setup_starfarers_vp_12">12 PV (partie courte)</string>
+    <string name="setup_starfarers_vp_15">15 PV (standard)</string>
+    <string name="setup_starfarers_variable_board">Galaxie variable</string>
+    <string name="setup_starfarers_variable_board_sub">Mélangez les secteurs de l\'espace profond et les jetons d\'exploration pour découvrir une galaxie différente à chaque partie.</string>
+    <string name="setup_starfarers_tutorial">Tutoriel guidé</string>
+    <string name="setup_starfarers_tutorial_sub">Affiche une présentation pas à pas et des conseils contextuels sur les règles de ce jeu.</string>
+    <string name="setup_starfarers_rules_ref">Aide-mémoire des règles</string>
+    <string name="setup_starfarers_note">Trois ou quatre joueurs, en commençant à 4 PV (2 colonies et 1 spatiodrome). Lancez les dés pour produire, recevez le Ravitaillement de la Terre, construisez des vaisseaux et améliorez votre vaisseau-mère avant de partir dans l\'espace profond.</string>
 </resources>
