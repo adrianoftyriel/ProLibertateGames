@@ -1,0 +1,393 @@
+package org.prolibertate.games.server
+
+import io.ktor.http.ContentType
+import io.ktor.http.Cookie
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.install
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.http.content.staticFiles
+import io.ktor.server.plugins.calllogging.CallLogging
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.header
+import io.ktor.server.request.host
+import io.ktor.server.request.path
+import io.ktor.server.request.port
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondFile
+import io.ktor.server.response.respondRedirect
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.patch
+import io.ktor.server.routing.post
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.pingPeriod
+import io.ktor.server.websocket.timeout
+import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.close
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.prolibertate.games.net.online.AcceptInviteRequest
+import org.prolibertate.games.net.online.AdminCreateInviteRequest
+import org.prolibertate.games.net.online.AdminCreateUserRequest
+import org.prolibertate.games.net.online.AdminUpdateUserRequest
+import org.prolibertate.games.net.online.ApiErrorResponse
+import org.prolibertate.games.net.online.AuthStatusResponse
+import org.prolibertate.games.net.online.AuthUser
+import org.prolibertate.games.net.online.CreateRoomRequest
+import org.prolibertate.games.net.online.CreateScoreRoomRequest
+import org.prolibertate.games.net.online.LoginRequest
+import org.prolibertate.games.net.online.LoginResponse
+import org.prolibertate.games.net.online.SetupAdminRequest
+import org.prolibertate.games.net.online.UserRole
+import org.prolibertate.games.net.online.onlineJson
+import java.io.File
+import kotlin.time.Duration.Companion.seconds
+
+private const val SESSION_COOKIE = "plg_session"
+
+fun main() {
+    val config = ServerConfig.fromEnv()
+    val db = Database(config.dbPath)
+    val auth = AuthService(db, config.sessionTtlDays)
+    val rooms = RoomManager(db, config.finishedRoomTtlHours)
+
+    val maintenanceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    maintenanceScope.launch {
+        while (isActive) {
+            delay(6 * 3_600_000L)
+            runCatching { auth.pruneExpiredSessions() }
+            runCatching { rooms.pruneOldFinishedRooms() }
+        }
+    }
+
+    Runtime.getRuntime().addShutdownHook(
+        Thread {
+            runCatching { rooms.shutdown() }
+            runCatching { db.close() }
+        },
+    )
+
+    embeddedServer(CIO, host = config.host, port = config.port) {
+        configurePlgServer(config, auth, rooms)
+    }.start(wait = true)
+}
+
+fun Application.configurePlgServer(
+    config: ServerConfig,
+    auth: AuthService,
+    rooms: RoomManager,
+) {
+    if (config.trustProxy) {
+        install(XForwardedHeaders)
+    }
+    install(CallLogging)
+    install(ContentNegotiation) { json(onlineJson) }
+    install(WebSockets) {
+        pingPeriod = 20.seconds
+        timeout = 60.seconds
+        maxFrameSize = 2L * 1024L * 1024L
+        masking = false
+    }
+    install(StatusPages) {
+        exception<AuthException> { call, cause ->
+            call.respond(HttpStatusCode.fromValue(cause.statusCode), ApiErrorResponse(cause.message ?: "Auth error"))
+        }
+        exception<RoomException> { call, cause ->
+            call.respond(HttpStatusCode.fromValue(cause.statusCode), ApiErrorResponse(cause.message ?: "Room error"))
+        }
+        exception<Throwable> { call, cause ->
+            call.respond(
+                HttpStatusCode.InternalServerError,
+                ApiErrorResponse(cause.message ?: "Internal server error"),
+            )
+        }
+    }
+
+    fun ApplicationCall.extractToken(): String? {
+        val bearer = request.header(HttpHeaders.Authorization)
+            ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
+            ?.substring(7)
+            ?.trim()
+        if (!bearer.isNullOrEmpty()) return bearer
+        val cookie = request.cookies[SESSION_COOKIE]?.trim()
+        if (!cookie.isNullOrEmpty()) return cookie
+        return request.queryParameters["token"]?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    fun ApplicationCall.currentUser(): AuthUser? = auth.authenticate(extractToken())
+
+    fun ApplicationCall.requireUser(): AuthUser =
+        currentUser() ?: throw AuthException(401, "Sign in required.")
+
+    fun ApplicationCall.requireAdmin(): AuthUser {
+        val user = requireUser()
+        if (user.role != UserRole.ADMIN) throw AuthException(403, "Admin access required.")
+        return user
+    }
+
+    fun ApplicationCall.setSessionCookie(token: String) {
+        val proto = request.header("X-Forwarded-Proto") ?: ""
+        val secure = proto.equals("https", ignoreCase = true) ||
+            config.publicUrl.startsWith("https://", ignoreCase = true)
+        response.cookies.append(
+            Cookie(
+                name = SESSION_COOKIE,
+                value = token,
+                maxAge = (config.sessionTtlDays * 86_400L).toInt(),
+                path = "/",
+                httpOnly = true,
+                secure = secure,
+                extensions = mapOf("SameSite" to "Lax"),
+            ),
+        )
+    }
+
+    fun ApplicationCall.clearSessionCookie() {
+        response.cookies.append(
+            Cookie(
+                name = SESSION_COOKIE,
+                value = "",
+                maxAge = 0,
+                path = "/",
+                httpOnly = true,
+            ),
+        )
+    }
+
+    fun ApplicationCall.effectiveBaseUrl(): String {
+        if (config.publicUrl.isNotEmpty()) return config.publicUrl
+        val scheme = request.header("X-Forwarded-Proto")?.takeIf { it.isNotBlank() } ?: "http"
+        val host = request.header(HttpHeaders.Host)?.takeIf { it.isNotBlank() }
+            ?: "${request.host()}:${request.port()}"
+        return "$scheme://$host"
+    }
+
+    fun ApplicationCall.clientKey(): String =
+        request.header("X-Forwarded-For")?.substringBefore(',')?.trim()?.takeIf { it.isNotBlank() }
+            ?: request.local.remoteAddress
+
+    routing {
+        get("/healthz") {
+            call.respondText("ok", ContentType.Text.Plain)
+        }
+
+        // Self-contained admin & invite pages.
+        get("/admin") {
+            call.respondText(WebPages.adminHtml(), ContentType.Text.Html)
+        }
+        get("/admin/") {
+            call.respondRedirect("/admin")
+        }
+        get("/invite") {
+            call.respondText(WebPages.inviteHtml(), ContentType.Text.Html)
+        }
+        get("/join") {
+            val room = call.request.queryParameters["room"]?.trim().orEmpty()
+            val score = call.request.queryParameters["score"]?.trim().orEmpty()
+            when {
+                room.isNotEmpty() -> call.respondRedirect("/room/$room")
+                score.isNotEmpty() -> call.respondRedirect("/score/$score")
+                else -> call.respondRedirect("/")
+            }
+        }
+
+        // REST API
+        route("/api") {
+            route("/auth") {
+                get("/status") {
+                    call.respond(
+                        AuthStatusResponse(
+                            setupRequired = auth.isSetupRequired(),
+                            user = call.currentUser(),
+                        ),
+                    )
+                }
+                post("/setup-admin") {
+                    val req = call.receive<SetupAdminRequest>()
+                    val (user, token) = auth.setupFirstAdmin(req.username, req.displayName, req.password)
+                    call.setSessionCookie(token)
+                    call.respond(HttpStatusCode.Created, LoginResponse(user = user, token = token))
+                }
+                post("/login") {
+                    val req = call.receive<LoginRequest>()
+                    val (user, token) = auth.login(req.username, req.password, call.clientKey())
+                    call.setSessionCookie(token)
+                    call.respond(LoginResponse(user = user, token = token))
+                }
+                post("/logout") {
+                    auth.logout(call.extractToken())
+                    call.clearSessionCookie()
+                    call.respond(mapOf("ok" to true))
+                }
+                post("/accept-invite") {
+                    val req = call.receive<AcceptInviteRequest>()
+                    val (user, token) = auth.acceptInvite(req.code, req.username, req.displayName, req.password)
+                    call.setSessionCookie(token)
+                    call.respond(HttpStatusCode.Created, LoginResponse(user = user, token = token))
+                }
+            }
+
+            route("/admin") {
+                get("/users") {
+                    call.requireAdmin()
+                    call.respond(auth.listUsers())
+                }
+                post("/users") {
+                    call.requireAdmin()
+                    val req = call.receive<AdminCreateUserRequest>()
+                    call.respond(HttpStatusCode.Created, auth.createUser(req))
+                }
+                patch("/users/{id}") {
+                    val admin = call.requireAdmin()
+                    val id = call.parameters["id"] ?: throw AuthException(400, "Missing user id.")
+                    val req = call.receive<AdminUpdateUserRequest>()
+                    call.respond(auth.updateUser(id, req, admin.id))
+                }
+                delete("/users/{id}") {
+                    val admin = call.requireAdmin()
+                    val id = call.parameters["id"] ?: throw AuthException(400, "Missing user id.")
+                    auth.deleteUser(id, admin.id)
+                    call.respond(mapOf("ok" to true))
+                }
+                get("/invites") {
+                    call.requireAdmin()
+                    call.respond(auth.listInvites())
+                }
+                post("/invites") {
+                    val admin = call.requireAdmin()
+                    val req = call.receive<AdminCreateInviteRequest>()
+                    call.respond(HttpStatusCode.Created, auth.createInvite(req, admin.id, call.effectiveBaseUrl()))
+                }
+                delete("/invites/{id}") {
+                    call.requireAdmin()
+                    val id = call.parameters["id"] ?: throw AuthException(400, "Missing invite id.")
+                    auth.deleteInvite(id)
+                    call.respond(mapOf("ok" to true))
+                }
+                get("/rooms") {
+                    call.requireAdmin()
+                    call.respond(rooms.listAllRooms())
+                }
+            }
+
+            route("/rooms") {
+                get {
+                    val user = call.requireUser()
+                    call.respond(rooms.listRoomsForUser(user.id))
+                }
+                post {
+                    val user = call.requireUser()
+                    val req = call.receive<CreateRoomRequest>()
+                    call.respond(
+                        HttpStatusCode.Created,
+                        rooms.createGameRoom(user, req.gameId, req.optionsJson, req.aiDifficulty),
+                    )
+                }
+                get("/{code}") {
+                    val user = call.requireUser()
+                    val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
+                    call.respond(rooms.getRoom(code, user.id))
+                }
+                post("/{code}/join") {
+                    val user = call.requireUser()
+                    val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
+                    call.respond(rooms.joinGameRoom(code, user))
+                }
+                post("/{code}/start") {
+                    val user = call.requireUser()
+                    val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
+                    call.respond(rooms.startGameRoom(code, user))
+                }
+                delete("/{code}") {
+                    val user = call.requireUser()
+                    val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
+                    rooms.deleteRoom(code, user, isAdmin = user.role == UserRole.ADMIN)
+                    call.respond(mapOf("ok" to true))
+                }
+            }
+
+            post("/score-rooms") {
+                val user = call.requireUser()
+                val req = call.receive<CreateScoreRoomRequest>()
+                call.respond(HttpStatusCode.Created, rooms.createScoreRoom(user, req.title))
+            }
+        }
+
+        // WebSockets
+        webSocket("/ws/rooms/{code}") {
+            val user = call.currentUser()
+            if (user == null) {
+                close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Sign in required"))
+                return@webSocket
+            }
+            val code = call.parameters["code"].orEmpty()
+            try {
+                rooms.handleGameSocket(code, user, this)
+            } catch (e: RoomException) {
+                close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, e.message ?: "Room error"))
+            }
+        }
+
+        webSocket("/ws/score/{code}") {
+            val user = call.currentUser()
+            if (user == null) {
+                close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Sign in required"))
+                return@webSocket
+            }
+            val code = call.parameters["code"].orEmpty()
+            try {
+                rooms.handleScoreSocket(code, user, this)
+            } catch (e: RoomException) {
+                close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, e.message ?: "Room error"))
+            }
+        }
+
+        // Sound effects
+        if (config.audioDir.isDirectory) {
+            staticFiles("/audio", config.audioDir)
+        }
+
+        // Web app (wasmJs bundle) with SPA fallback for /room/{code}, /score/{code}, etc.
+        if (config.staticDir.isDirectory) {
+            staticFiles("/", config.staticDir) {
+                default("index.html")
+                exclude { url ->
+                    val p = url.path
+                    p.startsWith("/api/") || p.startsWith("/ws/") || p == "/admin" || p == "/invite"
+                }
+            }
+            val indexFile = File(config.staticDir, "index.html")
+            get("/room/{code}") {
+                if (indexFile.isFile) call.respondFile(indexFile)
+                else call.respond(HttpStatusCode.NotFound, "Web client bundle not installed.")
+            }
+            get("/score/{code}") {
+                if (indexFile.isFile) call.respondFile(indexFile)
+                else call.respond(HttpStatusCode.NotFound, "Web client bundle not installed.")
+            }
+        } else {
+            get("/") {
+                call.respondText(
+                    "Pro Libertate Games server is running. Admin: /admin",
+                    ContentType.Text.Plain,
+                )
+            }
+        }
+    }
+}

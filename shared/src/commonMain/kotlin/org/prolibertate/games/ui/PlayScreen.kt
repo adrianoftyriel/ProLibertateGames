@@ -127,6 +127,10 @@ import org.prolibertate.games.game.wizard.WizardMove
 import org.prolibertate.games.game.wizard.WizardPhase
 import org.prolibertate.games.game.wizard.WizardRules
 import org.prolibertate.games.game.wizard.WizardState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.prolibertate.games.net.Bye
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.net.MatchSaver
 import org.prolibertate.games.game.engine.AiProfiles
@@ -886,17 +890,41 @@ private fun <S : Any, M : Any> StartMatch(
                 endHandle.onEnd = saver::discard
             }
             controller.startAsHost(env.lobby.hostConnections)
+        } else if (route.onlineRoomCode != null) {
+            val roomCode = route.onlineRoomCode
+            val initial = env.onlineConnection
+            if (initial != null && initial.isOpen) {
+                controller.startAsClient(initial)
+            }
+            // Keep the online WebSocket alive across browser refreshes/network drops.
+            launch {
+                while (isActive) {
+                    val current = env.onlineConnection
+                    if (current == null || !current.isOpen) {
+                        runCatching {
+                            val fresh = env.onlineClient.openRoomSocket(roomCode, env.peerId, scope)
+                            env.onlineConnection = fresh
+                            controller.rebindHostLink(fresh)
+                        }
+                    }
+                    delay(3_000L)
+                }
+            }
         } else {
             env.lobby.clientConnection?.let { controller.startAsClient(it) }
         }
     }
     DisposableEffect(controller) {
-        // The lobby owns the sockets and goes on listening for the whole match,
-        // so it is the lobby that reconnects a dropped player — and this is
-        // where it finds the table to hand the new link to.
-        env.lobby.rebinder = controller
+        if (route.onlineRoomCode == null) {
+            env.lobby.rebinder = controller
+        }
         onDispose {
-            env.lobby.rebinder = null
+            if (route.onlineRoomCode == null) {
+                env.lobby.rebinder = null
+            } else {
+                runCatching { env.onlineConnection?.close() }
+                env.onlineConnection = null
+            }
             // Whatever the writer has not caught up with is written before the
             // table goes, so leaving mid-move does not lose the last move.
             saver?.flush()
@@ -905,16 +933,24 @@ private fun <S : Any, M : Any> StartMatch(
         }
     }
 
-    // Coming back to a table that has been out of sight.
-    //
-    // A locked phone is a stopped activity, and its Wi-Fi radio goes to sleep
-    // with the screen. Anything the host pushed in the meantime — the player's
-    // own turn arriving is the one that matters — was pushed at a link that may
-    // no longer have been there, and a client draws nothing but what it was
-    // sent. So the table is asked for again on the way back in, over a fresh
-    // link if the old one did not survive.
     PlatformLifecycleEffect(
-        onStart = { if (!route.hosting) env.lobby.restoreLink() },
+        onStart = {
+            if (!route.hosting) {
+                val roomCode = route.onlineRoomCode
+                if (roomCode != null) {
+                    scope.launch {
+                        runCatching {
+                            val fresh = env.onlineClient.openRoomSocket(roomCode, env.peerId, scope)
+                            runCatching { env.onlineConnection?.close() }
+                            env.onlineConnection = fresh
+                            controller.rebindHostLink(fresh)
+                        }
+                    }
+                } else {
+                    env.lobby.restoreLink()
+                }
+            }
+        },
         onStop = { saver?.flush() },
     )
 }

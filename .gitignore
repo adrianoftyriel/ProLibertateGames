@@ -43,6 +43,15 @@ captures/
 # OS
 .DS_Store
 
+# Local environment & deployment secrets (never commit)
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-wal
+*.db-shm
+
 # iOS: the Xcode project is generated from iosApp/project.yml by XcodeGen
 iosApp/iosApp.xcodeproj/
 iosApp/build/

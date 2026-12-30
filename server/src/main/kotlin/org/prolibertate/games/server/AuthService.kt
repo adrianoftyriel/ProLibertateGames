@@ -1,0 +1,445 @@
+package org.prolibertate.games.server
+
+import org.prolibertate.games.net.online.AdminCreateInviteRequest
+import org.prolibertate.games.net.online.AdminCreateInviteResponse
+import org.prolibertate.games.net.online.AdminCreateUserRequest
+import org.prolibertate.games.net.online.AdminInviteDto
+import org.prolibertate.games.net.online.AdminUpdateUserRequest
+import org.prolibertate.games.net.online.AdminUserDto
+import org.prolibertate.games.net.online.AuthUser
+import org.prolibertate.games.net.online.UserRole
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+class AuthException(val statusCode: Int, message: String) : RuntimeException(message)
+
+class AuthService(
+    private val db: Database,
+    private val sessionTtlDays: Long,
+) {
+    private val loginAttempts = ConcurrentHashMap<String, MutableList<Long>>()
+
+    fun isSetupRequired(): Boolean = db.withConnection { c ->
+        c.createStatement().use { st ->
+            st.executeQuery("SELECT COUNT(*) FROM users").use { rs ->
+                rs.next() && rs.getInt(1) == 0
+            }
+        }
+    }
+
+    /** Creates the initial admin account strictly on first run (when 0 users exist). */
+    fun setupFirstAdmin(username: String, displayName: String, password: String): Pair<AuthUser, String> {
+        val cleanUser = validateUsername(username)
+        val cleanDisplay = displayName.trim().ifBlank { cleanUser }.take(64)
+        validatePassword(password)
+
+        val now = System.currentTimeMillis()
+        val userId = UUID.randomUUID().toString()
+        val hash = Crypto.hashPassword(password)
+        val token = Crypto.newToken()
+        val tokenHash = Crypto.sha256Hex(token)
+        val expiresAt = now + sessionTtlDays * 86_400_000L
+
+        db.transaction { c ->
+            val count = c.createStatement().use { st ->
+                st.executeQuery("SELECT COUNT(*) FROM users").use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+            }
+            if (count > 0) throw AuthException(409, "Initial admin setup is already complete.")
+
+            c.prepareStatement(
+                "INSERT INTO users(id, username, display_name, password_hash, role, disabled, created_at) VALUES(?,?,?,?,?,0,?)",
+            ).use { ps ->
+                ps.setString(1, userId)
+                ps.setString(2, cleanUser)
+                ps.setString(3, cleanDisplay)
+                ps.setString(4, hash)
+                ps.setString(5, UserRole.ADMIN.name)
+                ps.setLong(6, now)
+                ps.executeUpdate()
+            }
+            c.prepareStatement(
+                "INSERT INTO sessions(token_hash, user_id, expires_at, created_at) VALUES(?,?,?,?)",
+            ).use { ps ->
+                ps.setString(1, tokenHash)
+                ps.setString(2, userId)
+                ps.setLong(3, expiresAt)
+                ps.setLong(4, now)
+                ps.executeUpdate()
+            }
+        }
+
+        return AuthUser(userId, cleanUser, cleanDisplay, UserRole.ADMIN, false) to token
+    }
+
+    fun login(username: String, password: String, clientKey: String): Pair<AuthUser, String> {
+        enforceRateLimit(clientKey)
+        val cleanUser = username.trim()
+        if (cleanUser.isEmpty() || password.isEmpty()) {
+            throw AuthException(400, "Username and password are required.")
+        }
+
+        val record = db.withConnection { c ->
+            c.prepareStatement(
+                "SELECT id, username, display_name, password_hash, role, disabled FROM users WHERE username = ? COLLATE NOCASE",
+            ).use { ps ->
+                ps.setString(1, cleanUser)
+                ps.executeQuery().use { rs ->
+                    if (!rs.next()) null
+                    else UserRecord(
+                        user = AuthUser(
+                            id = rs.getString("id"),
+                            username = rs.getString("username"),
+                            displayName = rs.getString("display_name"),
+                            role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER),
+                            disabled = rs.getInt("disabled") != 0,
+                        ),
+                        passwordHash = rs.getString("password_hash"),
+                    )
+                }
+            }
+        }
+
+        if (record == null || !Crypto.verifyPassword(password, record.passwordHash)) {
+            throw AuthException(401, "Invalid username or password.")
+        }
+        if (record.user.disabled) {
+            throw AuthException(403, "This account has been disabled.")
+        }
+
+        val token = createSession(record.user.id)
+        return record.user to token
+    }
+
+    fun logout(rawToken: String?) {
+        val token = rawToken?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val hash = Crypto.sha256Hex(token)
+        db.withConnection { c ->
+            c.prepareStatement("DELETE FROM sessions WHERE token_hash = ?").use { ps ->
+                ps.setString(1, hash)
+                ps.executeUpdate()
+            }
+        }
+    }
+
+    fun authenticate(rawToken: String?): AuthUser? {
+        val token = rawToken?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val hash = Crypto.sha256Hex(token)
+        val now = System.currentTimeMillis()
+        return db.withConnection { c ->
+            c.prepareStatement(
+                """
+                SELECT u.id, u.username, u.display_name, u.role, u.disabled, s.expires_at
+                FROM sessions s
+                JOIN users u ON u.id = s.user_id
+                WHERE s.token_hash = ?
+                """.trimIndent(),
+            ).use { ps ->
+                ps.setString(1, hash)
+                ps.executeQuery().use { rs ->
+                    if (!rs.next()) return@use null
+                    if (rs.getLong("expires_at") <= now) return@use null
+                    if (rs.getInt("disabled") != 0) return@use null
+                    AuthUser(
+                        id = rs.getString("id"),
+                        username = rs.getString("username"),
+                        displayName = rs.getString("display_name"),
+                        role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER),
+                        disabled = false,
+                    )
+                }
+            }
+        }
+    }
+
+    fun listUsers(): List<AdminUserDto> = db.withConnection { c ->
+        c.createStatement().use { st ->
+            st.executeQuery(
+                "SELECT id, username, email, display_name, role, disabled, created_at FROM users ORDER BY created_at ASC",
+            ).use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            AdminUserDto(
+                                id = rs.getString("id"),
+                                username = rs.getString("username"),
+                                email = rs.getString("email"),
+                                displayName = rs.getString("display_name"),
+                                role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER),
+                                disabled = rs.getInt("disabled") != 0,
+                                createdAtMillis = rs.getLong("created_at"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun createUser(req: AdminCreateUserRequest): AdminUserDto {
+        val cleanUser = validateUsername(req.username)
+        val cleanDisplay = req.displayName.trim().ifBlank { cleanUser }.take(64)
+        val cleanEmail = req.email?.trim()?.takeIf { it.isNotEmpty() }?.take(128)
+        validatePassword(req.password)
+
+        val id = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        val hash = Crypto.hashPassword(req.password)
+
+        runCatching {
+            db.withConnection { c ->
+                c.prepareStatement(
+                    "INSERT INTO users(id, username, email, display_name, password_hash, role, disabled, created_at) VALUES(?,?,?,?,?,?,0,?)",
+                ).use { ps ->
+                    ps.setString(1, id)
+                    ps.setString(2, cleanUser)
+                    ps.setString(3, cleanEmail)
+                    ps.setString(4, cleanDisplay)
+                    ps.setString(5, hash)
+                    ps.setString(6, req.role.name)
+                    ps.setLong(7, now)
+                    ps.executeUpdate()
+                }
+            }
+        }.onFailure {
+            throw AuthException(409, "Username already exists.")
+        }
+
+        return AdminUserDto(id, cleanUser, cleanEmail, cleanDisplay, req.role, false, now)
+    }
+
+    fun updateUser(id: String, req: AdminUpdateUserRequest, actorId: String): AdminUserDto {
+        val existing = listUsers().firstOrNull { it.id == id }
+            ?: throw AuthException(404, "User not found.")
+
+        if (id == actorId && req.disabled == true) {
+            throw AuthException(400, "You cannot disable your own admin account.")
+        }
+        if (id == actorId && req.role == UserRole.USER) {
+            throw AuthException(400, "You cannot remove your own admin role.")
+        }
+
+        val newDisplay = req.displayName?.trim()?.takeIf { it.isNotEmpty() }?.take(64) ?: existing.displayName
+        val newRole = req.role ?: existing.role
+        val newDisabled = req.disabled ?: existing.disabled
+        val newHash = req.newPassword?.takeIf { it.isNotEmpty() }?.also { validatePassword(it) }?.let(Crypto::hashPassword)
+
+        db.transaction { c ->
+            c.prepareStatement(
+                "UPDATE users SET display_name = ?, role = ?, disabled = ? WHERE id = ?",
+            ).use { ps ->
+                ps.setString(1, newDisplay)
+                ps.setString(2, newRole.name)
+                ps.setInt(3, if (newDisabled) 1 else 0)
+                ps.setString(4, id)
+                ps.executeUpdate()
+            }
+            if (newHash != null) {
+                c.prepareStatement("UPDATE users SET password_hash = ? WHERE id = ?").use { ps ->
+                    ps.setString(1, newHash)
+                    ps.setString(2, id)
+                    ps.executeUpdate()
+                }
+            }
+            if (newDisabled) {
+                c.prepareStatement("DELETE FROM sessions WHERE user_id = ?").use { ps ->
+                    ps.setString(1, id)
+                    ps.executeUpdate()
+                }
+            }
+        }
+
+        return existing.copy(displayName = newDisplay, role = newRole, disabled = newDisabled)
+    }
+
+    fun deleteUser(id: String, actorId: String) {
+        if (id == actorId) throw AuthException(400, "You cannot delete your own account.")
+        db.withConnection { c ->
+            c.prepareStatement("DELETE FROM users WHERE id = ?").use { ps ->
+                ps.setString(1, id)
+                ps.executeUpdate()
+            }
+        }
+    }
+
+    fun createInvite(req: AdminCreateInviteRequest, createdBy: String, baseUrl: String): AdminCreateInviteResponse {
+        val code = Crypto.newToken(18)
+        val hash = Crypto.sha256Hex(code)
+        val id = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        val hours = req.expiresInHours.coerceIn(1, 24 * 30)
+        val expiresAt = now + hours * 3_600_000L
+        val label = req.label.trim().take(80)
+
+        db.withConnection { c ->
+            c.prepareStatement(
+                "INSERT INTO invites(id, token_hash, label, role, created_by, expires_at, created_at) VALUES(?,?,?,?,?,?,?)",
+            ).use { ps ->
+                ps.setString(1, id)
+                ps.setString(2, hash)
+                ps.setString(3, label)
+                ps.setString(4, req.role.name)
+                ps.setString(5, createdBy)
+                ps.setLong(6, expiresAt)
+                ps.setLong(7, now)
+                ps.executeUpdate()
+            }
+        }
+
+        val dto = AdminInviteDto(id, label, req.role, expiresAt, false, null, now)
+        val prefix = baseUrl.trimEnd('/')
+        return AdminCreateInviteResponse(invite = dto, code = code, url = "$prefix/invite?code=$code")
+    }
+
+    fun listInvites(): List<AdminInviteDto> = db.withConnection { c ->
+        c.createStatement().use { st ->
+            st.executeQuery(
+                """
+                SELECT i.id, i.label, i.role, i.expires_at, i.created_at, i.used_at, u.username AS used_by_name
+                FROM invites i
+                LEFT JOIN users u ON u.id = i.used_by
+                ORDER BY i.created_at DESC
+                LIMIT 100
+                """.trimIndent(),
+            ).use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            AdminInviteDto(
+                                id = rs.getString("id"),
+                                label = rs.getString("label"),
+                                role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER),
+                                expiresAtMillis = rs.getLong("expires_at"),
+                                used = rs.getObject("used_at") != null,
+                                usedByUsername = rs.getString("used_by_name"),
+                                createdAtMillis = rs.getLong("created_at"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun deleteInvite(id: String) = db.withConnection { c ->
+        c.prepareStatement("DELETE FROM invites WHERE id = ?").use { ps ->
+            ps.setString(1, id)
+            ps.executeUpdate()
+        }
+    }
+
+    fun acceptInvite(code: String, username: String, displayName: String, password: String): Pair<AuthUser, String> {
+        val cleanCode = code.trim()
+        if (cleanCode.isEmpty()) throw AuthException(400, "Invite code is required.")
+        val cleanUser = validateUsername(username)
+        val cleanDisplay = displayName.trim().ifBlank { cleanUser }.take(64)
+        validatePassword(password)
+
+        val tokenHash = Crypto.sha256Hex(cleanCode)
+        val now = System.currentTimeMillis()
+        val userId = UUID.randomUUID().toString()
+        val pwHash = Crypto.hashPassword(password)
+
+        val role = db.transaction { c ->
+            val inviteRow = c.prepareStatement(
+                "SELECT id, role, expires_at, used_at FROM invites WHERE token_hash = ?",
+            ).use { ps ->
+                ps.setString(1, tokenHash)
+                ps.executeQuery().use { rs ->
+                    if (!rs.next()) throw AuthException(404, "Invite link is invalid.")
+                    if (rs.getObject("used_at") != null) throw AuthException(410, "Invite link has already been used.")
+                    if (rs.getLong("expires_at") <= now) throw AuthException(410, "Invite link has expired.")
+                    rs.getString("id") to runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER)
+                }
+            }
+
+            runCatching {
+                c.prepareStatement(
+                    "INSERT INTO users(id, username, display_name, password_hash, role, disabled, created_at) VALUES(?,?,?,?,?,0,?)",
+                ).use { ps ->
+                    ps.setString(1, userId)
+                    ps.setString(2, cleanUser)
+                    ps.setString(3, cleanDisplay)
+                    ps.setString(4, pwHash)
+                    ps.setString(5, inviteRow.second.name)
+                    ps.setLong(6, now)
+                    ps.executeUpdate()
+                }
+            }.onFailure {
+                throw AuthException(409, "That username is already taken.")
+            }
+
+            c.prepareStatement("UPDATE invites SET used_by = ?, used_at = ? WHERE id = ?").use { ps ->
+                ps.setString(1, userId)
+                ps.setLong(2, now)
+                ps.setString(3, inviteRow.first)
+                ps.executeUpdate()
+            }
+
+            inviteRow.second
+        }
+
+        val sessionToken = createSession(userId)
+        return AuthUser(userId, cleanUser, cleanDisplay, role, false) to sessionToken
+    }
+
+    fun pruneExpiredSessions() {
+        val now = System.currentTimeMillis()
+        db.withConnection { c ->
+            c.prepareStatement("DELETE FROM sessions WHERE expires_at <= ?").use { ps ->
+                ps.setLong(1, now)
+                ps.executeUpdate()
+            }
+        }
+    }
+
+    private fun createSession(userId: String): String {
+        val token = Crypto.newToken()
+        val now = System.currentTimeMillis()
+        val expiresAt = now + sessionTtlDays * 86_400_000L
+        db.withConnection { c ->
+            c.prepareStatement(
+                "INSERT INTO sessions(token_hash, user_id, expires_at, created_at) VALUES(?,?,?,?)",
+            ).use { ps ->
+                ps.setString(1, Crypto.sha256Hex(token))
+                ps.setString(2, userId)
+                ps.setLong(3, expiresAt)
+                ps.setLong(4, now)
+                ps.executeUpdate()
+            }
+        }
+        return token
+    }
+
+    private fun enforceRateLimit(key: String) {
+        val now = System.currentTimeMillis()
+        val windowMs = 60_000L
+        val maxAttempts = 20
+        val list = loginAttempts.computeIfAbsent(key) { mutableListOf() }
+        synchronized(list) {
+            list.removeAll { now - it > windowMs }
+            if (list.size >= maxAttempts) {
+                throw AuthException(429, "Too many login attempts. Please wait a minute.")
+            }
+            list.add(now)
+        }
+    }
+
+    private fun validateUsername(raw: String): String {
+        val clean = raw.trim()
+        if (clean.length !in 3..32 || !clean.all { it.isLetterOrDigit() || it == '_' || it == '-' || it == '.' }) {
+            throw AuthException(400, "Username must be 3–32 characters (letters, numbers, ., _, -).")
+        }
+        return clean
+    }
+
+    private fun validatePassword(password: String) {
+        if (password.length < 8) {
+            throw AuthException(400, "Password must be at least 8 characters.")
+        }
+        if (password.length > 256) {
+            throw AuthException(400, "Password is too long.")
+        }
+    }
+
+    private data class UserRecord(val user: AuthUser, val passwordHash: String)
+}

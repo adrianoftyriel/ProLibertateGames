@@ -1,7 +1,6 @@
 package org.prolibertate.games.platform
 
 import kotlinx.coroutines.CoroutineDispatcher
-import okio.FileSystem
 import kotlin.concurrent.Volatile
 
 /** Wall-clock milliseconds since the Unix epoch. */
@@ -9,9 +8,6 @@ expect fun currentTimeMillis(): Long
 
 /** Where blocking file and socket work goes: `Dispatchers.IO` on every platform. */
 expect val IoDispatcher: CoroutineDispatcher
-
-/** The device's own disk; okio keeps `FileSystem.SYSTEM` out of common code. */
-expect val SystemFileSystem: FileSystem
 
 /**
  * The phone's or computer's preferred language as a BCP-47 tag ("pt-BR",

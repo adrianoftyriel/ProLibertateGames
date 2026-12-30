@@ -1,0 +1,19 @@
+services:
+  plg-server:
+    build: .
+    container_name: plg-server
+    restart: unless-stopped
+    ports:
+      - "${PLG_BIND_PORT:-8080}:8080"
+    environment:
+      PLG_PORT: "8080"
+      PLG_DB_PATH: "/data/plg.db"
+      PLG_PUBLIC_URL: "${PLG_PUBLIC_URL:-}"
+      PLG_TRUST_PROXY: "${PLG_TRUST_PROXY:-true}"
+      PLG_SESSION_TTL_DAYS: "${PLG_SESSION_TTL_DAYS:-30}"
+      PLG_FINISHED_ROOM_TTL_HOURS: "${PLG_FINISHED_ROOM_TTL_HOURS:-72}"
+    volumes:
+      - plg-data:/data
+
+volumes:
+  plg-data:

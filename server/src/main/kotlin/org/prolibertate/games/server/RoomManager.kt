@@ -1,0 +1,796 @@
+package org.prolibertate.games.server
+
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.DefaultWebSocketSession
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.encodeToString
+import org.prolibertate.games.game.GameCatalog
+import org.prolibertate.games.game.GameRegistry
+import org.prolibertate.games.game.engine.AiDifficulty
+import org.prolibertate.games.game.engine.PlayerKind
+import org.prolibertate.games.game.engine.PlayerSlot
+import org.prolibertate.games.game.engine.TableConfig
+import org.prolibertate.games.game.engine.defaultSeatName
+import org.prolibertate.games.i18n.AppText
+import org.prolibertate.games.i18n.BundledStrings
+import org.prolibertate.games.settings.AppLanguage
+import org.prolibertate.games.net.Connection
+import org.prolibertate.games.net.LobbyUpdate
+import org.prolibertate.games.net.MatchController
+import org.prolibertate.games.net.NetMessage
+import org.prolibertate.games.net.Ping
+import org.prolibertate.games.net.Pong
+import org.prolibertate.games.net.Rejected
+import org.prolibertate.games.net.Resync
+import org.prolibertate.games.net.SheetEdit
+import org.prolibertate.games.net.SheetState
+import org.prolibertate.games.net.StartGame
+import org.prolibertate.games.net.TransportKind
+import org.prolibertate.games.net.online.AuthUser
+import org.prolibertate.games.net.online.RoomKind
+import org.prolibertate.games.net.online.RoomSeatDto
+import org.prolibertate.games.net.online.RoomStatus
+import org.prolibertate.games.net.online.RoomSummary
+import org.prolibertate.games.net.online.normalizeRoomCode
+import org.prolibertate.games.net.protocolJson
+import org.prolibertate.games.score.ScoreSheet
+import java.security.SecureRandom
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+class RoomException(val statusCode: Int, message: String) : RuntimeException(message)
+
+/**
+ * Authoritative server-side WebSocket [Connection].
+ * Closing a socket does NOT emit `Bye` to [MatchController] so refreshing a
+ * browser tab or losing mobile signal never permanently abandons a table.
+ */
+class ServerSocketConnection(
+    override val peerId: String,
+    val userId: String,
+    private val session: DefaultWebSocketSession,
+    private val scope: CoroutineScope,
+) : Connection {
+    override val kind: TransportKind = TransportKind.ONLINE
+    private val writeLock = Mutex()
+    @Volatile
+    private var open = true
+    override val isOpen: Boolean get() = open
+
+    private val _incoming = MutableSharedFlow<NetMessage>(replay = 0, extraBufferCapacity = 64)
+    override val incoming: SharedFlow<NetMessage> = _incoming
+
+    suspend fun emitIncoming(msg: NetMessage) {
+        when (msg) {
+            is Ping -> send(Pong)
+            is Pong -> Unit
+            else -> _incoming.emit(msg)
+        }
+    }
+
+    override suspend fun send(message: NetMessage) {
+        if (!open) return
+        val payload = protocolJson.encodeToString(NetMessage.serializer(), message)
+        writeLock.withLock {
+            runCatching { session.send(Frame.Text(payload)) }.onFailure { open = false }
+        }
+    }
+
+    override fun close() {
+        if (!open) return
+        open = false
+        scope.launch {
+            runCatching { session.close(CloseReason(CloseReason.Codes.NORMAL, "closed")) }
+        }
+    }
+}
+
+class RoomManager(
+    private val db: Database,
+    private val finishedRoomTtlHours: Long,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val random = SecureRandom()
+    private val rooms = ConcurrentHashMap<String, LiveRoom>()
+    private val persistQueue = Channel<() -> Unit>(Channel.UNLIMITED)
+
+    init {
+        if (AppText.source == null) {
+            AppText.install(BundledStrings.forLanguage(AppLanguage.ENGLISH))
+        }
+        scope.launch(Dispatchers.IO) {
+            for (op in persistQueue) runCatching { op() }
+        }
+        restoreActiveRooms()
+    }
+
+    fun listRoomsForUser(userId: String): List<RoomSummary> = db.withConnection { c ->
+        val codes = c.prepareStatement(
+            """
+            SELECT DISTINCT r.code
+            FROM rooms r
+            LEFT JOIN room_seats s ON s.room_code = r.code
+            WHERE r.host_user_id = ? OR s.user_id = ?
+            ORDER BY r.updated_at DESC
+            LIMIT 100
+            """.trimIndent(),
+        ).use { ps ->
+            ps.setString(1, userId)
+            ps.setString(2, userId)
+            ps.executeQuery().use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
+        }
+        codes.mapNotNull { loadSummary(c, it, userId) }
+    }
+
+    fun listAllRooms(): List<RoomSummary> = db.withConnection { c ->
+        val codes = c.createStatement().use { st ->
+            st.executeQuery("SELECT code FROM rooms ORDER BY updated_at DESC LIMIT 200").use { rs ->
+                buildList { while (rs.next()) add(rs.getString(1)) }
+            }
+        }
+        codes.mapNotNull { loadSummary(c, it, null) }
+    }
+
+    fun getRoom(codeRaw: String, userId: String?): RoomSummary {
+        val code = normalizeRoomCode(codeRaw)
+        return db.withConnection { c -> loadSummary(c, code, userId) }
+            ?: throw RoomException(404, "Room not found.")
+    }
+
+    fun createGameRoom(
+        host: AuthUser,
+        gameId: String,
+        optionsJson: String,
+        aiDifficulty: AiDifficulty,
+    ): RoomSummary {
+        val registered = GameRegistry.byId(gameId)
+            ?: throw RoomException(400, "Unknown or unsupported game: $gameId")
+        val descriptor = GameCatalog.byId(gameId)
+            ?: throw RoomException(400, "Unknown game: $gameId")
+        val seatCount = GameRegistry.seatCountFor(gameId, optionsJson)
+            .coerceIn(descriptor.minPlayers, descriptor.maxPlayers)
+        val now = System.currentTimeMillis()
+        val code = newUniqueCode()
+        val seed = random.nextLong()
+
+        db.transaction { c ->
+            c.prepareStatement(
+                """
+                INSERT INTO rooms(code, kind, game_id, options_json, ai_difficulty, seed, host_user_id, status, summary, created_at, updated_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                """.trimIndent(),
+            ).use { ps ->
+                ps.setString(1, code)
+                ps.setString(2, RoomKind.GAME.name)
+                ps.setString(3, registered.id)
+                ps.setString(4, optionsJson.ifBlank { "{}" })
+                ps.setString(5, aiDifficulty.name)
+                ps.setLong(6, seed)
+                ps.setString(7, host.id)
+                ps.setString(8, RoomStatus.LOBBY.name)
+                ps.setString(9, "Waiting for players")
+                ps.setLong(10, now)
+                ps.setLong(11, now)
+                ps.executeUpdate()
+            }
+
+            c.prepareStatement(
+                "INSERT INTO room_seats(room_code, seat, user_id, display_name, kind, team) VALUES(?,?,?,?,?,?)",
+            ).use { ps ->
+                for (seat in 0 until seatCount) {
+                    val isHost = seat == 0
+                    val team = GameRegistry.teamForSeat(gameId, seat, seatCount)
+                    ps.setString(1, code)
+                    ps.setInt(2, seat)
+                    ps.setString(3, if (isHost) host.id else null)
+                    ps.setString(4, if (isHost) host.displayName else defaultSeatName(gameId, seat, team))
+                    ps.setString(5, if (isHost) PlayerKind.HUMAN_REMOTE.name else PlayerKind.AI.name)
+                    ps.setInt(6, team)
+                    ps.addBatch()
+                }
+                ps.executeBatch()
+            }
+        }
+
+        val live = LiveGameRoom(code, this)
+        rooms[code] = live
+        return getRoom(code, host.id)
+    }
+
+    fun createScoreRoom(host: AuthUser, title: String): RoomSummary {
+        val now = System.currentTimeMillis()
+        val code = newUniqueCode()
+        val initialSheet = ScoreSheet()
+        val sheetJson = protocolJson.encodeToString(ScoreSheet.serializer(), initialSheet)
+        val cleanTitle = title.trim().ifBlank { "${host.displayName}'s Scorekeeper" }.take(64)
+
+        db.transaction { c ->
+            c.prepareStatement(
+                """
+                INSERT INTO rooms(code, kind, game_id, options_json, ai_difficulty, seed, host_user_id, status, summary, created_at, updated_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                """.trimIndent(),
+            ).use { ps ->
+                ps.setString(1, code)
+                ps.setString(2, RoomKind.SCOREKEEPER.name)
+                ps.setString(3, "scorekeeper")
+                ps.setString(4, "{}")
+                ps.setString(5, AiDifficulty.MEDIUM.name)
+                ps.setLong(6, 0L)
+                ps.setString(7, host.id)
+                ps.setString(8, RoomStatus.PLAYING.name)
+                ps.setString(9, cleanTitle)
+                ps.setLong(10, now)
+                ps.setLong(11, now)
+                ps.executeUpdate()
+            }
+            c.prepareStatement(
+                "INSERT INTO score_sheets(room_code, revision, sheet_json, updated_at) VALUES(?,0,?,?)",
+            ).use { ps ->
+                ps.setString(1, code)
+                ps.setString(2, sheetJson)
+                ps.setLong(3, now)
+                ps.executeUpdate()
+            }
+        }
+
+        rooms[code] = LiveScoreRoom(code, initialSheet, 0, this)
+        return getRoom(code, host.id)
+    }
+
+    suspend fun joinGameRoom(codeRaw: String, user: AuthUser): RoomSummary {
+        val code = normalizeRoomCode(codeRaw)
+        val now = System.currentTimeMillis()
+
+        db.transaction { c ->
+            val row = loadRoomRow(c, code) ?: throw RoomException(404, "Room not found.")
+            if (row.kind != RoomKind.GAME) throw RoomException(400, "This code is for a Scorekeeper session.")
+            val seats = loadSeats(c, code)
+            if (seats.any { it.userId == user.id }) {
+                return@transaction // already seated — idempotent rejoin
+            }
+            if (row.status != RoomStatus.LOBBY) {
+                throw RoomException(409, "This game has already started.")
+            }
+            val openAiSeat = seats.firstOrNull { it.userId == null && it.isAi }
+                ?: throw RoomException(409, "This room is full.")
+
+            c.prepareStatement(
+                "UPDATE room_seats SET user_id = ?, display_name = ?, kind = ? WHERE room_code = ? AND seat = ?",
+            ).use { ps ->
+                ps.setString(1, user.id)
+                ps.setString(2, user.displayName)
+                ps.setString(3, PlayerKind.HUMAN_REMOTE.name)
+                ps.setString(4, code)
+                ps.setInt(5, openAiSeat.seat)
+                ps.executeUpdate()
+            }
+            c.prepareStatement("UPDATE rooms SET updated_at = ? WHERE code = ?").use { ps ->
+                ps.setLong(1, now)
+                ps.setString(2, code)
+                ps.executeUpdate()
+            }
+        }
+
+        val live = getOrCreateLiveRoom(code) as? LiveGameRoom
+        live?.broadcastLobby()
+        return getRoom(code, user.id)
+    }
+
+    suspend fun startGameRoom(codeRaw: String, user: AuthUser): RoomSummary {
+        val code = normalizeRoomCode(codeRaw)
+        val row = db.withConnection { c -> loadRoomRow(c, code) }
+            ?: throw RoomException(404, "Room not found.")
+        if (row.kind != RoomKind.GAME) throw RoomException(400, "Scorekeeper rooms do not need starting.")
+        if (row.hostUserId != user.id) throw RoomException(403, "Only the host can start this room.")
+        if (row.status == RoomStatus.PLAYING) return getRoom(code, user.id)
+        if (row.status == RoomStatus.FINISHED) throw RoomException(409, "This game is already finished.")
+
+        val live = getOrCreateLiveRoom(code) as? LiveGameRoom
+            ?: throw RoomException(500, "Could not start room.")
+        live.startMatch(restoreState = null)
+        return getRoom(code, user.id)
+    }
+
+    fun deleteRoom(codeRaw: String, user: AuthUser, isAdmin: Boolean) {
+        val code = normalizeRoomCode(codeRaw)
+        val row = db.withConnection { c -> loadRoomRow(c, code) }
+            ?: throw RoomException(404, "Room not found.")
+        if (!isAdmin && row.hostUserId != user.id) {
+            throw RoomException(403, "Only the host or an admin can delete this room.")
+        }
+        rooms.remove(code)?.close()
+        db.withConnection { c ->
+            c.prepareStatement("DELETE FROM rooms WHERE code = ?").use { ps ->
+                ps.setString(1, code)
+                ps.executeUpdate()
+            }
+        }
+    }
+
+    suspend fun handleGameSocket(codeRaw: String, user: AuthUser, session: DefaultWebSocketSession) {
+        val code = normalizeRoomCode(codeRaw)
+        val row = db.withConnection { c -> loadRoomRow(c, code) }
+            ?: throw RoomException(404, "Room not found.")
+        if (row.kind != RoomKind.GAME) throw RoomException(400, "Not a game room.")
+
+        // Ensure the user has a seat (auto-joins if lobby has space).
+        var summary = getRoom(code, user.id)
+        if (summary.mySeat == null) {
+            if (row.status == RoomStatus.LOBBY) {
+                summary = joinGameRoom(code, user)
+            } else {
+                throw RoomException(403, "You are not seated in this game.")
+            }
+        }
+        val seat = summary.mySeat ?: throw RoomException(403, "No seat assigned.")
+        val live = getOrCreateLiveRoom(code) as? LiveGameRoom
+            ?: throw RoomException(500, "Room unavailable.")
+
+        val conn = ServerSocketConnection(
+            peerId = "ws-${user.id}-${UUID.randomUUID().toString().take(8)}",
+            userId = user.id,
+            session = session,
+            scope = scope,
+        )
+        live.attach(seat, user, conn)
+        try {
+            for (frame in session.incoming) {
+                if (frame !is Frame.Text) continue
+                val text = frame.data.decodeToString()
+                val msg = runCatching { protocolJson.decodeFromString<NetMessage>(text) }.getOrNull() ?: continue
+                conn.emitIncoming(msg)
+            }
+        } finally {
+            live.detach(seat, conn)
+        }
+    }
+
+    suspend fun handleScoreSocket(codeRaw: String, user: AuthUser, session: DefaultWebSocketSession) {
+        val code = normalizeRoomCode(codeRaw)
+        val live = getOrCreateLiveRoom(code) as? LiveScoreRoom
+            ?: throw RoomException(404, "Scorekeeper room not found.")
+
+        val conn = ServerSocketConnection(
+            peerId = "ws-score-${user.id}-${UUID.randomUUID().toString().take(8)}",
+            userId = user.id,
+            session = session,
+            scope = scope,
+        )
+        live.attach(conn)
+        try {
+            for (frame in session.incoming) {
+                if (frame !is Frame.Text) continue
+                val text = frame.data.decodeToString()
+                val msg = runCatching { protocolJson.decodeFromString<NetMessage>(text) }.getOrNull() ?: continue
+                when (msg) {
+                    is Ping -> conn.send(Pong)
+                    is Pong -> Unit
+                    is Resync -> live.sendCurrent(conn)
+                    is SheetEdit -> live.applyEdit(conn, msg)
+                    else -> Unit
+                }
+            }
+        } finally {
+            live.detach(conn)
+        }
+    }
+
+    fun pruneOldFinishedRooms() {
+        val cutoff = System.currentTimeMillis() - finishedRoomTtlHours * 3_600_000L
+        db.withConnection { c ->
+            val expired = c.prepareStatement(
+                "SELECT code FROM rooms WHERE status = 'FINISHED' AND updated_at < ?",
+            ).use { ps ->
+                ps.setLong(1, cutoff)
+                ps.executeQuery().use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
+            }
+            for (code in expired) {
+                rooms.remove(code)?.close()
+                c.prepareStatement("DELETE FROM rooms WHERE code = ?").use { ps ->
+                    ps.setString(1, code)
+                    ps.executeUpdate()
+                }
+            }
+        }
+    }
+
+    fun shutdown() {
+        rooms.values.forEach { runCatching { it.close() } }
+        rooms.clear()
+        persistQueue.close()
+        scope.cancel()
+    }
+
+    private fun restoreActiveRooms() {
+        val rows = db.withConnection { c ->
+            c.createStatement().use { st ->
+                st.executeQuery("SELECT code, kind, status, state_json FROM rooms WHERE status = 'PLAYING'").use { rs ->
+                    buildList {
+                        while (rs.next()) {
+                            add(
+                                Triple(
+                                    rs.getString("code"),
+                                    RoomKind.valueOf(rs.getString("kind")),
+                                    rs.getString("state_json"),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        for ((code, kind, stateJson) in rows) {
+            when (kind) {
+                RoomKind.GAME -> {
+                    val live = LiveGameRoom(code, this)
+                    rooms[code] = live
+                    scope.launch { runCatching { live.startMatch(restoreState = stateJson) } }
+                }
+
+                RoomKind.SCOREKEEPER -> {
+                    val loaded = loadScoreSheet(code) ?: continue
+                    rooms[code] = LiveScoreRoom(code, loaded.first, loaded.second, this)
+                }
+            }
+        }
+    }
+
+    private fun getOrCreateLiveRoom(code: String): LiveRoom? {
+        rooms[code]?.let { return it }
+        val row = db.withConnection { c -> loadRoomRow(c, code) } ?: return null
+        val created: LiveRoom = when (row.kind) {
+            RoomKind.GAME -> LiveGameRoom(code, this)
+            RoomKind.SCOREKEEPER -> {
+                val (sheet, rev) = loadScoreSheet(code) ?: (ScoreSheet() to 0)
+                LiveScoreRoom(code, sheet, rev, this)
+            }
+        }
+        return rooms.putIfAbsent(code, created) ?: created
+    }
+
+    private fun queuePersist(op: () -> Unit) {
+        persistQueue.trySend(op)
+    }
+
+    private fun loadScoreSheet(code: String): Pair<ScoreSheet, Int>? = db.withConnection { c ->
+        c.prepareStatement("SELECT sheet_json, revision FROM score_sheets WHERE room_code = ?").use { ps ->
+            ps.setString(1, code)
+            ps.executeQuery().use { rs ->
+                if (!rs.next()) return@use null
+                val sheet = runCatching {
+                    protocolJson.decodeFromString(ScoreSheet.serializer(), rs.getString("sheet_json"))
+                }.getOrDefault(ScoreSheet())
+                sheet to rs.getInt("revision")
+            }
+        }
+    }
+
+    private fun newUniqueCode(): String {
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        repeat(40) {
+            val code = buildString(6) {
+                repeat(6) { append(alphabet[random.nextInt(alphabet.length)]) }
+            }
+            val exists = db.withConnection { c ->
+                c.prepareStatement("SELECT 1 FROM rooms WHERE code = ?").use { ps ->
+                    ps.setString(1, code)
+                    ps.executeQuery().use { it.next() }
+                }
+            }
+            if (!exists) return code
+        }
+        error("Could not allocate a unique room code.")
+    }
+
+    private fun loadRoomRow(c: java.sql.Connection, code: String): RoomRow? =
+        c.prepareStatement(
+            """
+            SELECT r.code, r.kind, r.game_id, r.options_json, r.ai_difficulty, r.seed, r.host_user_id,
+                   r.status, r.state_json, r.summary, r.created_at, r.updated_at, u.display_name AS host_name
+            FROM rooms r
+            JOIN users u ON u.id = r.host_user_id
+            WHERE r.code = ?
+            """.trimIndent(),
+        ).use { ps ->
+            ps.setString(1, code)
+            ps.executeQuery().use { rs ->
+                if (!rs.next()) null
+                else RoomRow(
+                    code = rs.getString("code"),
+                    kind = runCatching { RoomKind.valueOf(rs.getString("kind")) }.getOrDefault(RoomKind.GAME),
+                    gameId = rs.getString("game_id"),
+                    optionsJson = rs.getString("options_json"),
+                    aiDifficulty = runCatching { AiDifficulty.valueOf(rs.getString("ai_difficulty")) }.getOrDefault(AiDifficulty.MEDIUM),
+                    seed = rs.getLong("seed"),
+                    hostUserId = rs.getString("host_user_id"),
+                    hostName = rs.getString("host_name"),
+                    status = runCatching { RoomStatus.valueOf(rs.getString("status")) }.getOrDefault(RoomStatus.LOBBY),
+                    stateJson = rs.getString("state_json"),
+                    summary = rs.getString("summary"),
+                    createdAt = rs.getLong("created_at"),
+                    updatedAt = rs.getLong("updated_at"),
+                )
+            }
+        }
+
+    private fun loadSeats(c: java.sql.Connection, code: String): List<RoomSeatDto> =
+        c.prepareStatement(
+            "SELECT seat, user_id, display_name, kind, team FROM room_seats WHERE room_code = ? ORDER BY seat ASC",
+        ).use { ps ->
+            ps.setString(1, code)
+            ps.executeQuery().use { rs ->
+                buildList {
+                    val live = rooms[code] as? LiveGameRoom
+                    while (rs.next()) {
+                        val seat = rs.getInt("seat")
+                        val kind = rs.getString("kind")
+                        add(
+                            RoomSeatDto(
+                                seat = seat,
+                                userId = rs.getString("user_id"),
+                                name = rs.getString("display_name"),
+                                team = rs.getInt("team"),
+                                isAi = kind == PlayerKind.AI.name,
+                                isHost = seat == 0,
+                                online = live?.isSeatOnline(seat) == true,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+    private fun loadSummary(c: java.sql.Connection, code: String, forUserId: String?): RoomSummary? {
+        val row = loadRoomRow(c, code) ?: return null
+        val seats = if (row.kind == RoomKind.GAME) loadSeats(c, code) else emptyList()
+        val mySeat = forUserId?.let { uid -> seats.firstOrNull { it.userId == uid }?.seat }
+        return RoomSummary(
+            code = row.code,
+            kind = row.kind,
+            gameId = row.gameId,
+            hostUserId = row.hostUserId,
+            hostName = row.hostName,
+            optionsJson = row.optionsJson,
+            aiDifficulty = row.aiDifficulty,
+            status = row.status,
+            summary = row.summary,
+            seats = seats,
+            mySeat = mySeat,
+            createdAtMillis = row.createdAt,
+            updatedAtMillis = row.updatedAt,
+        )
+    }
+
+    private data class RoomRow(
+        val code: String,
+        val kind: RoomKind,
+        val gameId: String,
+        val optionsJson: String,
+        val aiDifficulty: AiDifficulty,
+        val seed: Long,
+        val hostUserId: String,
+        val hostName: String,
+        val status: RoomStatus,
+        val stateJson: String?,
+        val summary: String,
+        val createdAt: Long,
+        val updatedAt: Long,
+    )
+
+    private sealed interface LiveRoom {
+        fun close()
+    }
+
+    private class LiveGameRoom(
+        private val code: String,
+        private val manager: RoomManager,
+    ) : LiveRoom {
+        private val mutex = Mutex()
+        private val seatSockets = ConcurrentHashMap<Int, ServerSocketConnection>()
+        @Volatile
+        private var controller: MatchController<*, *>? = null
+        @Volatile
+        private var currentConfig: TableConfig? = null
+
+        fun isSeatOnline(seat: Int): Boolean = seatSockets[seat]?.isOpen == true
+
+        suspend fun attach(seat: Int, user: AuthUser, conn: ServerSocketConnection) {
+            seatSockets.put(seat, conn)?.close()
+            val row = manager.db.withConnection { c -> manager.loadRoomRow(c, code) } ?: return
+            val active = controller
+            if (active != null && currentConfig != null) {
+                conn.send(StartGame(currentConfig!!))
+                active.rebindPeer(seat, conn)
+            } else {
+                broadcastLobby()
+                if (row.status == RoomStatus.PLAYING) {
+                    startMatch(restoreState = row.stateJson)
+                }
+            }
+        }
+
+        fun detach(seat: Int, conn: ServerSocketConnection) {
+            if (seatSockets.remove(seat, conn)) {
+                manager.scope.launch {
+                    if (controller == null) broadcastLobby()
+                }
+            }
+            conn.close()
+        }
+
+        suspend fun broadcastLobby() {
+            val row = manager.db.withConnection { c -> manager.loadRoomRow(c, code) } ?: return
+            val seats = manager.db.withConnection { c -> manager.loadSeats(c, code) }
+            val slots = seats.map { seat ->
+                PlayerSlot(
+                    seat = seat.seat,
+                    name = seat.name,
+                    kind = if (seat.isAi) PlayerKind.AI else PlayerKind.HUMAN_REMOTE,
+                    team = seat.team,
+                    peerId = if (seat.isAi) null else seatSockets[seat.seat]?.peerId,
+                    deviceId = seat.userId,
+                )
+            }
+            val msg = LobbyUpdate(
+                gameId = row.gameId,
+                seats = slots,
+                optionsJson = row.optionsJson,
+                hostName = row.hostName,
+            )
+            seatSockets.values.forEach { it.send(msg) }
+        }
+
+        suspend fun startMatch(restoreState: String?) = mutex.withLock {
+            if (controller != null) return
+            val row = manager.db.withConnection { c -> manager.loadRoomRow(c, code) } ?: return
+            val registered = GameRegistry.byId(row.gameId) ?: return
+            val seats = manager.db.withConnection { c -> manager.loadSeats(c, code) }
+
+            val slots = seats.map { seat ->
+                PlayerSlot(
+                    seat = seat.seat,
+                    name = seat.name,
+                    kind = if (seat.isAi) PlayerKind.AI else PlayerKind.HUMAN_REMOTE,
+                    team = seat.team,
+                    peerId = if (seat.isAi) null else seatSockets[seat.seat]?.peerId ?: "offline-seat-${seat.seat}",
+                    deviceId = seat.userId,
+                )
+            }
+            val config = TableConfig(
+                gameId = row.gameId,
+                seats = slots,
+                optionsJson = row.optionsJson,
+                seed = row.seed,
+                aiDifficulty = row.aiDifficulty,
+            )
+            val created = registered.createServerController(config, manager.scope)
+            if (!restoreState.isNullOrBlank()) {
+                created.restore(restoreState)
+            }
+            created.onHostState = { snapshot ->
+                val stateJson = snapshot.stateJson()
+                val newStatus = if (snapshot.finished) RoomStatus.FINISHED else RoomStatus.PLAYING
+                val now = System.currentTimeMillis()
+                manager.queuePersist {
+                    manager.db.withConnection { c ->
+                        c.prepareStatement(
+                            "UPDATE rooms SET status = ?, state_json = ?, summary = ?, updated_at = ? WHERE code = ?",
+                        ).use { ps ->
+                            ps.setString(1, newStatus.name)
+                            ps.setString(2, stateJson)
+                            ps.setString(3, snapshot.summary)
+                            ps.setLong(4, now)
+                            ps.setString(5, code)
+                            ps.executeUpdate()
+                        }
+                    }
+                }
+            }
+
+            currentConfig = config
+            controller = created
+            manager.db.withConnection { c ->
+                c.prepareStatement("UPDATE rooms SET status = ?, updated_at = ? WHERE code = ?").use { ps ->
+                    ps.setString(1, RoomStatus.PLAYING.name)
+                    ps.setLong(2, System.currentTimeMillis())
+                    ps.setString(3, code)
+                    ps.executeUpdate()
+                }
+            }
+
+            val clients = seatSockets.values.toList()
+            created.startAsHost(clients)
+            val startMsg = StartGame(config)
+            seatSockets.entries.forEach { (seat, conn) ->
+                conn.send(startMsg)
+                created.rebindPeer(seat, conn)
+            }
+        }
+
+        override fun close() {
+            controller?.close()
+            controller = null
+            seatSockets.values.forEach { it.close() }
+            seatSockets.clear()
+        }
+    }
+
+    private class LiveScoreRoom(
+        private val code: String,
+        initialSheet: ScoreSheet,
+        initialRevision: Int,
+        private val manager: RoomManager,
+    ) : LiveRoom {
+        private val mutex = Mutex()
+        private val clients = ConcurrentHashMap<String, ServerSocketConnection>()
+        private var sheet: ScoreSheet = initialSheet
+        private var revision: Int = initialRevision
+
+        suspend fun attach(conn: ServerSocketConnection) {
+            clients[conn.peerId] = conn
+            sendCurrent(conn)
+        }
+
+        fun detach(conn: ServerSocketConnection) {
+            clients.remove(conn.peerId)
+            conn.close()
+        }
+
+        suspend fun sendCurrent(conn: ServerSocketConnection) = mutex.withLock {
+            conn.send(SheetState(revision = revision, sheet = sheet, acknowledged = 0))
+        }
+
+        suspend fun applyEdit(sender: ServerSocketConnection, edit: SheetEdit) = mutex.withLock {
+            val next = runCatching { edit.op.applyTo(sheet) }.getOrNull()
+            if (next == null) {
+                sender.send(Rejected("invalid-sheet-op"))
+                return
+            }
+            sheet = next
+            revision++
+            val snapshot = sheet
+            val rev = revision
+            val encoded = protocolJson.encodeToString(ScoreSheet.serializer(), snapshot)
+            val now = System.currentTimeMillis()
+            manager.queuePersist {
+                manager.db.withConnection { c ->
+                    c.prepareStatement(
+                        "UPDATE score_sheets SET revision = ?, sheet_json = ?, updated_at = ? WHERE room_code = ?",
+                    ).use { ps ->
+                        ps.setInt(1, rev)
+                        ps.setString(2, encoded)
+                        ps.setLong(3, now)
+                        ps.setString(4, code)
+                        ps.executeUpdate()
+                    }
+                    c.prepareStatement("UPDATE rooms SET updated_at = ? WHERE code = ?").use { ps ->
+                        ps.setLong(1, now)
+                        ps.setString(2, code)
+                        ps.executeUpdate()
+                    }
+                }
+            }
+            clients.values.forEach { client ->
+                val ack = if (client.peerId == sender.peerId) edit.seq else 0
+                client.send(SheetState(revision = rev, sheet = snapshot, acknowledged = ack))
+            }
+        }
+
+        override fun close() {
+            clients.values.forEach { it.close() }
+            clients.clear()
+        }
+    }
+}
