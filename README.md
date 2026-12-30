@@ -10,7 +10,7 @@ The app shell is complete and every game in the catalogue is playable end to end
 | | |
 | --- | --- |
 | **Cards** | Euchre, Kaiser, President, Golf, Wizard, Crazy 8s, Coronation, Cribbage |
-| **Board** | Sequence, Chess, Checkers, Backgammon, Mastermind, Nine Men's Morris, Pirates and Bulgars, Ta Yü |
+| **Board** | Sequence, Chess, Checkers, Backgammon, Mastermind, Nine Men's Morris, Pirates and Bulgars, Ta Yü, Starfarers of Katan |
 
 Nothing is marked *Coming soon* at the moment, because nothing is waiting. The
 machinery for it is still there and still tested: a game listed in `GameCatalog`
@@ -384,6 +384,8 @@ game:
   rules engine, AI and screen are in place
 - [Katan: Cities & Knights](docs/RULES-catan-ck.md) — the expansion rule set, chosen on
   the setup screen: commodities, knights, barbarians, city improvements and progress cards
+- [Starfarers of Katan](docs/RULES-starfarers.md) — the standalone deep-space game (catalogue
+  id `starfarers`): mothership ball shaker, ships, upgrades, alien civilizations and encounters
 
 ## Layout
 
@@ -415,6 +417,7 @@ game/          rules engines and AI — pure Kotlin, unit-tested
   pirates/     Pirates and Bulgars — the cross board, the hunt, search
   tayu/        Ta Yü tile geometry, river rules, scoring, AI
   catan/       Katan island geometry, production, trade, dev cards, Cities & Knights, heuristic AI
+  starfarers/  Starfarers of Katan galaxy graph, mothership shaker, encounters, alien diplomacy, AI
 i18n/          multiplatform XML string & plural loader (`Str`, `Plr`, `AppText`)
 net/           wire protocol, Android NSD / Desktop JmDNS LAN transport, lobby, match driver
 score/         scorekeeper sheet — pure Kotlin, unit-tested — and its store

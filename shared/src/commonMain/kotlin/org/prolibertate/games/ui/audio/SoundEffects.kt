@@ -4,6 +4,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import org.prolibertate.games.game.GameCatalog
 import org.prolibertate.games.game.backgammon.BackgammonState
 import org.prolibertate.games.game.catan.CatanState
+import org.prolibertate.games.game.starfarers.SfPhase
+import org.prolibertate.games.game.starfarers.StarfarersState
 
 enum class SoundCue(val fileName: String, val volume: Float = 0.85f) {
     CARD_SNAP("sfx_card_snap.wav", 0.80f),
@@ -46,6 +48,7 @@ fun moveSoundCueForGame(gameId: String): SoundCue = when (gameId) {
     GameCatalog.TAYU,
     GameCatalog.MEOWDOKU,
     GameCatalog.CATAN,
+    GameCatalog.STARFARERS,
     -> SoundCue.PIECE_PLACE
 
     GameCatalog.EUCHRE,
@@ -72,6 +75,14 @@ fun transitionSoundCue(gameId: String, previous: Any, current: Any): SoundCue = 
         current is CatanState &&
         current.lastDice != previous.lastDice &&
         current.lastDice.isNotEmpty() -> SoundCue.DICE_ROLL
+
+    previous is StarfarersState &&
+        current is StarfarersState &&
+        (
+            (previous.phase == SfPhase.AWAIT_ROLL && current.phase != SfPhase.AWAIT_ROLL && current.lastDice != null) ||
+                (previous.phase == SfPhase.TRADE_BUILD && (current.phase == SfPhase.FLIGHT || current.phase == SfPhase.ENCOUNTER)) ||
+                (current.lastBalls != previous.lastBalls && current.lastBalls.isNotEmpty())
+            ) -> SoundCue.DICE_ROLL
 
     previous is BackgammonState &&
         current is BackgammonState &&

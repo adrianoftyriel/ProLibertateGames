@@ -20,6 +20,10 @@ import org.prolibertate.games.game.catan.CatanAi
 import org.prolibertate.games.game.catan.CatanMove
 import org.prolibertate.games.game.catan.CatanRules
 import org.prolibertate.games.game.catan.CatanState
+import org.prolibertate.games.game.starfarers.SfMove
+import org.prolibertate.games.game.starfarers.StarfarersAi
+import org.prolibertate.games.game.starfarers.StarfarersRules
+import org.prolibertate.games.game.starfarers.StarfarersState
 import org.prolibertate.games.game.chess.ChessAi
 import org.prolibertate.games.game.chess.ChessMove
 import org.prolibertate.games.game.chess.ChessRules
@@ -133,6 +137,7 @@ import org.prolibertate.games.ui.audio.SoundCue
 import org.prolibertate.games.ui.audio.transitionSoundCue
 import org.prolibertate.games.ui.game.BackgammonScreen
 import org.prolibertate.games.ui.game.catan.CatanScreen
+import org.prolibertate.games.ui.game.starfarers.StarfarersScreen
 import org.prolibertate.games.ui.game.CheckersScreen
 import org.prolibertate.games.ui.game.ChessScreen
 import org.prolibertate.games.ui.game.CoronationScreen
@@ -778,6 +783,30 @@ fun PlayScreen(
                     localSeat = route.localSeat,
                     seatNames = route.config.seats.sortedBy { it.seat }.map { it.name },
                     onExit = onExit,
+                )
+            }
+
+            GameCatalog.STARFARERS -> {
+                val controller = remember(route) {
+                    MatchController<StarfarersState, SfMove>(
+                        rules = StarfarersRules,
+                        ai = StarfarersAi(AiProfiles(route.config)),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        // A computer's turn is several small moves (roll, build,
+                        // launch, move, end), so the pause is per move, not per turn.
+                        aiThinkingMillis = { settings.scaled(450L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                StarfarersScreen(
+                    controller = controller,
+                    localSeat = route.localSeat,
+                    onExit = onExit,
+                    seatNames = route.config.seats.sortedBy { it.seat }.map { it.name },
                 )
             }
 
