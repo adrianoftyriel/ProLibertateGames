@@ -329,7 +329,7 @@ data class SfNode(
 data class SfPlanet(
     val id: Int,
     val systemId: Int,
-    /** Building-site node ID on this planet. */
+    /** Primary adjacent building-site node ID (compat alias for first entry in [adjacentSiteNodeIds]). */
     val siteNodeId: Int,
     val resource: SfResource,
     /** Normalized 2D center coordinate [0f..1f] for rendering the planet disc. */
@@ -348,6 +348,8 @@ data class SfPlanet(
     val hiddenNumber: Int = 0,
     /** Requirement for Pirate Bases (Cannons) or Ice Planets (Freight Pods). */
     val challengeThreshold: Int = 0,
+    /** Colony site node IDs sitting between this planet and its neighbors in the system. */
+    val adjacentSiteNodeIds: List<Int> = emptyList(),
 )
 
 /** A cluster of planets sharing a system colony cap (2 in 3p, 3 in 4p). */
@@ -361,6 +363,8 @@ data class SfSystem(
     val cx: Float,
     val cy: Float,
     val planetIds: List<Int>,
+    /** Building-site nodes positioned between pairs of planets in this system. */
+    val siteNodeIds: List<Int> = emptyList(),
 )
 
 /** One Alien Civilization outpost on the northern frontier. */
@@ -397,8 +401,23 @@ data class SfBoardState(
     /** Returns the [SfNode] by ID. */
     fun node(id: Int): SfNode = nodes[id]
 
-    /** Returns the [SfPlanet] at a building-site node, or null. */
-    fun planetAtSite(nodeId: Int): SfPlanet? = planets.firstOrNull { it.siteNodeId == nodeId }
+    /** Returns the adjacent site node IDs for [planet], falling back to `siteNodeId` for older saves. */
+    fun sitesForPlanet(planet: SfPlanet): List<Int> =
+        planet.adjacentSiteNodeIds.ifEmpty { listOf(planet.siteNodeId) }
+
+    /** Returns every [SfPlanet] adjacent to colony site [nodeId]. */
+    fun planetsAdjacentToSite(nodeId: Int): List<SfPlanet> =
+        planets.filter { nodeId in sitesForPlanet(it) }
+
+    /** Returns the first [SfPlanet] adjacent to a building-site node, or null. */
+    fun planetAtSite(nodeId: Int): SfPlanet? = planetsAdjacentToSite(nodeId).firstOrNull()
+
+    /** Returns the building-site nodes belonging to [systemId]. */
+    fun sitesOfSystem(systemId: Int): Set<Int> {
+        val sys = systems.firstOrNull { it.id == systemId } ?: return emptySet()
+        return if (sys.siteNodeIds.isNotEmpty()) sys.siteNodeIds.toSet()
+        else sys.planetIds.flatMap { sitesForPlanet(planets[it]) }.toSet()
+    }
 
     /** Returns the [SfSystem] containing [nodeId], or null. */
     fun systemOfNode(nodeId: Int): SfSystem? {
@@ -619,8 +638,8 @@ data class StarfarersState(
 
     /** Count of colonies + spaceports (including dummy 4th player sites) in [systemId]. */
     fun coloniesInSystem(systemId: Int): Int {
-        val sys = board.systems.firstOrNull { it.id == systemId } ?: return 0
-        val sites = sys.planetIds.map { board.planets[it].siteNodeId }.toSet()
+        val sites = board.sitesOfSystem(systemId)
+        if (sites.isEmpty()) return 0
         var count = dummySites.count { it in sites }
         for (p in players) {
             count += p.colonies.count { it in sites }
@@ -668,12 +687,12 @@ data class StarfarersState(
         return board.neighborsOf(nodeId).any { it in ports }
     }
 
-    /** True if an uncleared Pirate Base or Ice Planet sits at [siteNodeId]. */
-    fun isBlockedByHazard(siteNodeId: Int): Boolean {
-        val planet = board.planetAtSite(siteNodeId) ?: return false
-        return planet.tokenKind == PlanetTokenKind.PIRATE_BASE ||
-            planet.tokenKind == PlanetTokenKind.ICE_PLANET
-    }
+    /** True if an uncleared Pirate Base or Ice Planet is adjacent to [siteNodeId]. */
+    fun isBlockedByHazard(siteNodeId: Int): Boolean =
+        board.planetsAdjacentToSite(siteNodeId).any {
+            it.tokenKind == PlanetTokenKind.PIRATE_BASE ||
+                it.tokenKind == PlanetTokenKind.ICE_PLANET
+        }
 
     /** True if [seat] can build a ship at [spawnNode]. */
     fun isValidSpawnNode(seat: Int, spawnNode: Int): Boolean {

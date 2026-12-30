@@ -218,7 +218,8 @@ object StarfarersEncounters {
                 s.board.systems.filter { it.kind == SystemKind.DEEP_SPACE }
                     .flatMap { sys -> sys.planetIds.map { s.board.planets[it] } }
                     .filter { it.faceDown }
-                    .map { it.siteNodeId }
+                    .flatMap { s.board.sitesForPlanet(it) }
+                    .distinct()
                     .ifEmpty { s.board.outposts.map { it.dockNodeId } }
             }
             val reachableFree = targetPool

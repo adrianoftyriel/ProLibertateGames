@@ -144,25 +144,38 @@ object StarfarersBoard {
         val homeLeftSites = IntArray(4)
         val homeRightSites = IntArray(4)
 
-        // 1. Build 4 Home Systems (triangle: left, right, top)
+        // 1. Build 4 Home Systems.
+        // Official 2019 Starfarers geometry: 3 planets sit in an inverted triangle
+        // (top-left, top-right, bottom) and the 3 colony sites sit BETWEEN each pair
+        // of planets (top, bottom-left, bottom-right) so every colony touches 2 worlds.
+        val planetOffsets = listOf(
+            -0.0398f to -0.023f,  // p0: top-left (-150 deg, r=0.046)
+            0.0398f to -0.023f,   // p1: top-right (-30 deg, r=0.046)
+            0.0f to 0.046f,       // p2: bottom (90 deg, r=0.046)
+        )
+        val siteOffsets = listOf(
+            Triple(0.0f, -0.052f, 0 to -5),       // s0: top (between p0 & p1) — starting Spaceport
+            Triple(-0.045f, 0.026f, -5 to 3),     // s1: bottom-left (between p0 & p2) — Colony 1
+            Triple(0.045f, 0.026f, 5 to 3),       // s2: bottom-right (between p1 & p2) — Colony 2
+        )
+        val planetAdjSites = listOf(
+            listOf(0, 1), // p0 touches s0 (top) and s1 (bottom-left)
+            listOf(0, 2), // p1 touches s0 (top) and s2 (bottom-right)
+            listOf(1, 2), // p2 touches s1 (bottom-left) and s2 (bottom-right)
+        )
+
         for (slot in 0 until 4) {
             val spec = HOME_SPECS[slot]
             val template = HOME_SPECS[homeOrder[slot]]
             val sysId = systems.size
             val planetIds = ArrayList<Int>(3)
 
-            // 3 sites in a tight upward triangle around (cx, cy)
-            val offsets = listOf(
-                Triple(-0.055f, 0.032f, -5 to 3),   // bottom-left (starting Colony 1)
-                Triple(0.055f, 0.032f, 5 to 3),     // bottom-right (starting Colony 2)
-                Triple(0.0f, -0.048f, 0 to -5),     // top apex (starting Spaceport)
-            )
             val siteNodes = IntArray(3)
             for (i in 0 until 3) {
-                val (dx, dy, g) = offsets[i]
+                val (dx, dy, g) = siteOffsets[i]
                 val nx = (spec.cx + dx).coerceIn(0.04f, 0.96f)
                 val ny = (spec.cy + dy).coerceIn(0.04f, 0.96f)
-                val nodeId = addNode(
+                siteNodes[i] = addNode(
                     gx = spec.gx + g.first,
                     gy = spec.gy + g.second,
                     x = nx,
@@ -171,19 +184,25 @@ object StarfarersBoard {
                     systemId = sysId,
                     label = "${template.greek}${i + 1}",
                 )
-                siteNodes[i] = nodeId
+            }
+            for (i in 0 until 3) {
+                val (pdx, pdy) = planetOffsets[i]
+                val px = (spec.cx + pdx).coerceIn(0.04f, 0.96f)
+                val py = (spec.cy + pdy).coerceIn(0.04f, 0.96f)
+                val adjSites = planetAdjSites[i].map { siteNodes[it] }
                 val pId = planets.size
                 planets.add(
                     SfPlanet(
                         id = pId,
                         systemId = sysId,
-                        siteNodeId = nodeId,
+                        siteNodeId = adjSites.first(),
                         resource = template.resources[i],
-                        cx = nx,
-                        cy = ny,
+                        cx = px,
+                        cy = py,
                         faceDown = false,
                         tokenKind = PlanetTokenKind.NUMBER,
                         number = template.numbers[i],
+                        adjacentSiteNodeIds = adjSites,
                     ),
                 )
                 planetIds.add(pId)
@@ -200,13 +219,14 @@ object StarfarersBoard {
                     cx = spec.cx,
                     cy = spec.cy,
                     planetIds = planetIds,
+                    siteNodeIds = siteNodes.toList(),
                 ),
             )
-            homeLeftSites[slot] = siteNodes[0]
-            homeRightSites[slot] = siteNodes[1]
-            homeNorthSites[slot] = siteNodes[2]
-            homeStartingColonies.add(listOf(siteNodes[0], siteNodes[1]))
-            homeStartingSpaceports.add(siteNodes[2])
+            homeNorthSites[slot] = siteNodes[0]
+            homeLeftSites[slot] = siteNodes[1]
+            homeRightSites[slot] = siteNodes[2]
+            homeStartingColonies.add(listOf(siteNodes[1], siteNodes[2]))
+            homeStartingSpaceports.add(siteNodes[0])
         }
 
         // 2. South relay lane (y ~ 0.74) — 4 launch nodes above homes + 3 mid-gap connectors
@@ -265,7 +285,9 @@ object StarfarersBoard {
             deepPool.add(DeepSlot(PlanetTokenKind.NUMBER, 12, 0))
         }
 
-        // 3. Build 6 Deep-Space Planetary Systems (2 rows × 3 clusters)
+        // 3. Build 6 Deep-Space Planetary Systems (2 rows × 3 clusters).
+        // Each system places 3 planets and 3 colony sites BETWEEN them (site 0 = top,
+        // site 1 = bottom-left, site 2 = bottom-right).
         val deepNodes = ArrayList<IntArray>(6)
         var poolIdx = 0
         for (cIdx in DEEP_SPECS.indices) {
@@ -273,17 +295,12 @@ object StarfarersBoard {
             val resOrder = if (variableBoard) spec.resources.shuffled(rng) else spec.resources
             val sysId = systems.size
             val planetIds = ArrayList<Int>(3)
-            val offsets = listOf(
-                Triple(-0.06f, 0.03f, -6 to 3),   // bottom-left
-                Triple(0.06f, 0.03f, 6 to 3),     // bottom-right
-                Triple(0.0f, -0.048f, 0 to -5),   // top apex
-            )
             val siteNodes = IntArray(3)
             for (i in 0 until 3) {
-                val (dx, dy, g) = offsets[i]
+                val (dx, dy, g) = siteOffsets[i]
                 val nx = (spec.cx + dx).coerceIn(0.05f, 0.95f)
                 val ny = (spec.cy + dy).coerceIn(0.05f, 0.95f)
-                val nodeId = addNode(
+                siteNodes[i] = addNode(
                     gx = spec.gx + g.first,
                     gy = spec.gy + g.second,
                     x = nx,
@@ -291,23 +308,29 @@ object StarfarersBoard {
                     kind = NodeKind.PLANET_SITE,
                     systemId = sysId,
                 )
-                siteNodes[i] = nodeId
+            }
+            for (i in 0 until 3) {
+                val (pdx, pdy) = planetOffsets[i]
+                val px = (spec.cx + pdx).coerceIn(0.05f, 0.95f)
+                val py = (spec.cy + pdy).coerceIn(0.05f, 0.95f)
+                val adjSites = planetAdjSites[i].map { siteNodes[it] }
                 val slot = deepPool[poolIdx++]
                 val pId = planets.size
                 planets.add(
                     SfPlanet(
                         id = pId,
                         systemId = sysId,
-                        siteNodeId = nodeId,
+                        siteNodeId = adjSites.first(),
                         resource = resOrder[i],
-                        cx = nx,
-                        cy = ny,
+                        cx = px,
+                        cy = py,
                         faceDown = true,
                         tokenKind = PlanetTokenKind.FACE_DOWN,
                         number = 0,
                         hiddenTrigger = slot.kind,
                         hiddenNumber = slot.num,
                         challengeThreshold = slot.threshold,
+                        adjacentSiteNodeIds = adjSites,
                     ),
                 )
                 planetIds.add(pId)
@@ -323,9 +346,11 @@ object StarfarersBoard {
                     cx = spec.cx,
                     cy = spec.cy,
                     planetIds = planetIds,
+                    siteNodeIds = siteNodes.toList(),
                 ),
             )
-            deepNodes.add(siteNodes)
+            // Keep index order [bottom-left, bottom-right, top] for lane wiring below.
+            deepNodes.add(intArrayOf(siteNodes[1], siteNodes[2], siteNodes[0]))
         }
 
         // Connect south relay to mid-south clusters (0, 1, 2)

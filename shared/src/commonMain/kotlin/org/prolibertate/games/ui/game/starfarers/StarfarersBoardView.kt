@@ -78,6 +78,8 @@ fun StarfarersBoardView(
     onNodeTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
     style: StarfarersStyle = LocalStarfarersStyle.current,
+    guideFocus: StarfarersTutorial.BoardFocus = StarfarersTutorial.BoardFocus.NONE,
+    localSeat: Int = 0,
 ) {
     val measurer = rememberTextMeasurer()
     val cd = stringResource(Str.sf_lbl_board_cd)
@@ -130,9 +132,9 @@ fun StarfarersBoardView(
                             var bestShip: SfShip? = null
                             var bestDist = reach
                             for (ship in actionableShips) {
-                                val hasPlanet = st.board.planetAtSite(ship.nodeId) != null ||
+                                val hasBuilding = st.siteOwner(ship.nodeId) != NO_PLAYER ||
                                     st.board.node(ship.nodeId).kind == NodeKind.OUTPOST_DOCK
-                                val center = StarfarersGeometry.shipVisualCenter(l, ship.nodeId, hasPlanet)
+                                val center = StarfarersGeometry.shipVisualCenter(l, ship.nodeId, hasBuilding)
                                 val d = tap.distanceTo(center)
                                 if (d <= bestDist) {
                                     bestDist = d
@@ -154,12 +156,14 @@ fun StarfarersBoardView(
             val l = layout ?: return@Canvas
             drawGalaxyBackdrop(style)
             drawSystemHalos(state, l, style, measurer)
-            drawFlightLanes(state, l, highlights, style)
+            drawGuideFocusBackdrop(state, l, guideFocus, localSeat, style)
+            drawFlightLanes(state, l, highlights, style, guideFocus, localSeat)
             drawRelayNodes(state.board, l, style)
             drawPlanets(state, l, style, measurer)
             drawOutposts(state, l, style, measurer)
             drawBuildings(state, l, style)
             drawHighlights(state, l, highlights, style)
+            drawGuideFocusForeground(state, l, guideFocus, localSeat, style)
             drawShips(state, l, highlights, style, measurer)
         }
     }
@@ -247,19 +251,44 @@ private fun DrawScope.drawFlightLanes(
     l: SfLayout,
     highlights: StarfarersInteraction.BoardHighlights,
     style: StarfarersStyle,
+    guideFocus: StarfarersTutorial.BoardFocus,
+    localSeat: Int,
 ) {
     val laneW = (l.unit * style.laneWidth).coerceAtLeast(1.5f)
     val selectedShip = highlights.selectedShipId?.let { id -> state.ships.firstOrNull { it.id == id } }
     val activeNodes = highlights.moveTargetNodes + (selectedShip?.nodeId?.let { setOf(it) } ?: emptySet())
+    val guideFlightNodes = if (guideFocus == StarfarersTutorial.BoardFocus.FLIGHT_LANES) {
+        buildSet {
+            state.ships.filter { it.owner == localSeat }.forEach { ship ->
+                add(ship.nodeId)
+                addAll(state.board.neighborsOf(ship.nodeId))
+            }
+            state.players.getOrNull(localSeat)?.spaceports?.forEach { port ->
+                add(port)
+                addAll(state.board.neighborsOf(port))
+            }
+        }
+    } else {
+        emptySet()
+    }
     for ((a, b) in state.board.edges) {
         val pa = l.nodeAt(a)
         val pb = l.nodeAt(b)
         val isActive = selectedShip != null && a in activeNodes && b in activeNodes
+        val isGuideLane = guideFocus == StarfarersTutorial.BoardFocus.FLIGHT_LANES &&
+            a in guideFlightNodes && b in guideFlightNodes
         drawLine(
-            color = if (isActive) style.laneActive.copy(alpha = 0.75f) else style.lane.copy(alpha = 0.55f),
+            color = when {
+                isActive -> style.laneActive.copy(alpha = 0.85f)
+                isGuideLane -> style.target.copy(alpha = 0.92f)
+                else -> style.lane.copy(alpha = 0.58f)
+            },
             start = Offset(pa.x, pa.y),
             end = Offset(pb.x, pb.y),
-            strokeWidth = if (isActive) laneW * 1.7f else laneW,
+            strokeWidth = when {
+                isActive || isGuideLane -> laneW * 2.0f
+                else -> laneW
+            },
             cap = StrokeCap.Round,
         )
     }
@@ -292,7 +321,8 @@ private fun DrawScope.drawPlanets(
     val tagSize = (outerR * 0.36f).coerceAtLeast(6f).toSp()
 
     for (planet in state.board.planets) {
-        val pt = l.nodeAt(planet.siteNodeId)
+        // Draw each planet at its own disc center (separate from colony sites between worlds).
+        val pt = l.project(planet.cx, planet.cy)
         val center = Offset(pt.x, pt.y)
         val resColor = style.resource[planet.resource] ?: Color.Gray
 
@@ -305,7 +335,7 @@ private fun DrawScope.drawPlanets(
             resTag,
             TextStyle(color = Color.White, fontSize = tagSize, fontWeight = FontWeight.Bold),
         )
-        drawText(tagM, topLeft = Offset(center.x - tagM.size.width / 2f, center.y - outerR - tagM.size.height * 0.15f))
+        drawText(tagM, topLeft = Offset(center.x - tagM.size.width / 2f, center.y - outerR - tagM.size.height * 0.25f))
 
         drawPlanetCenter(planet, center, innerR, style, measurer, numSize, badgeSize)
     }
@@ -473,56 +503,69 @@ private fun DrawScope.drawBuildings(
     style: StarfarersStyle,
 ) {
     val planetR = (l.unit * style.planetRadius).coerceAtLeast(11f)
-    val colonyR = (planetR * 0.36f).coerceAtLeast(5.5f)
+    val colonyR = (l.unit * 0.0125f).coerceAtLeast(6.5f)
+    val siteR = (colonyR * 0.72f).coerceAtLeast(4.5f)
 
-    for (siteId in state.dummySites) {
-        val p = l.nodeAt(siteId)
-        val cx = p.x + planetR * 0.72f
-        val cy = p.y - planetR * 0.62f
-        drawCircle(color = style.pieceOutline, radius = colonyR + 1f, center = Offset(cx, cy))
-        drawCircle(color = style.dummyColor, radius = colonyR, center = Offset(cx, cy))
-        val d = colonyR * 0.45f
-        drawLine(Color.White, Offset(cx - d, cy - d), Offset(cx + d, cy + d), 1.8f, StrokeCap.Round)
-        drawLine(Color.White, Offset(cx - d, cy + d), Offset(cx + d, cy - d), 1.8f, StrokeCap.Round)
+    // Draw open colony-site sockets directly BETWEEN worlds so buildable intersections are unmistakable.
+    for (node in state.board.nodes) {
+        if (node.kind != NodeKind.HOME_SITE && node.kind != NodeKind.PLANET_SITE) continue
+        if (state.siteOwner(node.id) != NO_PLAYER) continue
+        val p = l.nodeAt(node.id)
+        val blocked = state.isBlockedByHazard(node.id)
+        drawCircle(color = style.spaceTop, radius = siteR, center = Offset(p.x, p.y))
+        drawCircle(
+            color = if (blocked) style.hazardTarget.copy(alpha = 0.75f) else style.systemLabel.copy(alpha = 0.55f),
+            radius = siteR,
+            center = Offset(p.x, p.y),
+            style = Stroke(width = 1.5f),
+        )
     }
 
+    // 3-player blocked 4th home sites sit directly on the colony-site intersections.
+    for (siteId in state.dummySites) {
+        val p = l.nodeAt(siteId)
+        drawCircle(color = style.pieceOutline, radius = colonyR + 1f, center = Offset(p.x, p.y))
+        drawCircle(color = style.dummyColor, radius = colonyR, center = Offset(p.x, p.y))
+        val d = colonyR * 0.45f
+        drawLine(Color.White, Offset(p.x - d, p.y - d), Offset(p.x + d, p.y + d), 1.8f, StrokeCap.Round)
+        drawLine(Color.White, Offset(p.x - d, p.y + d), Offset(p.x + d, p.y - d), 1.8f, StrokeCap.Round)
+    }
+
+    // Colonies and Spaceports sit squarely on the colony-site intersections between worlds.
     for (player in state.players) {
         val color = style.seatColor(player.seat)
         val ink = sfSeatInk(color)
 
         for (siteId in player.colonies) {
             val p = l.nodeAt(siteId)
-            val cx = p.x + planetR * 0.72f
-            val cy = p.y + planetR * 0.52f
-            drawCircle(color = style.pieceOutline, radius = colonyR + 1.6f, center = Offset(cx, cy))
-            drawCircle(color = color, radius = colonyR, center = Offset(cx, cy))
-            drawSfSeatCrest(player.seat, Offset(cx, cy), colonyR * 0.54f, ink)
+            drawCircle(color = style.pieceOutline, radius = colonyR + 1.8f, center = Offset(p.x, p.y))
+            drawCircle(color = color, radius = colonyR, center = Offset(p.x, p.y))
+            drawSfSeatCrest(player.seat, Offset(p.x, p.y), colonyR * 0.55f, ink)
         }
 
         for (siteId in player.spaceports) {
             val p = l.nodeAt(siteId)
+            val spR = colonyR * 1.18f
+            // Outer orbital docking ring marks a Spaceport clearly without covering neighboring worlds.
             drawCircle(
                 color = color,
-                radius = planetR * 1.24f,
+                radius = spR * 1.42f,
                 center = Offset(p.x, p.y),
                 style = Stroke(width = (planetR * 0.14f).coerceAtLeast(2.2f)),
             )
-            val spR = colonyR * 1.18f
-            val cx = p.x + planetR * 0.76f
-            val cy = p.y + planetR * 0.50f
             drawRoundRect(
                 color = style.pieceOutline,
-                topLeft = Offset(cx - spR - 1.5f, cy - spR - 1.5f),
+                topLeft = Offset(p.x - spR - 1.5f, p.y - spR - 1.5f),
                 size = Size((spR + 1.5f) * 2f, (spR + 1.5f) * 2f),
                 cornerRadius = CornerRadius(4f, 4f),
             )
             drawRoundRect(
                 color = color,
-                topLeft = Offset(cx - spR, cy - spR),
+                topLeft = Offset(p.x - spR, p.y - spR),
                 size = Size(spR * 2f, spR * 2f),
                 cornerRadius = CornerRadius(3f, 3f),
             )
-            drawSfSeatCrest(player.seat, Offset(cx, cy), spR * 0.58f, ink)
+            drawSfSeatCrest(player.seat, Offset(p.x, p.y), spR * 0.58f, ink)
         }
     }
 }
@@ -534,19 +577,18 @@ private fun DrawScope.drawHighlights(
     style: StarfarersStyle,
 ) {
     val planetR = (l.unit * style.planetRadius).coerceAtLeast(11f)
-    val baseRing = (l.unit * 0.026f).coerceAtLeast(9f)
+    val baseRing = (l.unit * 0.022f).coerceAtLeast(9f)
 
-    fun ring(nodeId: Int, radius: Float, color: Color, dashed: Boolean = false) {
-        val p = l.nodeAt(nodeId)
+    fun ringAt(x: Float, y: Float, radius: Float, color: Color, dashed: Boolean = false) {
         drawCircle(
-            color = color.copy(alpha = 0.20f),
+            color = color.copy(alpha = 0.22f),
             radius = radius,
-            center = Offset(p.x, p.y),
+            center = Offset(x, y),
         )
         drawCircle(
             color = color,
             radius = radius,
-            center = Offset(p.x, p.y),
+            center = Offset(x, y),
             style = Stroke(
                 width = (l.unit * 0.0055f).coerceAtLeast(2.2f),
                 pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(6f, 4f)) else null,
@@ -554,30 +596,146 @@ private fun DrawScope.drawHighlights(
         )
     }
 
+    fun ring(nodeId: Int, radius: Float, color: Color, dashed: Boolean = false) {
+        val p = l.nodeAt(nodeId)
+        ringAt(p.x, p.y, radius, color, dashed)
+    }
+
     for (nodeId in highlights.spawnNodes) {
         ring(nodeId, baseRing * 1.15f, style.targetSelected)
     }
     for (nodeId in highlights.spaceportUpgradeNodes) {
-        ring(nodeId, planetR * 1.38f, style.target)
+        ring(nodeId, baseRing * 1.25f, style.target)
     }
     for (nodeId in highlights.moveTargetNodes) {
-        val hasPlanet = state.board.planetAtSite(nodeId) != null
         val hasOutpost = state.board.node(nodeId).kind == NodeKind.OUTPOST_DOCK
-        val r = when {
-            hasOutpost -> (l.unit * style.outpostRadius).coerceAtLeast(16f) * 1.24f
-            hasPlanet -> planetR * 1.36f
-            else -> baseRing * 1.15f
-        }
+        val r = if (hasOutpost) (l.unit * style.outpostRadius).coerceAtLeast(16f) * 1.24f else baseRing * 1.12f
         ring(nodeId, r, style.targetSelected, dashed = true)
     }
-    for (nodeId in highlights.hazardPlanetNodes) {
-        ring(nodeId, planetR * 1.44f, style.hazardTarget)
+    for (planetId in highlights.hazardPlanetIds) {
+        val pl = state.board.planets.getOrNull(planetId) ?: continue
+        val pt = l.project(pl.cx, pl.cy)
+        ringAt(pt.x, pt.y, planetR * 1.38f, style.hazardTarget)
     }
     for (nodeId in highlights.landColonyNodes) {
-        ring(nodeId, planetR * 1.44f, style.landTarget)
+        ring(nodeId, baseRing * 1.28f, style.landTarget)
     }
     for (nodeId in highlights.landTradeNodes) {
         ring(nodeId, (l.unit * style.outpostRadius).coerceAtLeast(16f) * 1.30f, style.landTarget)
+    }
+}
+
+private fun DrawScope.drawGuideFocusBackdrop(
+    state: StarfarersState,
+    l: SfLayout,
+    focus: StarfarersTutorial.BoardFocus,
+    localSeat: Int,
+    style: StarfarersStyle,
+) {
+    if (focus == StarfarersTutorial.BoardFocus.NONE) return
+    val haloRadius = l.unit * 0.118f
+    val ringColor = style.target
+    val strokeW = (l.unit * 0.006f).coerceAtLeast(2.5f)
+    when (focus) {
+        StarfarersTutorial.BoardFocus.HOME_SYSTEMS -> {
+            for (sys in state.board.systems.filter { it.kind == SystemKind.HOME }) {
+                val c = l.project(sys.cx, sys.cy)
+                drawCircle(color = ringColor.copy(alpha = 0.18f), radius = haloRadius, center = Offset(c.x, c.y))
+                drawCircle(color = ringColor, radius = haloRadius, center = Offset(c.x, c.y), style = Stroke(strokeW))
+            }
+        }
+        StarfarersTutorial.BoardFocus.DEEP_SPACE -> {
+            for (sys in state.board.systems.filter { it.kind == SystemKind.DEEP_SPACE }) {
+                val c = l.project(sys.cx, sys.cy)
+                drawCircle(color = ringColor.copy(alpha = 0.16f), radius = haloRadius, center = Offset(c.x, c.y))
+                drawCircle(
+                    color = ringColor,
+                    radius = haloRadius,
+                    center = Offset(c.x, c.y),
+                    style = Stroke(strokeW, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f))),
+                )
+            }
+        }
+        StarfarersTutorial.BoardFocus.HAZARDS -> {
+            val revealedHazards = state.board.planets.filter {
+                !it.faceDown && (it.tokenKind == PlanetTokenKind.PIRATE_BASE || it.tokenKind == PlanetTokenKind.ICE_PLANET)
+            }
+            if (revealedHazards.isEmpty()) {
+                for (sys in state.board.systems.filter { it.kind == SystemKind.DEEP_SPACE }) {
+                    val c = l.project(sys.cx, sys.cy)
+                    drawCircle(color = style.hazardTarget.copy(alpha = 0.14f), radius = haloRadius, center = Offset(c.x, c.y))
+                    drawCircle(
+                        color = style.hazardTarget.copy(alpha = 0.85f),
+                        radius = haloRadius,
+                        center = Offset(c.x, c.y),
+                        style = Stroke(strokeW, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))),
+                    )
+                }
+            }
+        }
+        else -> Unit
+    }
+}
+
+private fun DrawScope.drawGuideFocusForeground(
+    state: StarfarersState,
+    l: SfLayout,
+    focus: StarfarersTutorial.BoardFocus,
+    localSeat: Int,
+    style: StarfarersStyle,
+) {
+    if (focus == StarfarersTutorial.BoardFocus.NONE) return
+    val ringColor = style.target
+    val strokeW = (l.unit * 0.0065f).coerceAtLeast(2.8f)
+    val planetR = (l.unit * style.planetRadius).coerceAtLeast(11f)
+    val siteRingR = (l.unit * 0.025f).coerceAtLeast(11f)
+    when (focus) {
+        StarfarersTutorial.BoardFocus.ALIEN_OUTPOSTS -> {
+            val outR = (l.unit * style.outpostRadius).coerceAtLeast(16f) * 1.42f
+            for (outpost in state.board.outposts) {
+                val p = l.nodeAt(outpost.dockNodeId)
+                drawCircle(color = ringColor.copy(alpha = 0.18f), radius = outR, center = Offset(p.x, p.y))
+                drawCircle(color = ringColor, radius = outR, center = Offset(p.x, p.y), style = Stroke(strokeW))
+            }
+        }
+        StarfarersTutorial.BoardFocus.SHIPS -> {
+            val shipRingR = (l.unit * style.shipRadius).coerceAtLeast(9f) * 2.1f
+            val targets = state.ships.filter { it.owner == localSeat }.ifEmpty { state.ships }
+            for (ship in targets) {
+                val hasBuilding = state.siteOwner(ship.nodeId) != NO_PLAYER ||
+                    state.board.node(ship.nodeId).kind == NodeKind.OUTPOST_DOCK
+                val c = StarfarersGeometry.shipVisualCenter(l, ship.nodeId, hasBuilding)
+                drawCircle(color = ringColor.copy(alpha = 0.22f), radius = shipRingR, center = Offset(c.x, c.y))
+                drawCircle(color = ringColor, radius = shipRingR, center = Offset(c.x, c.y), style = Stroke(strokeW))
+            }
+        }
+        StarfarersTutorial.BoardFocus.SPACEPORTS -> {
+            val ports = state.players.getOrNull(localSeat)?.spaceports.orEmpty()
+            for (siteId in ports) {
+                val p = l.nodeAt(siteId)
+                drawCircle(color = ringColor.copy(alpha = 0.24f), radius = siteRingR * 1.35f, center = Offset(p.x, p.y))
+                drawCircle(color = ringColor, radius = siteRingR * 1.35f, center = Offset(p.x, p.y), style = Stroke(strokeW))
+            }
+        }
+        StarfarersTutorial.BoardFocus.COLONY_SITES -> {
+            for (node in state.board.nodes) {
+                if (node.kind != NodeKind.PLANET_SITE && node.kind != NodeKind.HOME_SITE) continue
+                if (state.siteOwner(node.id) != NO_PLAYER) continue
+                val p = l.nodeAt(node.id)
+                drawCircle(color = style.landTarget.copy(alpha = 0.20f), radius = siteRingR, center = Offset(p.x, p.y))
+                drawCircle(color = style.landTarget, radius = siteRingR, center = Offset(p.x, p.y), style = Stroke(strokeW * 0.85f))
+            }
+        }
+        StarfarersTutorial.BoardFocus.HAZARDS -> {
+            for (pl in state.board.planets) {
+                if (pl.faceDown) continue
+                if (pl.tokenKind != PlanetTokenKind.PIRATE_BASE && pl.tokenKind != PlanetTokenKind.ICE_PLANET) continue
+                val pt = l.project(pl.cx, pl.cy)
+                drawCircle(color = style.hazardTarget.copy(alpha = 0.25f), radius = planetR * 1.55f, center = Offset(pt.x, pt.y))
+                drawCircle(color = style.hazardTarget, radius = planetR * 1.55f, center = Offset(pt.x, pt.y), style = Stroke(strokeW))
+            }
+        }
+        else -> Unit
     }
 }
 
@@ -592,9 +750,9 @@ private fun DrawScope.drawShips(
     val badgeSize = (r * 0.78f).coerceAtLeast(7f).toSp()
 
     for (ship in state.ships) {
-        val hasPlanet = state.board.planetAtSite(ship.nodeId) != null ||
+        val hasBuilding = state.siteOwner(ship.nodeId) != NO_PLAYER ||
             state.board.node(ship.nodeId).kind == NodeKind.OUTPOST_DOCK
-        val pos = StarfarersGeometry.shipVisualCenter(l, ship.nodeId, hasPlanet)
+        val pos = StarfarersGeometry.shipVisualCenter(l, ship.nodeId, hasBuilding)
         val c = Offset(pos.x, pos.y)
         val seatColor = style.seatColor(ship.owner)
         val ink = sfSeatInk(seatColor)

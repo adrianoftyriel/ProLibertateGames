@@ -117,13 +117,15 @@ class StarfarersPlaytestTest {
             for (site in p.colonies + p.spaceports) {
                 val prev = seenSites.put(site, seat)
                 assertNull("$context: overlapping site $site between $prev and $seat", prev)
-                val pl = state.board.planetAtSite(site)
-                assertNotNull("$context: site $site has no planet", pl)
-                assertFalse("$context: site $site on face-down planet", pl!!.faceDown)
-                assertTrue(
-                    "$context: site $site on uncleared hazard ${pl.tokenKind}",
-                    pl.tokenKind == PlanetTokenKind.NUMBER || pl.tokenKind == PlanetTokenKind.CLEARED_NUMBER,
-                )
+                val adj = state.board.planetsAdjacentToSite(site)
+                assertEquals("$context: site $site must sit between 2 planets", 2, adj.size)
+                for (pl in adj) {
+                    assertFalse("$context: site $site adjacent to face-down planet", pl.faceDown)
+                    assertTrue(
+                        "$context: site $site adjacent to uncleared hazard ${pl.tokenKind}",
+                        pl.tokenKind == PlanetTokenKind.NUMBER || pl.tokenKind == PlanetTokenKind.CLEARED_NUMBER,
+                    )
+                }
             }
 
             // Upgrade caps
@@ -792,7 +794,11 @@ class StarfarersPlaytestTest {
             turn = 0,
             board = s.board.copy(
                 planets = s.board.planets.map {
-                    if (it.id == pirate.id) it.copy(faceDown = false, tokenKind = PlanetTokenKind.PIRATE_BASE) else it
+                    when {
+                        it.id == pirate.id -> it.copy(faceDown = false, tokenKind = PlanetTokenKind.PIRATE_BASE)
+                        it.systemId == pirate.systemId -> it.copy(faceDown = false, tokenKind = PlanetTokenKind.NUMBER, number = 6)
+                        else -> it
+                    }
                 },
             ),
             players = s.players.map { if (it.seat == 0) it.copy(cannons = 6) else it },

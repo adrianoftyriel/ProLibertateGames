@@ -1050,3 +1050,159 @@ fun StarfarersAbandonedDialog(
         },
     )
 }
+
+// ---------------------------------------------------------------------------
+// Legend: Icons, Board Markers & Building Resource Costs
+// ---------------------------------------------------------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun StarfarersLegendDialog(
+    onDismiss: () -> Unit,
+    style: StarfarersStyle = LocalStarfarersStyle.current,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Legend & Building Costs", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Resources", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (res in SfResource.entries) {
+                        val color = style.resource[res] ?: Color.Gray
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = color.copy(alpha = 0.92f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(res.iconRes()),
+                                    contentDescription = StarfarersText.resource(res),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "${StarfarersText.resourceAbbr(res)} · ${StarfarersText.resource(res)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider()
+                Text("Building Costs", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                LegendCostRow("Colony Ship (1 VP site)", "Needs 1 Colony + 1 Transporter", StarfarersRules.COLONY_SHIP_COST, ShipKind.COLONY.iconRes(), style)
+                LegendCostRow("Trade Ship (Outpost)", "Needs 1 Trade Station + 1 Transporter", StarfarersRules.TRADE_SHIP_COST, ShipKind.TRADE.iconRes(), style)
+                LegendCostRow("Spaceport (2 VP total)", "Upgrades an existing Colony", StarfarersRules.SPACEPORT_COST, StarfarersIcons.spaceport, style)
+                LegendCostRow("Booster (max $SF_MAX_BOOSTERS)", "+1 flight speed per ship", StarfarersRules.BOOSTER_COST, StarfarersIcons.booster, style)
+                LegendCostRow("Cannon (max $SF_MAX_CANNONS)", "+1 combat vs Pirates / Encounters", StarfarersRules.CANNON_COST, StarfarersIcons.cannon, style)
+                LegendCostRow("Freight Pod (max $SF_MAX_FREIGHT_PODS)", "Ice Planets & Alien Outpost docking", StarfarersRules.FREIGHT_POD_COST, StarfarersIcons.freight, style)
+
+                HorizontalDivider()
+                Text("Board Icons & Tokens", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                LegendBullet("Hollow ring between worlds", "Open colony site (produces from both adjacent planets)")
+                LegendBullet("Circle / Square with crest", "Colony (1 VP) / Spaceport (2 VP, launches ships)")
+                LegendBullet("Grey X circle", "Blocked 4th home site (3-player balancing)")
+                LegendBullet("?", "Unexplored deep-space planet disc")
+                LegendBullet("P# (red rim)", "Pirate Base — clear with Cannons + combat shake (+1 VP)")
+                LegendBullet("I# (ice rim)", "Ice Planet — terraform with Freight Pods (+1 VP)")
+                LegendBullet("C / T ship badge", "Colony Ship / Trade Ship (number badge = MP left)")
+                LegendBullet("Octagon (top row)", "Alien Outpost (shows stations/5, pods needed, cards left; 2 VP marker)")
+                LegendBullet("E# · ?# · !#", "Earth supply draw · Reserve pile · Encounter deck")
+
+                HorizontalDivider()
+                Text("Mothership Balls (draw 2)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    "• 2 Yellow (value 2)  • 1 Red (value 3)  • 1 Blue (value 1)  • 1 Black (Encounter, speed 3, combat 0)",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+
+                HorizontalDivider()
+                Text("Bank Trade & Catch-Up", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    "• Supply trade: 3:1 standard, 2:1 Trade Goods (Merchants improve rates)\n" +
+                        "• Supplies from Earth (on your turn): 4–7 VP → 2 cards, 8–9 VP → 1 card, 10+ VP → 0 cards",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LegendCostRow(
+    title: String,
+    note: String,
+    cost: Map<SfResource, Int>,
+    icon: DrawableResource,
+    style: StarfarersStyle,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+    ) {
+        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(painter = painterResource(icon), contentDescription = title, modifier = Modifier.size(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for ((res, count) in cost) {
+                    val color = style.resource[res] ?: Color.Gray
+                    Surface(shape = RoundedCornerShape(6.dp), color = color.copy(alpha = 0.90f)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(res.iconRes()),
+                                contentDescription = StarfarersText.resource(res),
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                text = "$count ${StarfarersText.resourceShort(res)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendBullet(symbol: String, meaning: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Text("• $symbol:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        Text(meaning, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+    }
+}

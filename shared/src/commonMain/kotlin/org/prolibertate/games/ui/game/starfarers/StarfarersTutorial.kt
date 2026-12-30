@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -17,6 +16,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -38,20 +38,36 @@ import org.prolibertate.games.i18n.stringResource
 /**
  * Pure, deterministic guided tutorial engine for Starfarers of Katan.
  * Provides a 12-slide pre-game walkthrough ([introSlides]) and contextual
- * one-time coach tips during live play ([contextualTip]).
+ * one-time coach tips during live play ([contextualTip]), each paired with a
+ * [BoardFocus] so the board highlights the exact region being described.
  */
 object StarfarersTutorial {
+
+    /** Which region of the galaxy board the guide should highlight. */
+    enum class BoardFocus {
+        NONE,
+        HOME_SYSTEMS,
+        DEEP_SPACE,
+        ALIEN_OUTPOSTS,
+        SHIPS,
+        FLIGHT_LANES,
+        HAZARDS,
+        COLONY_SITES,
+        SPACEPORTS,
+    }
 
     data class Slide(
         val id: String,
         val title: String,
         val body: String,
+        val focus: BoardFocus = BoardFocus.NONE,
     )
 
     data class Tip(
         val id: String,
         val title: String,
         val body: String,
+        val focus: BoardFocus = BoardFocus.NONE,
     )
 
     fun introSlides(options: StarfarersOptions): List<Slide> = listOf(
@@ -59,61 +75,73 @@ object StarfarersTutorial {
             id = "welcome",
             title = AppText.get(Str.sf_tu_welcome_title),
             body = AppText.get(Str.sf_tu_welcome_body, options.pointsToWin),
+            focus = BoardFocus.HOME_SYSTEMS,
         ),
         Slide(
             id = "galaxy",
             title = AppText.get(Str.sf_tu_galaxy_title),
             body = AppText.get(Str.sf_tu_galaxy_body),
+            focus = BoardFocus.DEEP_SPACE,
         ),
         Slide(
             id = "production",
             title = AppText.get(Str.sf_tu_production_title),
             body = AppText.get(Str.sf_tu_production_body),
+            focus = BoardFocus.HOME_SYSTEMS,
         ),
         Slide(
             id = "seven",
             title = AppText.get(Str.sf_tu_seven_title),
             body = AppText.get(Str.sf_tu_seven_body),
+            focus = BoardFocus.NONE,
         ),
         Slide(
             id = "build",
             title = AppText.get(Str.sf_tu_build_title),
             body = AppText.get(Str.sf_tu_build_body),
+            focus = BoardFocus.SPACEPORTS,
         ),
         Slide(
             id = "flight",
             title = AppText.get(Str.sf_tu_flight_title),
             body = AppText.get(Str.sf_tu_flight_body),
+            focus = BoardFocus.FLIGHT_LANES,
         ),
         Slide(
             id = "explore",
             title = AppText.get(Str.sf_tu_explore_title),
             body = AppText.get(Str.sf_tu_explore_body),
+            focus = BoardFocus.COLONY_SITES,
         ),
         Slide(
             id = "aliens",
             title = AppText.get(Str.sf_tu_aliens_title),
             body = AppText.get(Str.sf_tu_aliens_body),
+            focus = BoardFocus.ALIEN_OUTPOSTS,
         ),
         Slide(
             id = "encounters",
             title = AppText.get(Str.sf_tu_encounters_title),
             body = AppText.get(Str.sf_tu_encounters_body),
+            focus = BoardFocus.SHIPS,
         ),
         Slide(
             id = "medals",
             title = AppText.get(Str.sf_tu_medals_title),
             body = AppText.get(Str.sf_tu_medals_body),
+            focus = BoardFocus.HAZARDS,
         ),
         Slide(
             id = "trade",
             title = AppText.get(Str.sf_tu_trade_title),
             body = AppText.get(Str.sf_tu_trade_body),
+            focus = BoardFocus.ALIEN_OUTPOSTS,
         ),
         Slide(
             id = "win",
             title = AppText.get(Str.sf_tu_win_title, options.pointsToWin),
             body = AppText.get(Str.sf_tu_win_body, options.pointsToWin),
+            focus = BoardFocus.NONE,
         ),
     )
 
@@ -133,6 +161,7 @@ object StarfarersTutorial {
                         "tip_near_win",
                         AppText.get(Str.sf_tu_tip_near_win_title),
                         AppText.get(Str.sf_tu_tip_near_win_body, state.options.pointsToWin),
+                        BoardFocus.COLONY_SITES,
                     ),
                 )
             }
@@ -142,6 +171,7 @@ object StarfarersTutorial {
                         "tip_seven",
                         AppText.get(Str.sf_tu_tip_seven_title),
                         AppText.get(Str.sf_tu_tip_seven_body),
+                        BoardFocus.NONE,
                     ),
                 )
             }
@@ -151,6 +181,7 @@ object StarfarersTutorial {
                         "tip_roll",
                         AppText.get(Str.sf_tu_tip_roll_title),
                         AppText.get(Str.sf_tu_tip_roll_body),
+                        BoardFocus.HOME_SYSTEMS,
                     ),
                 )
             }
@@ -161,6 +192,7 @@ object StarfarersTutorial {
                             "tip_supplies_earth",
                             AppText.get(Str.sf_tu_tip_supplies_earth_title),
                             AppText.get(Str.sf_tu_tip_supplies_earth_body),
+                            BoardFocus.HOME_SYSTEMS,
                         ),
                     )
                 }
@@ -169,6 +201,7 @@ object StarfarersTutorial {
                         "tip_trade_build",
                         AppText.get(Str.sf_tu_tip_trade_build_title),
                         AppText.get(Str.sf_tu_tip_trade_build_body),
+                        BoardFocus.SPACEPORTS,
                     ),
                 )
                 add(
@@ -176,6 +209,7 @@ object StarfarersTutorial {
                         "tip_flight_shake",
                         AppText.get(Str.sf_tu_tip_flight_shake_title),
                         AppText.get(Str.sf_tu_tip_flight_shake_body),
+                        BoardFocus.SHIPS,
                     ),
                 )
             }
@@ -185,6 +219,7 @@ object StarfarersTutorial {
                         "tip_encounter",
                         AppText.get(Str.sf_tu_tip_encounter_title),
                         AppText.get(Str.sf_tu_tip_encounter_body),
+                        BoardFocus.SHIPS,
                     ),
                 )
             }
@@ -194,6 +229,7 @@ object StarfarersTutorial {
                         "tip_flight_move",
                         AppText.get(Str.sf_tu_tip_flight_move_title),
                         AppText.get(Str.sf_tu_tip_flight_move_body),
+                        BoardFocus.FLIGHT_LANES,
                     ),
                 )
             }
@@ -203,6 +239,7 @@ object StarfarersTutorial {
                         "tip_pirate",
                         AppText.get(Str.sf_tu_tip_pirate_title),
                         AppText.get(Str.sf_tu_tip_pirate_body),
+                        BoardFocus.HAZARDS,
                     ),
                 )
             }
@@ -212,6 +249,7 @@ object StarfarersTutorial {
                         "tip_ice",
                         AppText.get(Str.sf_tu_tip_ice_title),
                         AppText.get(Str.sf_tu_tip_ice_body),
+                        BoardFocus.HAZARDS,
                     ),
                 )
             }
@@ -221,6 +259,7 @@ object StarfarersTutorial {
                         "tip_alien_dock",
                         AppText.get(Str.sf_tu_tip_alien_dock_title),
                         AppText.get(Str.sf_tu_tip_alien_dock_body),
+                        BoardFocus.ALIEN_OUTPOSTS,
                     ),
                 )
             }
@@ -230,6 +269,7 @@ object StarfarersTutorial {
                         "tip_medal",
                         AppText.get(Str.sf_tu_tip_medal_title),
                         AppText.get(Str.sf_tu_tip_medal_body),
+                        BoardFocus.HAZARDS,
                     ),
                 )
             }
@@ -238,12 +278,17 @@ object StarfarersTutorial {
     }
 }
 
-/** Multi-slide pre-game tutorial carousel shown when Tutorial mode is enabled. */
+/**
+ * Floating intro walkthrough card anchored over the bottom of the board so the
+ * highlighted galaxy region remains fully visible above it while stepping through slides.
+ */
 @Composable
 fun StarfarersTutorialIntroDialog(
     options: StarfarersOptions,
     onOpenRules: () -> Unit,
     onFinish: () -> Unit,
+    onFocusChange: (StarfarersTutorial.BoardFocus) -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
     val slides = remember(options, strings) { StarfarersTutorial.introSlides(options) }
@@ -251,45 +296,71 @@ fun StarfarersTutorialIntroDialog(
     val slide = slides[index.coerceIn(0, slides.lastIndex)]
     val isLast = index >= slides.lastIndex
 
-    AlertDialog(
-        onDismissRequest = onFinish,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(slide.title)
-                LinearProgressIndicator(
-                    progress = { (index + 1).toFloat() / slides.size.toFloat() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(slide.body, style = MaterialTheme.typography.bodyMedium)
+    LaunchedEffect(slide.focus) {
+        onFocusChange(slide.focus)
+    }
+
+    Card(
+        modifier = modifier
+            .widthIn(max = 460.dp)
+            .padding(10.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.96f),
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LinearProgressIndicator(
+                progress = { (index + 1).toFloat() / slides.size.toFloat() },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    stringResource(Str.sf_tu_step, index + 1, slides.size),
+                    text = slide.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(Str.sf_tu_step, index + 1, slides.size),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
                 )
             }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (index > 0) {
-                    TextButton(onClick = { index-- }) { Text(stringResource(Str.sf_tu_back)) }
-                } else {
-                    TextButton(onClick = onFinish) { Text(stringResource(Str.sf_tu_skip)) }
+            Text(
+                text = slide.body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (index > 0) {
+                        TextButton(onClick = { index-- }) { Text(stringResource(Str.sf_tu_back)) }
+                    } else {
+                        TextButton(onClick = onFinish) { Text(stringResource(Str.sf_tu_skip)) }
+                    }
+                    TextButton(onClick = onOpenRules) { Text(stringResource(Str.sf_tu_rules)) }
                 }
-                TextButton(onClick = onOpenRules) { Text(stringResource(Str.sf_tu_rules)) }
+                if (isLast) {
+                    TextButton(onClick = onFinish) { Text(stringResource(Str.sf_tu_start)) }
+                } else {
+                    TextButton(onClick = { index++ }) { Text(stringResource(Str.sf_tu_next)) }
+                }
             }
-        },
-        confirmButton = {
-            if (isLast) {
-                TextButton(onClick = onFinish) { Text(stringResource(Str.sf_tu_start)) }
-            } else {
-                TextButton(onClick = { index++ }) { Text(stringResource(Str.sf_tu_next)) }
-            }
-        },
-    )
+        }
+    }
 }
 
 /** Floating coach tip anchored inside the board box so surrounding HUD heights never shift. */
