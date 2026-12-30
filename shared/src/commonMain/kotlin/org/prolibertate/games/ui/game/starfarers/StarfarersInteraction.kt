@@ -42,6 +42,7 @@ object StarfarersInteraction {
         val selectedShipId: Int? = null,
         val moveTargetNodes: Set<Int> = emptySet(),
         val hazardPlanetNodes: Set<Int> = emptySet(),
+        val hazardPlanetIds: Set<Int> = emptySet(),
         val landColonyNodes: Set<Int> = emptySet(),
         val landTradeNodes: Set<Int> = emptySet(),
         val spawnNodes: Set<Int> = emptySet(),
@@ -163,14 +164,20 @@ object StarfarersInteraction {
         } else {
             emptySet()
         }
-        val hazardNodes = if (activeShip != null) {
+        val hazardPlanetIds = if (activeShip != null) {
             legal.filterIsInstance<SfMove.ResolveHazard>()
                 .filter { it.shipId == activeShip }
-                .mapNotNull { state.board.planets.getOrNull(it.planetId)?.siteNodeId }
+                .map { it.planetId }
                 .toSet()
         } else {
             emptySet()
         }
+        val hazardNodes = hazardPlanetIds
+            .flatMap { pid ->
+                val pl = state.board.planets.getOrNull(pid) ?: return@flatMap emptyList()
+                state.board.sitesForPlanet(pl)
+            }
+            .toSet()
         val colonyNodes = if (activeShip != null) {
             legal.filterIsInstance<SfMove.LandColonyShip>()
                 .filter { it.shipId == activeShip }
@@ -194,6 +201,7 @@ object StarfarersInteraction {
             selectedShipId = activeShip,
             moveTargetNodes = moveTargets,
             hazardPlanetNodes = hazardNodes,
+            hazardPlanetIds = hazardPlanetIds,
             landColonyNodes = colonyNodes,
             landTradeNodes = tradeNodes,
             spawnNodes = spawn,
@@ -259,7 +267,10 @@ object StarfarersInteraction {
                 return TapResult.Submit(it)
             }
             // Resolving hazard at tapped planet node
-            actions.hazards.firstOrNull { state.board.planets.getOrNull(it.planetId)?.siteNodeId == nodeId }?.let {
+            actions.hazards.firstOrNull { hazard ->
+                val pl = state.board.planets.getOrNull(hazard.planetId) ?: return@firstOrNull false
+                nodeId in state.board.sitesForPlanet(pl)
+            }?.let {
                 return TapResult.Submit(it)
             }
             // Moving ship along flight lanes

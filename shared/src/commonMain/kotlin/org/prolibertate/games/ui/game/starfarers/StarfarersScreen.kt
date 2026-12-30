@@ -62,6 +62,8 @@ fun StarfarersScreen(
     var showTradeDialog by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var showRules by remember { mutableStateOf(false) }
+    var showLegend by remember { mutableStateOf(false) }
+    var introFocus by remember { mutableStateOf(StarfarersTutorial.BoardFocus.NONE) }
     var inspectedSeat by remember { mutableStateOf<Int?>(null) }
     var confirmingEnd by remember { mutableStateOf(false) }
     var resultDismissed by remember { mutableStateOf(false) }
@@ -133,6 +135,9 @@ fun StarfarersScreen(
             ) {
                 Text(if (tutorialEnabled) "$guideLabel ●" else guideLabel, maxLines = 1)
             }
+            TextButton(contentPadding = compactBtnPadding, onClick = { showLegend = true }) {
+                Text("Legend", maxLines = 1)
+            }
             TextButton(contentPadding = compactBtnPadding, onClick = { showRules = true }) {
                 Text(rulesLabel, maxLines = 1)
             }
@@ -164,12 +169,18 @@ fun StarfarersScreen(
         val prompt = remember(current, localSeat, seats, selectedShipId, strings) {
             StarfarersText.promptFor(current, localSeat, seats, selectedShipId)
         }
+        val showIntro = tutorialEnabled && current.turnNumber <= 1 && !introDismissed && current.phase != SfPhase.GAME_OVER && abandoned == null
         val activeTip = remember(current, localSeat, seenTips, tutorialEnabled, introDismissed, strings) {
             if (tutorialEnabled && (introDismissed || current.turnNumber > 1)) {
                 StarfarersTutorial.contextualTip(current, localSeat, seenTips)
             } else {
                 null
             }
+        }
+        val activeGuideFocus = when {
+            showIntro -> introFocus
+            activeTip != null -> activeTip.focus
+            else -> StarfarersTutorial.BoardFocus.NONE
         }
 
         val handleNodeTap: (Int) -> Unit = { nodeId ->
@@ -214,9 +225,22 @@ fun StarfarersScreen(
                                 onNodeTap = handleNodeTap,
                                 modifier = Modifier.fillMaxSize(),
                                 style = style,
+                                guideFocus = activeGuideFocus,
+                                localSeat = localSeat,
                             )
                         }
-                        if (activeTip != null && abandoned == null && !confirmingEnd && current.phase != SfPhase.GAME_OVER) {
+                        if (showIntro) {
+                            StarfarersTutorialIntroDialog(
+                                options = current.options,
+                                onOpenRules = { showRules = true },
+                                onFinish = {
+                                    introDismissed = true
+                                    introFocus = StarfarersTutorial.BoardFocus.NONE
+                                },
+                                onFocusChange = { introFocus = it },
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
+                        } else if (activeTip != null && abandoned == null && !confirmingEnd && current.phase != SfPhase.GAME_OVER) {
                             // Anchored BottomCenter so the 4 Alien Outposts along the top row remain visible.
                             StarfarersTutorialCoachOverlay(
                                 tip = activeTip,
@@ -293,12 +317,8 @@ fun StarfarersScreen(
             }
 
             // --- Auto-shown & informational dialogs ----------------------------------
-            if (tutorialEnabled && current.turnNumber <= 1 && !introDismissed && current.phase != SfPhase.GAME_OVER && abandoned == null) {
-                StarfarersTutorialIntroDialog(
-                    options = current.options,
-                    onOpenRules = { showRules = true },
-                    onFinish = { introDismissed = true },
-                )
+            if (showLegend) {
+                StarfarersLegendDialog(onDismiss = { showLegend = false }, style = style)
             }
             if (showRules) {
                 StarfarersRulesDialog(activeOptions = current.options, onDismiss = { showRules = false })
@@ -334,7 +354,7 @@ fun StarfarersScreen(
             }
 
             // Interactive phase dialogs (shown only when local seat must act)
-            if (abandoned == null && !confirmingEnd && current.phase != SfPhase.GAME_OVER && !showRules && inspectedSeat == null) {
+            if (abandoned == null && !confirmingEnd && current.phase != SfPhase.GAME_OVER && !showRules && !showLegend && inspectedSeat == null) {
                 when {
                     current.phase == SfPhase.DISCARDING && localSeat in current.pendingDiscards -> {
                         StarfarersDiscardDialog(current, localSeat, onConfirm = submit)

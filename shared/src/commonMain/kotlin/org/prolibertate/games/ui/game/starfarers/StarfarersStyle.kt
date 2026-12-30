@@ -65,11 +65,11 @@ data class StarfarersStyle(
     val hudBorder: Color,
 
     // --- Metrics (fractions of board min dimension) ------------------------
-    val nodeRadius: Float = 0.013f,
-    val planetRadius: Float = 0.036f,
-    val outpostRadius: Float = 0.044f,
-    val shipRadius: Float = 0.024f,
-    val laneWidth: Float = 0.0045f,
+    val nodeRadius: Float = 0.011f,
+    val planetRadius: Float = 0.026f,
+    val outpostRadius: Float = 0.042f,
+    val shipRadius: Float = 0.020f,
+    val laneWidth: Float = 0.0040f,
     val tapReach: Float = 0.068f,
 )
 

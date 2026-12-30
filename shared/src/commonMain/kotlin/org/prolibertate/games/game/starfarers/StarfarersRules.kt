@@ -143,7 +143,9 @@ object StarfarersRules : GameRules<StarfarersState, SfMove> {
             lastEvent = "${seatNames[firstSeat]} begins turn 1. Roll to produce!",
             log = listOf("Galaxy initialized (${options.playerCount} players, ${options.pointsToWin} VP to win)."),
         )
-        return discoverAdjacentForAllShips(init)
+        // Official 2019 rules: deep-space exploration discs start face-down and
+        // are only revealed once a ship moves adjacent to them.
+        return init
     }
 
     override fun currentSeat(state: StarfarersState): Int? = when (state.phase) {
@@ -323,13 +325,18 @@ object StarfarersRules : GameRules<StarfarersState, SfMove> {
                             out.add(SfMove.LandTradeShip(ship.id, civ))
                         }
                     }
-                    // Resolve adjacent (or co-located) Pirate Base or Ice Planet
+                    // Resolve adjacent Pirate Base or Ice Planet (deduplicated across neighboring sites)
                     val nearby = listOf(ship.nodeId) + state.board.neighborsOf(ship.nodeId)
+                    val hazardIds = LinkedHashSet<Int>()
                     for (nodeId in nearby) {
-                        val planet = state.board.planetAtSite(nodeId) ?: continue
-                        if (canAttemptHazard(state, seat, ship, planet)) {
-                            out.add(SfMove.ResolveHazard(ship.id, planet.id))
+                        for (planet in state.board.planetsAdjacentToSite(nodeId)) {
+                            if (canAttemptHazard(state, seat, ship, planet)) {
+                                hazardIds.add(planet.id)
+                            }
                         }
+                    }
+                    for (planetId in hazardIds) {
+                        out.add(SfMove.ResolveHazard(ship.id, planetId))
                     }
                     // Move Ship within remaining MP
                     if (ship.mpLeft > 0) {
@@ -448,17 +455,20 @@ object StarfarersRules : GameRules<StarfarersState, SfMove> {
             }
         }
 
-        // Non-7 production: 1/colony, 2/spaceport
+        // Non-7 production: every colony/spaceport sits between 2 planets and
+        // produces 1 (colony) or 2 (spaceport) for EACH adjacent matching planet.
         val demands = Array(s.players.size) { HashMap<SfResource, Int>() }
         for (planet in s.board.planets) {
             if (planet.faceDown) continue
             if (planet.tokenKind != PlanetTokenKind.NUMBER && planet.tokenKind != PlanetTokenKind.CLEARED_NUMBER) continue
             if (planet.number != roll.sum) continue
-            val owner = s.siteOwner(planet.siteNodeId)
-            if (owner < 0) continue
-            val p = s.players[owner]
-            val amt = if (planet.siteNodeId in p.spaceports) 2 else 1
-            demands[owner][planet.resource] = (demands[owner][planet.resource] ?: 0) + amt
+            for (siteId in s.board.sitesForPlanet(planet)) {
+                val owner = s.siteOwner(siteId)
+                if (owner < 0) continue
+                val p = s.players[owner]
+                val amt = if (siteId in p.spaceports) 2 else 1
+                demands[owner][planet.resource] = (demands[owner][planet.resource] ?: 0) + amt
+            }
         }
         // Add Green Folk Friendship Card bonuses whenever a player produces that resource
         for (owner in s.players.indices) {
@@ -1017,7 +1027,7 @@ object StarfarersRules : GameRules<StarfarersState, SfMove> {
         val touchNodes = (listOf(nodeId) + state.board.neighborsOf(nodeId)).toSet()
         var changed = false
         val newPlanets = state.board.planets.map { planet ->
-            if (planet.faceDown && planet.siteNodeId in touchNodes) {
+            if (planet.faceDown && state.board.sitesForPlanet(planet).any { it in touchNodes }) {
                 changed = true
                 when (planet.hiddenTrigger) {
                     PlanetTokenKind.PIRATE_BASE -> planet.copy(
@@ -1045,10 +1055,14 @@ object StarfarersRules : GameRules<StarfarersState, SfMove> {
         val node = state.board.node(nodeId)
         if (node.kind != NodeKind.PLANET_SITE && node.kind != NodeKind.HOME_SITE) return false
         if (state.siteOwner(nodeId) != NO_PLAYER) return false
-        val planet = state.board.planetAtSite(nodeId) ?: return false
-        if (planet.faceDown) return false
-        if (planet.tokenKind == PlanetTokenKind.PIRATE_BASE || planet.tokenKind == PlanetTokenKind.ICE_PLANET) return false
-        if (state.coloniesInSystem(planet.systemId) >= state.options.maxColoniesPerSystem) return false
+        val adjPlanets = state.board.planetsAdjacentToSite(nodeId)
+        if (adjPlanets.isEmpty()) return false
+        if (adjPlanets.any { it.faceDown }) return false
+        if (adjPlanets.any { it.tokenKind == PlanetTokenKind.PIRATE_BASE || it.tokenKind == PlanetTokenKind.ICE_PLANET }) {
+            return false
+        }
+        val sysId = adjPlanets.first().systemId
+        if (state.coloniesInSystem(sysId) >= state.options.maxColoniesPerSystem) return false
         return true
     }
 

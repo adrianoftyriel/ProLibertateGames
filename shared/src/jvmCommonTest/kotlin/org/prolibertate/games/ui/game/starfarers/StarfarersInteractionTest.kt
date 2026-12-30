@@ -122,7 +122,10 @@ class StarfarersInteractionTest {
                             assertTrue(move.toNode in hl.moveTargetNodes)
                             val sa = StarfarersInteraction.shipActions(legal, move.shipId)
                             val expectedTap = sa.hazards
-                                .firstOrNull { view.board.planets.getOrNull(it.planetId)?.siteNodeId == move.toNode }
+                                .firstOrNull { hazard ->
+                                    val pl = view.board.planets.getOrNull(hazard.planetId) ?: return@firstOrNull false
+                                    move.toNode in view.board.sitesForPlanet(pl)
+                                }
                                 ?: sa.landColony?.takeIf { it.siteNode == move.toNode }
                                 ?: sa.landTrade?.takeIf { view.board.outpost(it.outpostCiv).dockNodeId == move.toNode }
                                 ?: move

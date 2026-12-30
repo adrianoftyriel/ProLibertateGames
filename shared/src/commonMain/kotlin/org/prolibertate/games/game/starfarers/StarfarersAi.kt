@@ -87,8 +87,7 @@ class StarfarersAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : Game
         val spaceports = legal.filterIsInstance<SfMove.BuildSpaceport>()
         if (spaceports.isNotEmpty()) {
             val ranked = spaceports.sortedByDescending { sp ->
-                val pl = state.board.planetAtSite(sp.colonyNode)
-                numberWeight(pl?.number ?: 0)
+                state.board.planetsAdjacentToSite(sp.colonyNode).sumOf { numberWeight(it.number) }
             }
             return profile.pick(ranked)
         }
@@ -310,8 +309,9 @@ class StarfarersAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : Game
         val lands = legal.filterIsInstance<SfMove.LandColonyShip>()
         if (lands.isNotEmpty()) {
             val ranked = lands.sortedByDescending { land ->
-                val pl = state.board.planetAtSite(land.siteNode)
-                numberWeight(pl?.number ?: 0) + if (pl?.resource == SfResource.CARBON || pl?.resource == SfResource.FOOD) 1 else 0
+                state.board.planetsAdjacentToSite(land.siteNode).sumOf { pl ->
+                    numberWeight(pl.number) + if (pl.resource == SfResource.CARBON || pl.resource == SfResource.FOOD) 1 else 0
+                }
             }
             return profile.pick(ranked)
         }
@@ -345,7 +345,7 @@ class StarfarersAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : Game
         val hazardTargets = state.board.planets.filter { pl ->
             (pl.tokenKind == PlanetTokenKind.ICE_PLANET && p.freightPods >= pl.challengeThreshold) ||
                 (pl.tokenKind == PlanetTokenKind.PIRATE_BASE && p.effectiveCombat >= pl.challengeThreshold)
-        }.map { it.siteNodeId }
+        }.flatMap { state.board.sitesForPlanet(it) }.distinct()
 
         val targets = if (hazardTargets.isNotEmpty()) {
             hazardTargets
@@ -366,22 +366,25 @@ class StarfarersAi(private val profiles: AiProfiles = AiProfiles.DEFAULT) : Game
         if (mv.toNode in targets) bonus += 15.0
         // Bonus for revealing adjacent face-down planets along the way
         val adjFaceDown = state.board.neighborsOf(mv.toNode).count { nb ->
-            state.board.planetAtSite(nb)?.faceDown == true
+            state.board.planetsAdjacentToSite(nb).any { it.faceDown }
         }
         bonus += adjFaceDown * 2.5
         return bonus
     }
 
     private fun colonyTargetNodes(state: StarfarersState, seat: Int): List<Int> =
-        state.board.planets.filter { pl ->
-            val node = state.board.node(pl.siteNodeId)
-            val isSite = node.kind == NodeKind.PLANET_SITE || node.kind == NodeKind.HOME_SITE
-            isSite &&
-                state.siteOwner(pl.siteNodeId) == NO_PLAYER &&
-                state.coloniesInSystem(pl.systemId) < state.options.maxColoniesPerSystem &&
-                pl.tokenKind != PlanetTokenKind.PIRATE_BASE &&
-                pl.tokenKind != PlanetTokenKind.ICE_PLANET
-        }.map { it.siteNodeId }
+        state.board.nodes.filter { node ->
+            (node.kind == NodeKind.PLANET_SITE || node.kind == NodeKind.HOME_SITE) &&
+                state.siteOwner(node.id) == NO_PLAYER &&
+                state.board.planetsAdjacentToSite(node.id).let { adj ->
+                    adj.isNotEmpty() &&
+                        state.coloniesInSystem(adj.first().systemId) < state.options.maxColoniesPerSystem &&
+                        adj.none {
+                            it.tokenKind == PlanetTokenKind.PIRATE_BASE ||
+                                it.tokenKind == PlanetTokenKind.ICE_PLANET
+                        }
+                }
+        }.map { it.id }
 
     private fun outpostTargetNodes(state: StarfarersState, seat: Int): List<Int> {
         val p = state.players[seat]

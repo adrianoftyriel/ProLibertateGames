@@ -258,6 +258,23 @@ class StarfarersRulesTest {
     }
 
     @Test
+    fun coloniesSitBetweenTwoDistinctPlanetsAndNeverOnTopOfThem() {
+        val board = StarfarersBoard.generate(seed = 42L, variableBoard = false).board
+        val siteNodes = board.nodes.filter { it.kind == NodeKind.HOME_SITE || it.kind == NodeKind.PLANET_SITE }
+        assertEquals("10 systems × 3 colony sites", 30, siteNodes.size)
+        for (site in siteNodes) {
+            val adj = board.planetsAdjacentToSite(site.id)
+            assertEquals("Each colony site sits between exactly 2 planets", 2, adj.size)
+            for (planet in adj) {
+                val dx = site.x - planet.cx
+                val dy = site.y - planet.cy
+                val dist = kotlin.math.hypot(dx, dy)
+                assertTrue("Colony site ${site.id} must be separated from planet ${planet.id} (dist=$dist)", dist > 0.035f)
+            }
+        }
+    }
+
+    @Test
     fun all32EncounterCardsResolveCleanlyEvenUnderEdgeConditions() {
         val base = StarfarersRules.initialState(config(playerCount = 3))
         // Edge state: empty supply, empty reserve, empty hand, no ships
