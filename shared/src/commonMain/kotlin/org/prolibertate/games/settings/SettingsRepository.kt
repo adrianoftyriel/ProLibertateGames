@@ -1,15 +1,10 @@
 package org.prolibertate.games.settings
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.prolibertate.games.i18n.AppText
 import org.prolibertate.games.i18n.Str
+import org.prolibertate.games.platform.KeyValueStore
 
 /**
  * User settings.
@@ -37,6 +32,10 @@ data class Settings(
     val language: AppLanguage = AppLanguage.SYSTEM,
     /** Marks legal squares, selected cards and valid targets across every game. */
     val highlightColor: HighlightColor = HighlightColor.DEFAULT,
+    /** Base URL of the user's self-hosted online game server (blank = same-origin on web). */
+    val onlineServerUrl: String = "",
+    /** Saved bearer token for native-app online sessions (unused on web cookies). */
+    val onlineAuthToken: String = "",
 ) {
     /**
      * The name other players actually see. This is where the default lives, so
@@ -62,72 +61,82 @@ data class Settings(
     }
 }
 
-class SettingsRepository(private val dataStore: DataStore<Preferences>) {
+class SettingsRepository(private val store: KeyValueStore) {
 
     private object Keys {
-        val SOUND = booleanPreferencesKey("sound_enabled")
-        val SPEED = floatPreferencesKey("animation_speed")
-        val UPDATE_ON_LAUNCH = booleanPreferencesKey("check_updates_on_launch")
-        val TEXT_SCALE = floatPreferencesKey("text_scale")
-        val NAME = stringPreferencesKey("player_name")
-        val KEEP_AWAKE_SCOREKEEPER = booleanPreferencesKey("keep_screen_on_scorekeeper")
-        val LANGUAGE = stringPreferencesKey("app_language")
-        val HIGHLIGHT = stringPreferencesKey("highlight_color")
-        // There is deliberately no update-channel key. The channel is a
-        // property of the installed APK, not a preference — an install that
-        // could be pointed at the other channel's builds is exactly the mix-up
-        // that separate applicationIds exist to prevent. Anything an older
-        // version left under "update_channel" is simply never read again.
+        const val SOUND = "sound_enabled"
+        const val SPEED = "animation_speed"
+        const val UPDATE_ON_LAUNCH = "check_updates_on_launch"
+        const val TEXT_SCALE = "text_scale"
+        const val NAME = "player_name"
+        const val KEEP_AWAKE_SCOREKEEPER = "keep_screen_on_scorekeeper"
+        const val LANGUAGE = "app_language"
+        const val HIGHLIGHT = "highlight_color"
+        const val ONLINE_SERVER_URL = "online_server_url"
+        const val ONLINE_AUTH_TOKEN = "online_auth_token"
     }
 
-    val settings: Flow<Settings> = dataStore.data.map { prefs ->
+    val settings: Flow<Settings> = store.data.map { prefs ->
         Settings(
-            soundEnabled = prefs[Keys.SOUND] ?: true,
-            animationSpeed = prefs[Keys.SPEED] ?: 1.0f,
-            checkForUpdatesOnLaunch = prefs[Keys.UPDATE_ON_LAUNCH] ?: true,
-            textScale = (prefs[Keys.TEXT_SCALE] ?: 1.0f)
+            soundEnabled = prefs.getBoolean(Keys.SOUND) ?: true,
+            animationSpeed = prefs.getFloat(Keys.SPEED) ?: 1.0f,
+            checkForUpdatesOnLaunch = prefs.getBoolean(Keys.UPDATE_ON_LAUNCH) ?: true,
+            textScale = (prefs.getFloat(Keys.TEXT_SCALE) ?: 1.0f)
                 .coerceIn(Settings.MIN_TEXT_SCALE, Settings.MAX_TEXT_SCALE),
-            playerName = prefs[Keys.NAME] ?: "",
-            keepScreenOnInScorekeeper = prefs[Keys.KEEP_AWAKE_SCOREKEEPER] ?: true,
-            language = AppLanguage.fromTag(prefs[Keys.LANGUAGE]),
-            highlightColor = HighlightColor.fromTag(prefs[Keys.HIGHLIGHT]),
+            playerName = prefs.getString(Keys.NAME) ?: "",
+            keepScreenOnInScorekeeper = prefs.getBoolean(Keys.KEEP_AWAKE_SCOREKEEPER) ?: true,
+            language = AppLanguage.fromTag(prefs.getString(Keys.LANGUAGE)),
+            highlightColor = HighlightColor.fromTag(prefs.getString(Keys.HIGHLIGHT)),
+            onlineServerUrl = prefs.getString(Keys.ONLINE_SERVER_URL) ?: "",
+            onlineAuthToken = prefs.getString(Keys.ONLINE_AUTH_TOKEN) ?: "",
         )
     }
 
     suspend fun setSoundEnabled(enabled: Boolean) {
-        dataStore.edit { it[Keys.SOUND] = enabled }
+        store.edit { it.setBoolean(Keys.SOUND, enabled) }
     }
 
     suspend fun setAnimationSpeed(speed: Float) {
-        dataStore.edit {
-            it[Keys.SPEED] = speed.coerceIn(Settings.MIN_SPEED, Settings.MAX_SPEED)
+        store.edit {
+            it.setFloat(Keys.SPEED, speed.coerceIn(Settings.MIN_SPEED, Settings.MAX_SPEED))
         }
     }
 
     suspend fun setTextScale(scale: Float) {
-        dataStore.edit {
-            it[Keys.TEXT_SCALE] = scale.coerceIn(Settings.MIN_TEXT_SCALE, Settings.MAX_TEXT_SCALE)
+        store.edit {
+            it.setFloat(Keys.TEXT_SCALE, scale.coerceIn(Settings.MIN_TEXT_SCALE, Settings.MAX_TEXT_SCALE))
         }
     }
 
     suspend fun setCheckForUpdatesOnLaunch(enabled: Boolean) {
-        dataStore.edit { it[Keys.UPDATE_ON_LAUNCH] = enabled }
+        store.edit { it.setBoolean(Keys.UPDATE_ON_LAUNCH, enabled) }
     }
 
     suspend fun setKeepScreenOnInScorekeeper(enabled: Boolean) {
-        dataStore.edit { it[Keys.KEEP_AWAKE_SCOREKEEPER] = enabled }
+        store.edit { it.setBoolean(Keys.KEEP_AWAKE_SCOREKEEPER, enabled) }
     }
 
     suspend fun setLanguage(language: AppLanguage) {
-        dataStore.edit { it[Keys.LANGUAGE] = language.tag }
+        store.edit { it.setString(Keys.LANGUAGE, language.tag) }
     }
 
     suspend fun setHighlightColor(color: HighlightColor) {
-        dataStore.edit { it[Keys.HIGHLIGHT] = color.tag }
+        store.edit { it.setString(Keys.HIGHLIGHT, color.tag) }
     }
 
     /** Stores the name verbatim. The fallback belongs to [Settings.displayName]. */
     suspend fun setPlayerName(name: String) {
-        dataStore.edit { it[Keys.NAME] = name }
+        store.edit { it.setString(Keys.NAME, name) }
+    }
+
+    suspend fun setOnlineServerUrl(url: String) {
+        store.edit { it.setString(Keys.ONLINE_SERVER_URL, url.trim().trimEnd('/')) }
+    }
+
+    suspend fun setOnlineAuthToken(token: String) {
+        store.edit {
+            if (token.isEmpty()) it.remove(Keys.ONLINE_AUTH_TOKEN)
+            else it.setString(Keys.ONLINE_AUTH_TOKEN, token)
+        }
     }
 }

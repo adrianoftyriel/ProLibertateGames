@@ -1,13 +1,10 @@
 package org.prolibertate.games.score
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.prolibertate.games.platform.KeyValueStore
 
 /**
  * Keeps the score sheet across the app being left, backgrounded or killed.
@@ -16,11 +13,11 @@ import kotlinx.serialization.json.Json
  * worse than a pencil, so the sheet is written on every change and read back at
  * the top of the screen.
  */
-class ScorekeeperRepository(private val dataStore: DataStore<Preferences>) {
+class ScorekeeperRepository(private val store: KeyValueStore) {
 
     private object Keys {
-        val SHEET = stringPreferencesKey("sheet")
-        val RECENT_NAMES = stringPreferencesKey("recent_names")
+        const val SHEET = "sheet"
+        const val RECENT_NAMES = "recent_names"
     }
 
     // Unknown keys are ignored so a sheet written by a newer build can still be
@@ -31,15 +28,15 @@ class ScorekeeperRepository(private val dataStore: DataStore<Preferences>) {
         ignoreUnknownKeys = true
     }
 
-    val sheet: Flow<ScoreSheet> = dataStore.data.map { prefs ->
-        prefs[Keys.SHEET]
+    val sheet: Flow<ScoreSheet> = store.data.map { prefs ->
+        prefs.getString(Keys.SHEET)
             ?.let { stored -> runCatching { json.decodeFromString<ScoreSheet>(stored) }.getOrNull() }
             ?: ScoreSheet()
     }
 
     /** The names last used on a sheet, most recent first, for the rename dialog. */
-    val recentNames: Flow<List<String>> = dataStore.data.map { prefs ->
-        prefs[Keys.RECENT_NAMES]
+    val recentNames: Flow<List<String>> = store.data.map { prefs ->
+        prefs.getString(Keys.RECENT_NAMES)
             ?.let { stored ->
                 runCatching { json.decodeFromString<List<String>>(stored) }.getOrNull()
             }
@@ -47,15 +44,15 @@ class ScorekeeperRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun rememberName(name: String) {
-        dataStore.edit { prefs ->
-            val current = prefs[Keys.RECENT_NAMES]
+        store.edit { prefs ->
+            val current = prefs.getString(Keys.RECENT_NAMES)
                 ?.let { runCatching { json.decodeFromString<List<String>>(it) }.getOrNull() }
                 .orEmpty()
-            prefs[Keys.RECENT_NAMES] = json.encodeToString(RecentNames.with(current, name))
+            prefs.setString(Keys.RECENT_NAMES, json.encodeToString(RecentNames.with(current, name)))
         }
     }
 
     suspend fun save(sheet: ScoreSheet) {
-        dataStore.edit { it[Keys.SHEET] = json.encodeToString(sheet) }
+        store.edit { it.setString(Keys.SHEET, json.encodeToString(sheet)) }
     }
 }

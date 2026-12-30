@@ -1,0 +1,145 @@
+package org.prolibertate.games.server
+
+import java.io.File
+import java.sql.Connection
+import java.sql.DriverManager
+import java.sql.PreparedStatement
+
+/**
+ * Single-connection SQLite wrapper with WAL mode and serialized writes.
+ * SQLite handles tens of thousands of ops/sec cleanly when writes are serialized
+ * in-process via [withConnection].
+ */
+class Database(path: String) : AutoCloseable {
+    private val lock = Any()
+    private val conn: Connection
+
+    init {
+        if (path != ":memory:") {
+            File(path).absoluteFile.parentFile?.mkdirs()
+        }
+        Class.forName("org.sqlite.JDBC")
+        conn = DriverManager.getConnection("jdbc:sqlite:$path")
+        conn.createStatement().use { st ->
+            st.execute("PRAGMA journal_mode=WAL")
+            st.execute("PRAGMA foreign_keys=ON")
+            st.execute("PRAGMA busy_timeout=5000")
+            st.execute("PRAGMA synchronous=NORMAL")
+        }
+        migrate()
+    }
+
+    fun <T> withConnection(block: (Connection) -> T): T = synchronized(lock) {
+        block(conn)
+    }
+
+    fun <T> transaction(block: (Connection) -> T): T = synchronized(lock) {
+        val prev = conn.autoCommit
+        conn.autoCommit = false
+        try {
+            val result = block(conn)
+            conn.commit()
+            result
+        } catch (e: Throwable) {
+            runCatching { conn.rollback() }
+            throw e
+        } finally {
+            conn.autoCommit = prev
+        }
+    }
+
+    private fun migrate() = transaction { c ->
+        c.createStatement().use { st ->
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    id TEXT PRIMARY KEY,
+                    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    email TEXT,
+                    display_name TEXT NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'USER',
+                    disabled INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token_hash TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    expires_at INTEGER NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS invites (
+                    id TEXT PRIMARY KEY,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    label TEXT NOT NULL DEFAULT '',
+                    role TEXT NOT NULL DEFAULT 'USER',
+                    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+                    used_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+                    expires_at INTEGER NOT NULL,
+                    created_at INTEGER NOT NULL,
+                    used_at INTEGER
+                )
+                """.trimIndent(),
+            )
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS rooms (
+                    code TEXT PRIMARY KEY,
+                    kind TEXT NOT NULL DEFAULT 'GAME',
+                    game_id TEXT NOT NULL DEFAULT '',
+                    options_json TEXT NOT NULL DEFAULT '{}',
+                    ai_difficulty TEXT NOT NULL DEFAULT 'MEDIUM',
+                    seed INTEGER NOT NULL DEFAULT 0,
+                    host_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    status TEXT NOT NULL DEFAULT 'LOBBY',
+                    state_json TEXT,
+                    summary TEXT NOT NULL DEFAULT '',
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS room_seats (
+                    room_code TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+                    seat INTEGER NOT NULL,
+                    user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+                    display_name TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    team INTEGER NOT NULL,
+                    PRIMARY KEY (room_code, seat)
+                )
+                """.trimIndent(),
+            )
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS score_sheets (
+                    room_code TEXT PRIMARY KEY REFERENCES rooms(code) ON DELETE CASCADE,
+                    revision INTEGER NOT NULL DEFAULT 0,
+                    sheet_json TEXT NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+            st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)")
+            st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_room_seats_user ON room_seats(user_id)")
+            st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_rooms_status ON rooms(status, updated_at)")
+        }
+    }
+
+    override fun close() = synchronized(lock) {
+        runCatching { conn.close() }
+        Unit
+    }
+}
+
+internal inline fun <T> PreparedStatement.useExec(block: (PreparedStatement) -> T): T = use(block)

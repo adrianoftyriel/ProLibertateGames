@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class TransportKind(val label: String) {
     LAN("Wi-Fi"),
+    ONLINE("Online"),
 }
 
 /** What a host is hosting, so a phone looking for one sort is not shown the other. */
