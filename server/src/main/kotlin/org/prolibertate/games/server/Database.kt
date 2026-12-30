@@ -130,9 +130,39 @@ class Database(path: String) : AutoCloseable {
                 )
                 """.trimIndent(),
             )
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS mcp_tokens (
+                    id TEXT PRIMARY KEY,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    label TEXT NOT NULL DEFAULT '',
+                    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+                    created_at INTEGER NOT NULL,
+                    last_used_at INTEGER,
+                    revoked_at INTEGER
+                )
+                """.trimIndent(),
+            )
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS debug_snapshots (
+                    id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    game_id TEXT NOT NULL,
+                    note TEXT NOT NULL DEFAULT '',
+                    config_json TEXT NOT NULL,
+                    local_seat INTEGER NOT NULL DEFAULT 0,
+                    state_json TEXT NOT NULL,
+                    history_json TEXT NOT NULL DEFAULT '[]',
+                    summary TEXT NOT NULL DEFAULT '',
+                    created_at INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
             st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)")
             st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_room_seats_user ON room_seats(user_id)")
             st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_rooms_status ON rooms(status, updated_at)")
+            st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_debug_snapshots_created ON debug_snapshots(created_at)")
         }
     }
 

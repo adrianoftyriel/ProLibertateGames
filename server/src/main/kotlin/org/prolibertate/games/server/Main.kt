@@ -20,6 +20,7 @@ import io.ktor.server.request.host
 import io.ktor.server.request.path
 import io.ktor.server.request.port
 import io.ktor.server.request.receive
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondFile
 import io.ktor.server.response.respondRedirect
@@ -42,6 +43,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.prolibertate.games.mcp.AdminCreateMcpTokenRequest
+import org.prolibertate.games.mcp.DebugSnapshotUploadRequest
+import org.prolibertate.games.mcp.GameInspectorService
+import org.prolibertate.games.mcp.McpProtocolHandler
 import org.prolibertate.games.net.online.AcceptInviteRequest
 import org.prolibertate.games.net.online.AdminCreateInviteRequest
 import org.prolibertate.games.net.online.AdminCreateUserRequest
@@ -66,6 +71,7 @@ fun main() {
     val db = Database(config.dbPath)
     val auth = AuthService(db, config.sessionTtlDays)
     val rooms = RoomManager(db, config.finishedRoomTtlHours)
+    val snapshots = DebugSnapshotStore(db)
 
     val maintenanceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     maintenanceScope.launch {
@@ -84,7 +90,7 @@ fun main() {
     )
 
     embeddedServer(CIO, host = config.host, port = config.port) {
-        configurePlgServer(config, auth, rooms)
+        configurePlgServer(config, auth, rooms, snapshots)
     }.start(wait = true)
 }
 
@@ -92,7 +98,14 @@ fun Application.configurePlgServer(
     config: ServerConfig,
     auth: AuthService,
     rooms: RoomManager,
+    snapshots: DebugSnapshotStore? = null,
 ) {
+    val mcpService = GameInspectorService(ServerInspectionProvider(rooms, snapshots ?: DebugSnapshotStore(Database(":memory:"))))
+    val mcpHandler = McpProtocolHandler(
+        service = mcpService,
+        serverName = "pro-libertate-games",
+        serverVersion = "1.0.0",
+    )
     if (config.trustProxy) {
         install(XForwardedHeaders)
     }
@@ -110,6 +123,9 @@ fun Application.configurePlgServer(
         }
         exception<RoomException> { call, cause ->
             call.respond(HttpStatusCode.fromValue(cause.statusCode), ApiErrorResponse(cause.message ?: "Room error"))
+        }
+        exception<SnapshotException> { call, cause ->
+            call.respond(HttpStatusCode.fromValue(cause.statusCode), ApiErrorResponse(cause.message ?: "Snapshot error"))
         }
         exception<Throwable> { call, cause ->
             call.respond(
@@ -207,6 +223,40 @@ fun Application.configurePlgServer(
             }
         }
 
+        // MCP Streamable HTTP endpoint (read-only game inspector, Bearer token auth).
+        post("/mcp") {
+            val bearer = call.request.header(HttpHeaders.Authorization)
+                ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
+                ?.substring(7)
+                ?.trim()
+            if (!auth.authenticateMcpToken(bearer)) {
+                call.respondText(
+                    """{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"Invalid or missing MCP Bearer token"}}""",
+                    ContentType.Application.Json,
+                    HttpStatusCode.Unauthorized,
+                )
+                return@post
+            }
+            val body = call.receiveText()
+            val reply = mcpHandler.handleJson(body)
+            val status = HttpStatusCode.fromValue(reply.statusCode)
+            if (reply.body == null) {
+                call.respond(status)
+            } else {
+                call.respondText(reply.body!!, ContentType.Application.Json, status)
+            }
+        }
+        get("/mcp") {
+            call.respondText(
+                "MCP Streamable HTTP endpoint expects POST JSON-RPC requests.",
+                ContentType.Text.Plain,
+                HttpStatusCode.MethodNotAllowed,
+            )
+        }
+        delete("/mcp") {
+            call.respond(HttpStatusCode.NoContent)
+        }
+
         // REST API
         route("/api") {
             route("/auth") {
@@ -283,6 +333,49 @@ fun Application.configurePlgServer(
                 get("/rooms") {
                     call.requireAdmin()
                     call.respond(rooms.listAllRooms())
+                }
+                get("/mcp-tokens") {
+                    call.requireAdmin()
+                    call.respond(auth.listMcpTokens())
+                }
+                post("/mcp-tokens") {
+                    val admin = call.requireAdmin()
+                    val req = runCatching { call.receive<AdminCreateMcpTokenRequest>() }
+                        .getOrDefault(AdminCreateMcpTokenRequest())
+                    call.respond(HttpStatusCode.Created, auth.createMcpToken(req.label, admin.id, call.effectiveBaseUrl()))
+                }
+                delete("/mcp-tokens/{id}") {
+                    call.requireAdmin()
+                    val id = call.parameters["id"] ?: throw AuthException(400, "Missing token id.")
+                    auth.revokeMcpToken(id)
+                    call.respond(mapOf("ok" to true))
+                }
+                get("/snapshots") {
+                    call.requireAdmin()
+                    val store = snapshots ?: throw SnapshotException(503, "Snapshot store unavailable.")
+                    call.respond(store.list())
+                }
+            }
+
+            route("/debug/snapshots") {
+                get {
+                    val user = call.requireUser()
+                    val store = snapshots ?: throw SnapshotException(503, "Snapshot store unavailable.")
+                    val filter = if (user.role == UserRole.ADMIN) null else user.id
+                    call.respond(store.list(userIdFilter = filter))
+                }
+                post {
+                    val user = call.requireUser()
+                    val store = snapshots ?: throw SnapshotException(503, "Snapshot store unavailable.")
+                    val req = call.receive<DebugSnapshotUploadRequest>()
+                    call.respond(HttpStatusCode.Created, store.save(user, req))
+                }
+                delete("/{id}") {
+                    val user = call.requireUser()
+                    val store = snapshots ?: throw SnapshotException(503, "Snapshot store unavailable.")
+                    val id = call.parameters["id"] ?: throw SnapshotException(400, "Missing snapshot id.")
+                    store.delete(id, user, isAdmin = user.role == UserRole.ADMIN)
+                    call.respond(mapOf("ok" to true))
                 }
             }
 
@@ -369,7 +462,7 @@ fun Application.configurePlgServer(
                 default("index.html")
                 exclude { url ->
                     val p = url.path
-                    p.startsWith("/api/") || p.startsWith("/ws/") || p == "/admin" || p == "/invite"
+                    p.startsWith("/api/") || p.startsWith("/ws/") || p == "/admin" || p == "/invite" || p == "/mcp"
                 }
             }
             val indexFile = File(config.staticDir, "index.html")

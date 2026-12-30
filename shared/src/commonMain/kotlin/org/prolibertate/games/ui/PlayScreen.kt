@@ -135,6 +135,7 @@ import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.net.MatchSaver
 import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.PlayerKind
+import org.prolibertate.games.mcp.ActiveMatchRegistry
 import org.prolibertate.games.settings.Settings
 import org.prolibertate.games.ui.audio.LocalSoundPlayer
 import org.prolibertate.games.ui.audio.SoundCue
@@ -187,7 +188,16 @@ fun PlayScreen(
     // The same handle for every table this screen builds, so an End-game dialog
     // anywhere below can reach the table that is showing.
     val endHandle = remember(route) { EndGameHandle() }
-    CompositionLocalProvider(LocalEndGameHandle provides endHandle) {
+    var showDebugSnapshot by remember(route) { mutableStateOf(false) }
+    val snapshotAction: (() -> Unit)? = if (env.onlineClient.isConfigured()) {
+        { showDebugSnapshot = true }
+    } else {
+        null
+    }
+    CompositionLocalProvider(
+        LocalEndGameHandle provides endHandle,
+        LocalDebugSnapshotAction provides snapshotAction,
+    ) {
         when (route.gameId) {
             GameCatalog.EUCHRE -> {
                 val controller = remember(route) {
@@ -816,6 +826,9 @@ fun PlayScreen(
 
             else -> Text(stringResource(Str.shell_not_playable))
         }
+        if (showDebugSnapshot) {
+            DebugSnapshotDialog(env = env, onDismiss = { showDebugSnapshot = false })
+        }
     }
 }
 
@@ -915,10 +928,15 @@ private fun <S : Any, M : Any> StartMatch(
         }
     }
     DisposableEffect(controller) {
+        val matchId = route.onlineRoomCode?.let { "room:$it" } ?: "active:${route.gameId}"
+        ActiveMatchRegistry.register(matchId) {
+            controller.inspectSnapshot(id = "active", onlineRoomCode = route.onlineRoomCode)
+        }
         if (route.onlineRoomCode == null) {
             env.lobby.rebinder = controller
         }
         onDispose {
+            ActiveMatchRegistry.clear(matchId)
             if (route.onlineRoomCode == null) {
                 env.lobby.rebinder = null
             } else {

@@ -36,6 +36,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.prolibertate.games.game.engine.AiDifficulty
+import org.prolibertate.games.mcp.DebugSnapshotSummary
+import org.prolibertate.games.mcp.DebugSnapshotUploadRequest
 import org.prolibertate.games.net.Bye
 import org.prolibertate.games.net.Connection
 import org.prolibertate.games.net.NetMessage
@@ -173,6 +175,15 @@ class OnlineClient(
             attachAuth()
             contentType(ContentType.Application.Json)
             setBody(CreateScoreRoomRequest(title = title))
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
+    suspend fun uploadDebugSnapshot(request: DebugSnapshotUploadRequest): DebugSnapshotSummary {
+        val body = http.post("${resolveHttpBase()}/api/debug/snapshots") {
+            attachAuth()
+            contentType(ContentType.Application.Json)
+            setBody(request)
         }.requireOk()
         return onlineJson.decodeFromString(body)
     }

@@ -154,13 +154,23 @@ private fun buildAppEnv(
     val yahtzeeStatsDs = createDataStore(File(dsDir, "yahtzee_stats.preferences_pb"), scope)
     val scoreLan = DesktopLanTransport()
     val settingsRepo = SettingsRepository(settingsDs)
+    val saves = SavedGameStore(File(dataDir, "saved-games"))
+    val mcpServer = if (withAudio) DesktopMcpServer(saves) else null
     var cachedServerUrl = ""
     var cachedAuthToken = ""
     scope.launch {
         settingsRepo.settings.collect { s ->
             cachedServerUrl = s.onlineServerUrl
             cachedAuthToken = s.onlineAuthToken
+            mcpServer?.configure(
+                enabled = s.mcpServerEnabled,
+                port = s.mcpServerPort,
+                token = s.mcpAuthToken,
+            )
         }
+    }
+    if (mcpServer != null) {
+        Runtime.getRuntime().addShutdownHook(Thread { runCatching { mcpServer.stop() } })
     }
     val onlineClient = OnlineClient(
         baseUrlProvider = { cachedServerUrl },
@@ -179,10 +189,13 @@ private fun buildAppEnv(
             deviceId = peerId,
         ),
         peerId = peerId,
-        saves = SavedGameStore(File(dataDir, "saved-games")),
+        saves = saves,
         yahtzeeStats = YahtzeeStatsRepository(yahtzeeStatsDs),
         soundPlayer = if (withAudio) DesktopSoundPlayer() else NoOpSoundPlayer,
         onlineClient = onlineClient,
+        supportsLocalMcp = mcpServer != null,
+        mcpTokenGenerator = { DesktopMcpServer.generateToken() },
+        mcpServerStatus = mcpServer?.status ?: kotlinx.coroutines.flow.MutableStateFlow("Stopped"),
     )
 }
 

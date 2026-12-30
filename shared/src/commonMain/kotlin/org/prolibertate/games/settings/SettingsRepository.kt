@@ -36,6 +36,12 @@ data class Settings(
     val onlineServerUrl: String = "",
     /** Saved bearer token for native-app online sessions (unused on web cookies). */
     val onlineAuthToken: String = "",
+    /** Desktop-only: enables the opt-in local loopback MCP server (`127.0.0.1`). */
+    val mcpServerEnabled: Boolean = false,
+    /** Desktop-only: TCP port for the local loopback MCP server. */
+    val mcpServerPort: Int = DEFAULT_MCP_PORT,
+    /** Desktop-only: Bearer token required by the local loopback MCP server. */
+    val mcpAuthToken: String = "",
 ) {
     /**
      * The name other players actually see. This is where the default lives, so
@@ -54,6 +60,9 @@ data class Settings(
         const val MIN_TEXT_SCALE = 0.8f
         const val MAX_TEXT_SCALE = 1.6f
         const val DEFAULT_PLAYER_NAME = "Player"
+        const val DEFAULT_MCP_PORT = 48177
+        const val MIN_MCP_PORT = 1024
+        const val MAX_MCP_PORT = 65535
 
         /** The fallback name, in the app's language once the UI has installed one. */
         private fun defaultPlayerName(): String =
@@ -74,6 +83,9 @@ class SettingsRepository(private val store: KeyValueStore) {
         const val HIGHLIGHT = "highlight_color"
         const val ONLINE_SERVER_URL = "online_server_url"
         const val ONLINE_AUTH_TOKEN = "online_auth_token"
+        const val MCP_ENABLED = "mcp_server_enabled"
+        const val MCP_PORT = "mcp_server_port"
+        const val MCP_TOKEN = "mcp_auth_token"
     }
 
     val settings: Flow<Settings> = store.data.map { prefs ->
@@ -89,6 +101,10 @@ class SettingsRepository(private val store: KeyValueStore) {
             highlightColor = HighlightColor.fromTag(prefs.getString(Keys.HIGHLIGHT)),
             onlineServerUrl = prefs.getString(Keys.ONLINE_SERVER_URL) ?: "",
             onlineAuthToken = prefs.getString(Keys.ONLINE_AUTH_TOKEN) ?: "",
+            mcpServerEnabled = prefs.getBoolean(Keys.MCP_ENABLED) ?: false,
+            mcpServerPort = (prefs.getString(Keys.MCP_PORT)?.toIntOrNull() ?: Settings.DEFAULT_MCP_PORT)
+                .coerceIn(Settings.MIN_MCP_PORT, Settings.MAX_MCP_PORT),
+            mcpAuthToken = prefs.getString(Keys.MCP_TOKEN) ?: "",
         )
     }
 
@@ -137,6 +153,21 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.edit {
             if (token.isEmpty()) it.remove(Keys.ONLINE_AUTH_TOKEN)
             else it.setString(Keys.ONLINE_AUTH_TOKEN, token)
+        }
+    }
+
+    suspend fun setMcpServerEnabled(enabled: Boolean) {
+        store.edit { it.setBoolean(Keys.MCP_ENABLED, enabled) }
+    }
+
+    suspend fun setMcpServerPort(port: Int) {
+        store.edit { it.setString(Keys.MCP_PORT, port.coerceIn(Settings.MIN_MCP_PORT, Settings.MAX_MCP_PORT).toString()) }
+    }
+
+    suspend fun setMcpAuthToken(token: String) {
+        store.edit {
+            if (token.isEmpty()) it.remove(Keys.MCP_TOKEN)
+            else it.setString(Keys.MCP_TOKEN, token)
         }
     }
 }
