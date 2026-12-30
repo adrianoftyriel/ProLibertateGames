@@ -226,12 +226,12 @@ fun TartanBackground(
 }
 
 /**
- * Slim Wallace tartan trim strip with a gold hairline rule along its bottom edge.
+ * Full Wallace tartan ribbon with gold hairline rules along its top and bottom edges.
  */
 @Composable
 fun TartanAccentBar(
     modifier: Modifier = Modifier,
-    height: Dp = 6.dp,
+    height: Dp = 32.dp,
 ) {
     Box(
         modifier = modifier
@@ -241,9 +241,17 @@ fun TartanAccentBar(
     ) {
         TartanBackground(
             modifier = Modifier.fillMaxSize(),
-            threadWidth = 0.75.dp,
+            threadWidth = 0.28.dp,
             rotationDegrees = 45f,
         )
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .align(Alignment.TopCenter),
+        ) {
+            drawRect(color = WallaceGold.copy(alpha = 0.85f))
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
