@@ -937,7 +937,7 @@ fun ScreenScaffold(
                     ),
                     actions = { actions() },
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                TartanAccentBar()
             }
         }
     ) { padding ->
