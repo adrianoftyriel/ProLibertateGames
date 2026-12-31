@@ -32,7 +32,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # Full history: GitHub refuses a push from a shallow clone.
           fetch-depth: 0
@@ -79,17 +79,17 @@ jobs:
       PLG_CHANNEL: ${{ github.ref == 'refs/heads/dev' && 'dev' || '' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
 
       - name: Install desktop packaging tools
         run: |
@@ -98,7 +98,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends mingw-w64 zip unzip
 
       - name: Cache desktop packaging toolchain
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/plg-packaging
           key: plg-packaging-v1-temurin17-winx64-appimagetool
@@ -152,7 +152,7 @@ jobs:
           echo "windows=$windows_dest" >> "$GITHUB_OUTPUT"
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ProLibertateGames-build
           path: staged-out/
@@ -161,7 +161,7 @@ jobs:
 
       - name: Upload JVM crash logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ProLibertateGames-jvm-crash
           path: |
@@ -172,7 +172,7 @@ jobs:
 
       - name: Upload lint and test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ProLibertateGames-reports
           path: |
@@ -185,22 +185,24 @@ jobs:
     name: Build iOS app
     if: ${{ startsWith(github.server_url, 'https://github.com') }}
     runs-on: macos-latest
+    permissions:
+      contents: write
     timeout-minutes: 90
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
 
       - name: Cache Kotlin/Native toolchain
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('build.gradle.kts') }}
@@ -250,7 +252,7 @@ jobs:
         run: .github/scripts/package-ios.sh "${{ steps.version.outputs.version }}" "${{ steps.version.outputs.channel }}" "${{ github.repository }}" build/ios/ProLibertateGames.app ios-out
 
       - name: Upload the .ipa
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ProLibertateGames-ios
           path: ios-out/
@@ -273,10 +275,10 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Download Android and desktop packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ProLibertateGames-build
           path: staged
@@ -302,8 +304,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@3 pages project create plg --production-branch main || true
-          npx --yes wrangler@3 pages deploy pages-out --project-name plg --branch main --commit-dirty=true
+          npx --yes wrangler@3.114.17 pages project create plg --production-branch main || true
+          npx --yes wrangler@3.114.17 pages deploy pages-out --project-name plg --branch main --commit-dirty=true
 
   sync-gitea:
     name: Sync Android & desktop packages to Gitea
@@ -315,10 +317,10 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Download Android and desktop packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ProLibertateGames-build
           path: staged
@@ -344,10 +346,10 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Download the iOS package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ProLibertateGames-ios
           path: staged-ios

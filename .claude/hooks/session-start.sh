@@ -10,7 +10,8 @@
 set -uo pipefail
 
 RTK_VERSION="v0.45.0"
-INSTALLER="https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh"
+RTK_COMMIT="b34be37caf3796b69a50952a28e60e32b5daad43"
+INSTALLER="https://raw.githubusercontent.com/rtk-ai/rtk/${RTK_COMMIT}/install.sh"
 
 export PATH="$HOME/.local/bin:$PATH"
 
