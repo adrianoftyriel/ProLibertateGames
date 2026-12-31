@@ -290,10 +290,14 @@ class RoomManager(
         optionsJson: String,
         aiDifficulty: AiDifficulty,
     ): RoomSummary {
+        if (optionsJson.length > MAX_OPTIONS_BYTES) {
+            throw RoomException(413, "Game options exceed ${MAX_OPTIONS_BYTES / 1024} KB limit.")
+        }
         val registered = GameRegistry.byId(gameId)
             ?: throw RoomException(400, "Unknown or unsupported game: $gameId")
         val descriptor = GameCatalog.byId(gameId)
             ?: throw RoomException(400, "Unknown game: $gameId")
+        enforceOpenRoomLimit(host.id)
         val seatCount = GameRegistry.seatCountFor(gameId, optionsJson)
             .coerceIn(descriptor.minPlayers, descriptor.maxPlayers)
         val now = System.currentTimeMillis()
@@ -345,6 +349,7 @@ class RoomManager(
     }
 
     fun createScoreRoom(host: AuthUser, title: String): RoomSummary {
+        enforceOpenRoomLimit(host.id)
         val now = System.currentTimeMillis()
         val code = newUniqueCode()
         val initialSheet = ScoreSheet()
@@ -582,6 +587,9 @@ class RoomManager(
             if (row.status != RoomStatus.LOBBY) {
                 throw RoomException(409, "Game settings can only be changed before the game starts.")
             }
+            if ((req.optionsJson?.length ?: 0) > MAX_OPTIONS_BYTES) {
+                throw RoomException(413, "Game options exceed ${MAX_OPTIONS_BYTES / 1024} KB limit.")
+            }
 
             val newGameId = req.gameId?.trim()?.takeIf { it.isNotEmpty() } ?: row.gameId
             val registered = GameRegistry.byId(newGameId)
@@ -737,9 +745,14 @@ class RoomManager(
             }
         }
         live.attach(user, conn)
+        val msgTimestamps = ArrayDeque<Long>()
         try {
             for (frame in session.incoming) {
                 if (frame !is Frame.Text) continue
+                if (!allowWsMessage(msgTimestamps)) {
+                    conn.send(Rejected("rate-limit"))
+                    continue
+                }
                 val text = frame.data.decodeToString()
                 val msg = runCatching { protocolJson.decodeFromString<NetMessage>(text) }.getOrNull() ?: continue
                 conn.emitIncoming(msg)
@@ -790,9 +803,14 @@ class RoomManager(
             }
         }
         live.attach(conn)
+        val msgTimestamps = ArrayDeque<Long>()
         try {
             for (frame in session.incoming) {
                 if (frame !is Frame.Text) continue
+                if (!allowWsMessage(msgTimestamps)) {
+                    conn.send(Rejected("rate-limit"))
+                    continue
+                }
                 val text = frame.data.decodeToString()
                 val msg = runCatching { protocolJson.decodeFromString<NetMessage>(text) }.getOrNull() ?: continue
                 when (msg) {
@@ -811,12 +829,21 @@ class RoomManager(
     }
 
     fun pruneOldFinishedRooms() {
-        val cutoff = System.currentTimeMillis() - finishedRoomTtlHours * 3_600_000L
+        val now = System.currentTimeMillis()
+        val finishedCutoff = now - finishedRoomTtlHours * 3_600_000L
+        val idleCutoff = now - IDLE_ROOM_TTL_MS
         db.withConnection { c ->
             val expired = c.prepareStatement(
-                "SELECT code FROM rooms WHERE status = 'FINISHED' AND updated_at < ?",
+                """
+                SELECT code FROM rooms
+                WHERE (status = 'FINISHED' AND updated_at < ?)
+                   OR (status = 'LOBBY' AND updated_at < ?)
+                   OR (kind = 'SCOREKEEPER' AND updated_at < ?)
+                """.trimIndent(),
             ).use { ps ->
-                ps.setLong(1, cutoff)
+                ps.setLong(1, finishedCutoff)
+                ps.setLong(2, idleCutoff)
+                ps.setLong(3, idleCutoff)
                 ps.executeQuery().use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
             }
             for (code in expired) {
@@ -827,6 +854,30 @@ class RoomManager(
                 }
             }
         }
+    }
+
+    private fun enforceOpenRoomLimit(userId: String) {
+        val openCount = db.withConnection { c ->
+            c.prepareStatement(
+                "SELECT COUNT(*) FROM rooms WHERE host_user_id = ? AND status != 'FINISHED'",
+            ).use { ps ->
+                ps.setString(1, userId)
+                ps.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+            }
+        }
+        if (openCount >= MAX_ROOMS_PER_USER) {
+            throw RoomException(429, "You already have $MAX_ROOMS_PER_USER open rooms. Close one before creating another.")
+        }
+    }
+
+    private fun allowWsMessage(timestamps: ArrayDeque<Long>): Boolean {
+        val now = System.currentTimeMillis()
+        while (timestamps.isNotEmpty() && now - timestamps.first() > 1_000L) {
+            timestamps.removeFirst()
+        }
+        if (timestamps.size >= MAX_WS_MSGS_PER_SECOND) return false
+        timestamps.addLast(now)
+        return true
     }
 
     fun shutdown() {
@@ -1223,11 +1274,18 @@ class RoomManager(
         }
 
         suspend fun applyEdit(sender: ServerSocketConnection, edit: SheetEdit) = mutex.withLock {
-            val next = runCatching { edit.op.applyTo(sheet) }.getOrNull()
-            if (next == null) {
+            val rawNext = runCatching { edit.op.applyTo(sheet) }.getOrNull()
+            if (rawNext == null) {
                 sender.send(Rejected("invalid-sheet-op"))
                 return
             }
+            if (rawNext.players.size > MAX_SHEET_PLAYERS || rawNext.rounds.size > MAX_SHEET_ROUNDS) {
+                sender.send(Rejected("sheet-limit-exceeded"))
+                return
+            }
+            val next = rawNext.copy(
+                players = rawNext.players.map { it.copy(name = it.name.take(MAX_SHEET_NAME_LEN)) },
+            )
             sheet = next
             revision++
             val snapshot = sheet
@@ -1262,5 +1320,15 @@ class RoomManager(
             clients.values.forEach { it.close() }
             clients.clear()
         }
+    }
+
+    companion object {
+        private const val MAX_ROOMS_PER_USER = 10
+        private const val MAX_OPTIONS_BYTES = 8 * 1024
+        private const val MAX_WS_MSGS_PER_SECOND = 30
+        private const val MAX_SHEET_PLAYERS = 24
+        private const val MAX_SHEET_ROUNDS = 500
+        private const val MAX_SHEET_NAME_LEN = 40
+        private const val IDLE_ROOM_TTL_MS = 7L * 86_400_000L
     }
 }
