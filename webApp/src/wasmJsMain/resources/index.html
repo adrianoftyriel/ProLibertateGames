@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pro Libertate Games</title>
+  <link rel="preload" href="/ProLibertateGames-webApp-wasm-js.wasm" as="fetch" crossorigin>
   <style>
     html, body {
       margin: 0;
@@ -50,12 +51,36 @@
     <p id="loading-msg">Loading games…</p>
   </div>
   <script>
-    window.addEventListener("error", function () {
+    (function () {
       var msg = document.getElementById("loading-msg");
-      if (msg && typeof WebAssembly !== "undefined") {
-        msg.textContent = "Your browser may need an update to run WebAssembly GC (Chrome/Edge 119+, Firefox 120+, Safari 18.2+).";
+      var started = Date.now();
+      var failed = false;
+      var timer = setInterval(function () {
+        if (!document.getElementById("loading") || failed) {
+          clearInterval(timer);
+          return;
+        }
+        var secs = Math.floor((Date.now() - started) / 1000);
+        if (msg && secs >= 3) {
+          msg.textContent = "Loading game engine (" + secs + "s)… first visit downloads ~6.5 MB.";
+        }
+      }, 1000);
+      function showError(detail) {
+        failed = true;
+        clearInterval(timer);
+        if (!msg) return;
+        msg.textContent = "Failed to load: " + detail;
       }
-    });
+      window.addEventListener("error", function (ev) {
+        var detail = (ev && ev.message) || "Your browser may need an update to run WebAssembly GC (Chrome/Edge 119+, Firefox 120+, Safari 18.2+).";
+        showError(detail);
+      });
+      window.addEventListener("unhandledrejection", function (ev) {
+        var reason = ev && ev.reason;
+        var detail = (reason && (reason.message || String(reason))) || "Unhandled loading error";
+        showError(detail);
+      });
+    })();
   </script>
   <script src="/plgWebApp.js"></script>
 </body>
