@@ -9,10 +9,10 @@ import platform.Foundation.NSLocale
 import platform.Foundation.NSRecursiveLock
 import platform.Foundation.NSUUID
 import platform.Foundation.preferredLanguages
+import platform.Foundation.timeIntervalSince1970
 
 actual fun generateSecureToken(): String =
     (NSUUID().UUIDString + NSUUID().UUIDString).replace("-", "").lowercase()
-import platform.Foundation.timeIntervalSince1970
 
 actual fun currentTimeMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
 
