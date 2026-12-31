@@ -121,7 +121,7 @@ fun LobbyScreen(
         val seat = if (route.hosting) {
             0
         } else {
-            seatForDevice(config, env.peerId)
+            state.mySeat ?: seatForDevice(config, env.peerId)
         }
         env.lobby.clearStarted()
         onStart(config, route.hosting, seat)
@@ -508,7 +508,7 @@ private fun JoiningBody(
         val teamBased = state.gameId?.let { GameCatalog.byId(it)?.teamBased } == true
         Text(stringResource(Str.lobby_seats), fontWeight = FontWeight.Bold)
         state.seats.forEach { slot ->
-            val isSelf = slot.deviceId == env.peerId
+            val isSelf = if (state.mySeat != null) slot.seat == state.mySeat else slot.deviceId == env.peerId
             val (roleIcon, badgeBg, badgeFg) = when {
                 slot.seat == 0 -> Triple(
                     Res.drawable.ic_ui_crown,

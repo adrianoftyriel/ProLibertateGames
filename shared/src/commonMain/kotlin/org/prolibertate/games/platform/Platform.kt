@@ -15,6 +15,9 @@ expect val IoDispatcher: CoroutineDispatcher
  */
 expect fun systemLanguageTag(): String
 
+/** Generates a cryptographically strong random hex token (256 bits). */
+expect fun generateSecureToken(): String
+
 /**
  * A mutual-exclusion lock that the thread holding it may take again, as
  * `synchronized` allows on the JVM. Held only for short, non-suspending work.
