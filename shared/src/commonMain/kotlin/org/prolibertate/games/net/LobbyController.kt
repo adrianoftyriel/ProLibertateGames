@@ -384,6 +384,8 @@ class LobbyController(
             joinedHost = host
             joinedName = displayName
             joinedPeerId = peerId
+            joinedRejoinToken = null
+            _state.value = _state.value.copy(mySeat = null)
             val connection = dial(host) ?: return@launch
             attachClientLink(connection)
         }

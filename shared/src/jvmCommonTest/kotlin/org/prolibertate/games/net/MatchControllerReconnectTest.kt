@@ -101,4 +101,61 @@ class MatchControllerReconnectTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun rebindPeerDuringAiThinkDelayDoesNotStallAiTurn() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val config = TableConfig(
+                gameId = GameCatalog.CHECKERS,
+                seats = listOf(
+                    PlayerSlot(0, "Host", PlayerKind.HUMAN_REMOTE, 0, peerId = "p0-old"),
+                    PlayerSlot(1, "Bot", PlayerKind.AI, 1),
+                ),
+                optionsJson = "{}",
+                seed = 123L,
+            )
+            val controller = MatchController<CheckersState, CheckersMove>(
+                rules = CheckersRules,
+                ai = CheckersAi(AiProfiles(config)),
+                config = config,
+                scope = scope,
+                role = MatchController.Role.HOST,
+                localSeats = emptySet(),
+                primarySeat = 0,
+                aiThinkingMillis = { 400L },
+            )
+            val c0Old = FakeConnection("p0-old")
+            controller.startAsHost(listOf(c0Old))
+            repeat(50) {
+                if (controller.state.value != null) return@repeat
+                delay(20)
+            }
+
+            // Human seat 0 makes a move; AI seat 1 starts its 400ms think delay on host scope.
+            val startState = controller.state.value!!
+            val firstMove = CheckersRules.legalMoves(startState, 0).first()
+            c0Old.emitFromClient(MoveIntent(CheckersRules.encodeMove(firstMove)))
+            delay(100)
+
+            // Reconnect seat 0 mid-AI-think (cancels p0-old reader job; must NOT cancel idleJob!).
+            val c0New = FakeConnection("p0-new")
+            controller.rebindPeer(0, c0New)
+
+            // Wait for AI turn to finish and publish back to seat 0.
+            var advancedToHuman = false
+            repeat(40) {
+                val st = controller.state.value
+                if (st != null && CheckersRules.currentSeat(st) == 0 && st != startState) {
+                    advancedToHuman = true
+                    return@repeat
+                }
+                delay(50)
+            }
+            assertTrue("AI turn must complete even when seat 0 reconnects during AI think delay", advancedToHuman)
+            controller.close()
+        } finally {
+            scope.cancel()
+        }
+    }
 }

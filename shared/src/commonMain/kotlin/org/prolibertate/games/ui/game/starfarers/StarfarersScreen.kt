@@ -1,5 +1,6 @@
 package org.prolibertate.games.ui.game.starfarers
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -169,7 +173,19 @@ fun StarfarersScreen(
                     }
                 },
             ) {
-                Text(if (tutorialEnabled) "$guideLabel ●" else guideLabel, maxLines = 1)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(guideLabel, maxLines = 1)
+                    if (tutorialEnabled) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .background(LocalContentColor.current, CircleShape),
+                        )
+                    }
+                }
             }
             TextButton(contentPadding = compactBtnPadding, onClick = { showLegend = true }) {
                 Text("Legend", maxLines = 1)

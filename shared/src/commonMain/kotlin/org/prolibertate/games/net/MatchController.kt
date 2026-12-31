@@ -209,6 +209,8 @@ class MatchController<S : Any, M : Any>(
      * collector behind for the rest of the game.
      */
     private val peerJobs = mutableMapOf<String, Job>()
+    private val idleLock = PlatformLock()
+    private var idleJob: Job? = null
     private var hostLink: Connection? = null
     private var hostLinkJob: Job? = null
 
@@ -378,7 +380,10 @@ class MatchController<S : Any, M : Any>(
         if (seatPeers.values.filterNotNull().all { peers[it]?.isOpen == true }) {
             clearAbandoned()
         }
-        scope.launch { sendStateTo(connection) }
+        scope.launch {
+            sendStateTo(connection)
+            scheduleDriveIdleSeats()
+        }
     }
 
     /**
@@ -481,7 +486,22 @@ class MatchController<S : Any, M : Any>(
             )
             publish()
         }
-        driveIdleSeats()
+        scheduleDriveIdleSeats()
+    }
+
+    /**
+     * Runs [driveIdleSeats] on the controller's own [scope] rather than inside a
+     * peer's reader job, so [rebindPeer] cancelling a stale socket reader never
+     * kills an in-flight AI turn or idle advance.
+     */
+    private fun scheduleDriveIdleSeats() {
+        if (role != Role.HOST) return
+        idleLock.withLock {
+            if (idleJob?.isActive == true) return
+            idleJob = scope.launch {
+                driveIdleSeats()
+            }
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -648,7 +668,7 @@ class MatchController<S : Any, M : Any>(
         if (role != Role.HOST) return
         scope.launch {
             lock.withLock { released = true }
-            driveIdleSeats()
+            scheduleDriveIdleSeats()
         }
     }
 
@@ -662,6 +682,10 @@ class MatchController<S : Any, M : Any>(
      * [StreamConnection.close], which this leans on to not block.
      */
     fun close() {
+        idleLock.withLock {
+            idleJob?.cancel()
+            idleJob = null
+        }
         peerJobs.values.forEach { it.cancel() }
         peerJobs.clear()
         peers.values.forEach { runCatching { it.close() } }
