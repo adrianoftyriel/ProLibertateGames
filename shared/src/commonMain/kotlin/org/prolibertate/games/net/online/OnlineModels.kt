@@ -100,6 +100,7 @@ data class RoomSeatDto(
     val isAi: Boolean,
     val isHost: Boolean = false,
     val online: Boolean = false,
+    val ready: Boolean = false,
 )
 
 @Serializable
@@ -124,6 +125,18 @@ data class CreateRoomRequest(
     val gameId: String,
     val optionsJson: String = "{}",
     val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
+)
+
+@Serializable
+data class UpdateRoomRequest(
+    val gameId: String? = null,
+    val optionsJson: String? = null,
+    val aiDifficulty: AiDifficulty? = null,
+)
+
+@Serializable
+data class SetRoomReadyRequest(
+    val ready: Boolean,
 )
 
 @Serializable

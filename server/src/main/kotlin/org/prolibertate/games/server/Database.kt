@@ -200,6 +200,14 @@ class Database(path: String) : AutoCloseable {
             if ("totp_last_step" !in userCols) {
                 st.executeUpdate("ALTER TABLE users ADD COLUMN totp_last_step INTEGER")
             }
+
+            // Additive ready flag on room_seats for lobby ready-check.
+            val seatCols = st.executeQuery("PRAGMA table_info(room_seats)").use { rs ->
+                buildSet { while (rs.next()) add(rs.getString("name")) }
+            }
+            if ("ready" !in seatCols) {
+                st.executeUpdate("ALTER TABLE room_seats ADD COLUMN ready INTEGER NOT NULL DEFAULT 0")
+            }
         }
     }
 

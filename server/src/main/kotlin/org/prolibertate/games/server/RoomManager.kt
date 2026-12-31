@@ -45,6 +45,7 @@ import org.prolibertate.games.net.online.RoomKind
 import org.prolibertate.games.net.online.RoomSeatDto
 import org.prolibertate.games.net.online.RoomStatus
 import org.prolibertate.games.net.online.RoomSummary
+import org.prolibertate.games.net.online.UpdateRoomRequest
 import org.prolibertate.games.net.online.normalizeRoomCode
 import org.prolibertate.games.net.protocolJson
 import org.prolibertate.games.score.ScoreSheet
@@ -378,9 +379,154 @@ class RoomManager(
         if (row.status == RoomStatus.PLAYING) return getRoom(code, user.id)
         if (row.status == RoomStatus.FINISHED) throw RoomException(409, "This game is already finished.")
 
+        val seats = db.withConnection { c -> loadSeats(c, code) }
+        val unready = seats.filter { !it.isAi && !it.ready }
+        if (unready.isNotEmpty()) {
+            val names = unready.joinToString(", ") { it.name }
+            throw RoomException(409, "All players must be ready before starting (waiting on: $names).")
+        }
+
         val live = getOrCreateLiveRoom(code) as? LiveGameRoom
             ?: throw RoomException(500, "Could not start room.")
         live.startMatch(restoreState = null)
+        return getRoom(code, user.id)
+    }
+
+    suspend fun setSeatReady(codeRaw: String, user: AuthUser, ready: Boolean): RoomSummary {
+        val code = normalizeRoomCode(codeRaw)
+        val now = System.currentTimeMillis()
+        db.transaction { c ->
+            val row = loadRoomRow(c, code) ?: throw RoomException(404, "Room not found.")
+            if (row.kind != RoomKind.GAME) throw RoomException(400, "Scorekeeper rooms do not use ready checks.")
+            if (row.status != RoomStatus.LOBBY) throw RoomException(409, "Game is already in progress.")
+            val updated = c.prepareStatement(
+                "UPDATE room_seats SET ready = ? WHERE room_code = ? AND user_id = ?",
+            ).use { ps ->
+                ps.setInt(1, if (ready) 1 else 0)
+                ps.setString(2, code)
+                ps.setString(3, user.id)
+                ps.executeUpdate()
+            }
+            if (updated == 0) throw RoomException(403, "You are not seated in this room.")
+            c.prepareStatement("UPDATE rooms SET updated_at = ? WHERE code = ?").use { ps ->
+                ps.setLong(1, now)
+                ps.setString(2, code)
+                ps.executeUpdate()
+            }
+        }
+        (getOrCreateLiveRoom(code) as? LiveGameRoom)?.broadcastLobby()
+        return getRoom(code, user.id)
+    }
+
+    suspend fun updateGameRoom(
+        codeRaw: String,
+        user: AuthUser,
+        req: UpdateRoomRequest,
+        isAdmin: Boolean = false,
+    ): RoomSummary {
+        val code = normalizeRoomCode(codeRaw)
+        val now = System.currentTimeMillis()
+        db.transaction { c ->
+            val row = loadRoomRow(c, code) ?: throw RoomException(404, "Room not found.")
+            if (row.kind != RoomKind.GAME) throw RoomException(400, "Cannot configure a Scorekeeper room.")
+            if (!isAdmin && row.hostUserId != user.id) {
+                throw RoomException(403, "Only the host can change room settings.")
+            }
+            if (row.status != RoomStatus.LOBBY) {
+                throw RoomException(409, "Game settings can only be changed before the game starts.")
+            }
+
+            val newGameId = req.gameId?.trim()?.takeIf { it.isNotEmpty() } ?: row.gameId
+            val registered = GameRegistry.byId(newGameId)
+                ?: throw RoomException(400, "Unknown or unsupported game: $newGameId")
+            val descriptor = GameCatalog.byId(newGameId)
+                ?: throw RoomException(400, "Unknown game: $newGameId")
+            val newOptionsJson = req.optionsJson?.takeIf { it.isNotBlank() } ?: if (newGameId != row.gameId) "{}" else row.optionsJson
+            val newAiDifficulty = req.aiDifficulty ?: row.aiDifficulty
+
+            val targetSeatCount = GameRegistry.seatCountFor(newGameId, newOptionsJson)
+                .coerceIn(descriptor.minPlayers, descriptor.maxPlayers)
+            val existingSeats = loadSeats(c, code)
+            val humanSeats = existingSeats.filter { !it.isAi && it.userId != null }.sortedBy { it.seat }
+            if (humanSeats.size > targetSeatCount) {
+                throw RoomException(
+                    409,
+                    "${descriptor.title} supports at most $targetSeatCount players with these settings, but ${humanSeats.size} players are seated.",
+                )
+            }
+
+            c.prepareStatement(
+                "UPDATE rooms SET game_id = ?, options_json = ?, ai_difficulty = ?, seed = ?, updated_at = ? WHERE code = ?",
+            ).use { ps ->
+                ps.setString(1, registered.id)
+                ps.setString(2, newOptionsJson)
+                ps.setString(3, newAiDifficulty.name)
+                ps.setLong(4, random.nextLong())
+                ps.setLong(5, now)
+                ps.setString(6, code)
+                ps.executeUpdate()
+            }
+
+            c.prepareStatement("DELETE FROM room_seats WHERE room_code = ?").use { ps ->
+                ps.setString(1, code)
+                ps.executeUpdate()
+            }
+            c.prepareStatement(
+                "INSERT INTO room_seats(room_code, seat, user_id, display_name, kind, team, ready) VALUES(?,?,?,?,?,?,0)",
+            ).use { ps ->
+                for (seat in 0 until targetSeatCount) {
+                    val human = humanSeats.getOrNull(seat)
+                    val team = GameRegistry.teamForSeat(registered.id, seat, targetSeatCount)
+                    ps.setString(1, code)
+                    ps.setInt(2, seat)
+                    ps.setString(3, human?.userId)
+                    ps.setString(4, human?.name ?: defaultSeatName(registered.id, seat, team))
+                    ps.setString(5, if (human != null) PlayerKind.HUMAN_REMOTE.name else PlayerKind.AI.name)
+                    ps.setInt(6, team)
+                    ps.addBatch()
+                }
+                ps.executeBatch()
+            }
+        }
+        (getOrCreateLiveRoom(code) as? LiveGameRoom)?.broadcastLobby()
+        return getRoom(code, user.id)
+    }
+
+    suspend fun returnRoomToLobby(codeRaw: String, user: AuthUser, isAdmin: Boolean = false): RoomSummary {
+        val code = normalizeRoomCode(codeRaw)
+        val now = System.currentTimeMillis()
+        var reset = false
+        db.transaction { c ->
+            val row = loadRoomRow(c, code) ?: throw RoomException(404, "Room not found.")
+            if (row.kind != RoomKind.GAME) throw RoomException(400, "Not a game room.")
+            val seats = loadSeats(c, code)
+            if (!isAdmin && seats.none { it.userId == user.id }) {
+                throw RoomException(403, "Only seated players can return this room to the lobby.")
+            }
+            if (row.status == RoomStatus.LOBBY) return@transaction
+            if (row.status == RoomStatus.PLAYING) {
+                throw RoomException(409, "Game is still in progress.")
+            }
+            c.prepareStatement(
+                "UPDATE rooms SET status = ?, state_json = NULL, summary = ?, seed = ?, updated_at = ? WHERE code = ?",
+            ).use { ps ->
+                ps.setString(1, RoomStatus.LOBBY.name)
+                ps.setString(2, "Waiting for players")
+                ps.setLong(3, random.nextLong())
+                ps.setLong(4, now)
+                ps.setString(5, code)
+                ps.executeUpdate()
+            }
+            c.prepareStatement("UPDATE room_seats SET ready = 0 WHERE room_code = ?").use { ps ->
+                ps.setString(1, code)
+                ps.executeUpdate()
+            }
+            reset = true
+        }
+        if (reset) {
+            val live = getOrCreateLiveRoom(code) as? LiveGameRoom
+            live?.resetToLobby()
+        }
         return getRoom(code, user.id)
     }
 
@@ -608,7 +754,7 @@ class RoomManager(
 
     private fun loadSeats(c: java.sql.Connection, code: String): List<RoomSeatDto> =
         c.prepareStatement(
-            "SELECT seat, user_id, display_name, kind, team FROM room_seats WHERE room_code = ? ORDER BY seat ASC",
+            "SELECT seat, user_id, display_name, kind, team, ready FROM room_seats WHERE room_code = ? ORDER BY seat ASC",
         ).use { ps ->
             ps.setString(1, code)
             ps.executeQuery().use { rs ->
@@ -626,6 +772,7 @@ class RoomManager(
                                 isAi = kind == PlayerKind.AI.name,
                                 isHost = seat == 0,
                                 online = live?.isSeatOnline(seat) == true,
+                                ready = rs.getInt("ready") != 0,
                             ),
                         )
                     }
@@ -726,13 +873,24 @@ class RoomManager(
                     deviceId = seat.userId,
                 )
             }
+            val readySeats = seats.filter { !it.isAi && it.ready }.map { it.seat }.toSet()
             val msg = LobbyUpdate(
                 gameId = row.gameId,
                 seats = slots,
                 optionsJson = row.optionsJson,
                 hostName = row.hostName,
+                readySeats = readySeats,
+                aiDifficulty = row.aiDifficulty,
             )
             seatSockets.values.forEach { it.send(msg) }
+        }
+
+        suspend fun resetToLobby() = mutex.withLock {
+            // Keep existing WebSockets open so teammates still viewing the Game Over screen
+            // are not interrupted with a disconnect notice; they rejoin cleanly when they return.
+            controller = null
+            currentConfig = null
+            broadcastLobby()
         }
 
         suspend fun startMatch(restoreState: String?) = mutex.withLock {

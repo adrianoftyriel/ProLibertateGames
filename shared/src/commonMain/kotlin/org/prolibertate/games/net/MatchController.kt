@@ -598,7 +598,7 @@ class MatchController<S : Any, M : Any>(
         }
 
         for (slot in config.seats) {
-            val peerId = slot.peerId ?: continue
+            val peerId = seatPeers[slot.seat] ?: slot.peerId ?: continue
             val connection = peers[peerId] ?: continue
             sendStateSync(connection, slot.seat, current)
         }
