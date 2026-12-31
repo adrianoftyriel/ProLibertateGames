@@ -26,7 +26,7 @@ import org.prolibertate.games.score.SheetOp
  * lobby already refuses a mismatch with "update both devices", which is the
  * honest thing to say about it.
  */
-const val PROTOCOL_VERSION = 2
+const val PROTOCOL_VERSION = 3
 
 /** What a [Hello] is asking to join. Absent means a game, which is all there was before. */
 const val PURPOSE_GAME = "game"
@@ -77,6 +77,8 @@ data class Hello(
      * never start.
      */
     val purpose: String = PURPOSE_GAME,
+    /** Secret token returned in [Welcome] to prove seat ownership when reconnecting. */
+    val rejoinToken: String? = null,
 ) : NetMessage
 
 /** Host's reply, or a refusal if the lobby is full or the versions differ. */
@@ -87,6 +89,8 @@ data class Welcome(
     val gameId: String,
     val accepted: Boolean,
     val reason: String? = null,
+    val yourSeat: Int? = null,
+    val rejoinToken: String? = null,
 ) : NetMessage
 
 /** Broadcast whenever the seat list or options change. */

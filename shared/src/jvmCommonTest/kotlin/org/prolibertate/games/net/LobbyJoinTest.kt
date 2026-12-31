@@ -147,26 +147,29 @@ class LobbyJoinTest {
 
         guestLobby.joinAt("127.0.0.1:${endpoint.port}", displayName = "Guest", peerId = "guest-device-1")
 
-        // Guest receives Welcome + LobbyUpdate, and host seats Guest.
+        // Guest receives Welcome (with private mySeat) + LobbyUpdate (no deviceIds leaked), and host seats Guest.
         val guestState = withTimeout(4_000) {
-            guestLobby.state.first { it.connected && it.seats.any { s -> s.deviceId == "guest-device-1" } }
+            guestLobby.state.first { it.connected && it.mySeat == 1 && it.seats.isNotEmpty() }
         }
         assertTrue(guestState.connected)
         assertEquals(GameCatalog.SEQUENCE, guestState.gameId)
+        assertTrue(guestState.seats.all { it.deviceId == null })
 
         val hostState = withTimeout(2_000) {
             hostLobby.state.first { it.seats.any { s -> s.kind == PlayerKind.HUMAN_REMOTE && s.deviceId == "guest-device-1" } }
         }
         assertEquals(1, hostState.seats.count { it.kind == PlayerKind.HUMAN_REMOTE })
 
-        // Host starts the match and guest receives StartGame.
-        hostLobby.startMatch(seed = 42L)
+        // Host keeps real seed; guest receives StartGame with seed and deviceIds stripped.
+        val hostConfig = hostLobby.startMatch(seed = 42L)
+        assertEquals(42L, hostConfig.seed)
         val started = withTimeout(3_000) {
             guestLobby.state.first { it.started != null }.started
         }
         assertNotNull(started)
-        assertEquals(42L, started!!.seed)
-        assertEquals(1, seatForDevice(started, "guest-device-1"))
+        assertEquals(0L, started!!.seed)
+        assertTrue(started.seats.all { it.deviceId == null })
+        assertEquals(1, guestState.mySeat)
     }
 
     @Test
@@ -200,12 +203,13 @@ class LobbyJoinTest {
         guestLobby.joinAt(sharedText, displayName = "Bob", peerId = "guest-device-2")
 
         val guestState = withTimeout(4_000) {
-            guestLobby.state.first { it.connected && it.seats.any { s -> s.deviceId == "guest-device-2" } }
+            guestLobby.state.first { it.connected && it.mySeat == 1 && it.seats.isNotEmpty() }
         }
         assertTrue(guestState.connected)
         assertFalse(guestState.connecting)
         assertEquals(GameCatalog.CATAN, guestState.gameId)
         assertEquals("Alice", guestState.hostName)
+        assertTrue(guestState.seats.all { it.deviceId == null })
     }
 
     @Test
