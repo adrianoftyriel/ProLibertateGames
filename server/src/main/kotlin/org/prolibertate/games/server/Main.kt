@@ -7,7 +7,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readAvailable
+import java.io.ByteArrayOutputStream
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.staticFiles
@@ -79,7 +83,39 @@ import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
 private const val SESSION_COOKIE = "plg_session"
+private const val MAX_BODY_BYTES = 64 * 1024
+private const val MAX_SNAPSHOT_BODY_BYTES = 1024 * 1024
 private val serverLogger = LoggerFactory.getLogger("PlgServer")
+
+private class BodyTooLargeException(val limitBytes: Int) : RuntimeException("Request body exceeds ${limitBytes / 1024} KB limit.")
+
+private val RequestBodySizeLimitPlugin = createApplicationPlugin("RequestBodySizeLimit") {
+    onCall { call ->
+        val path = call.request.path()
+        val limit = if (path == "/api/debug/snapshots") MAX_SNAPSHOT_BODY_BYTES else MAX_BODY_BYTES
+        val declared = call.request.header(HttpHeaders.ContentLength)?.toLongOrNull()
+        if (declared != null && declared > limit.toLong()) {
+            throw BodyTooLargeException(limit)
+        }
+    }
+    onCallReceive { call, _ ->
+        val path = call.request.path()
+        val limit = if (path == "/api/debug/snapshots") MAX_SNAPSHOT_BODY_BYTES else MAX_BODY_BYTES
+        transformBody { body ->
+            val buf = ByteArray(8192)
+            val out = ByteArrayOutputStream()
+            while (true) {
+                val n = body.readAvailable(buf, 0, buf.size)
+                if (n <= 0) break
+                if (out.size() + n > limit) {
+                    throw BodyTooLargeException(limit)
+                }
+                out.write(buf, 0, n)
+            }
+            ByteReadChannel(out.toByteArray())
+        }
+    }
+}
 
 fun main() {
     val config = ServerConfig.fromEnv()
@@ -135,11 +171,12 @@ fun Application.configurePlgServer(
         header("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
         header("Referrer-Policy", "no-referrer")
     }
+    install(RequestBodySizeLimitPlugin)
     install(ContentNegotiation) { json(onlineJson) }
     install(WebSockets) {
         pingPeriod = 20.seconds
         timeout = 60.seconds
-        maxFrameSize = 2L * 1024L * 1024L
+        maxFrameSize = 64L * 1024L
         masking = false
     }
     install(StatusPages) {
@@ -151,6 +188,9 @@ fun Application.configurePlgServer(
         }
         exception<SnapshotException> { call, cause ->
             call.respond(HttpStatusCode.fromValue(cause.statusCode), ApiErrorResponse(cause.message ?: "Snapshot error"))
+        }
+        exception<BodyTooLargeException> { call, cause ->
+            call.respond(HttpStatusCode.PayloadTooLarge, ApiErrorResponse(cause.message ?: "Request body too large."))
         }
         exception<BadRequestException> { call, _ ->
             call.respond(HttpStatusCode.BadRequest, ApiErrorResponse("Invalid request."))

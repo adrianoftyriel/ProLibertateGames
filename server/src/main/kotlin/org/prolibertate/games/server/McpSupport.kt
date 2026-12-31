@@ -20,7 +20,8 @@ class SnapshotException(val statusCode: Int, message: String) : RuntimeException
 /** SQLite storage for client-uploaded solo/local game debug snapshots. */
 class DebugSnapshotStore(
     private val db: Database,
-    private val maxRetained: Int = 50,
+    private val maxRetained: Int = 200,
+    private val maxPerUser: Int = 10,
 ) {
     fun save(user: AuthUser, req: DebugSnapshotUploadRequest): DebugSnapshotSummary {
         if (GameRegistry.byId(req.gameId) == null) {
@@ -54,6 +55,20 @@ class DebugSnapshotStore(
                 ps.setString(8, historyJson)
                 ps.setString(9, cleanSummary)
                 ps.setLong(10, now)
+                ps.executeUpdate()
+            }
+            // Per-user retention prevents one user from evicting everyone else's snapshots.
+            c.prepareStatement(
+                """
+                DELETE FROM debug_snapshots
+                WHERE user_id = ? AND id NOT IN (
+                    SELECT id FROM debug_snapshots WHERE user_id = ? ORDER BY created_at DESC LIMIT ?
+                )
+                """.trimIndent(),
+            ).use { ps ->
+                ps.setString(1, user.id)
+                ps.setString(2, user.id)
+                ps.setInt(3, maxPerUser)
                 ps.executeUpdate()
             }
             c.prepareStatement(
