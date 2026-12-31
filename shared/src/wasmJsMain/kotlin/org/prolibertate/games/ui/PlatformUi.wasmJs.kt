@@ -3,6 +3,7 @@ package org.prolibertate.games.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -10,6 +11,12 @@ import androidx.compose.ui.text.PlatformTextStyle
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.events.Event
+
+@Composable
+actual fun Modifier.credentialAutofill(
+    type: CredentialFieldType,
+    onFill: (String) -> Unit,
+): Modifier = this
 
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {

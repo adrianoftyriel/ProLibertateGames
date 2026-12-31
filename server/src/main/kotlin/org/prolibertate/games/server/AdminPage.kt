@@ -113,9 +113,47 @@ object WebPages {
       <input id="loginPass" type="password" required autocomplete="current-password">
       <div style="margin-top:1rem"><button type="submit">Sign In</button></div>
     </form>
+    <form id="mfaVerifyForm" class="hidden" style="margin-top:.75rem">
+      <p class="sub" style="margin-bottom:.5rem">Enter the 6-digit code from your authenticator app.</p>
+      <label for="mfaCode">Authenticator Code</label>
+      <input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required placeholder="123456">
+      <div style="margin-top:1rem;display:flex;gap:.5rem">
+        <button type="submit">Verify Code</button>
+        <button type="button" id="mfaCancelBtn" class="secondary">Cancel</button>
+      </div>
+    </form>
+    <form id="mfaEnrollForm" class="hidden" style="margin-top:.75rem">
+      <p class="sub" style="margin-bottom:.5rem">MFA is required by server policy. Add this key to your authenticator app, then enter the 6-digit code to finish signing in.</p>
+      <label>Setup Key (Base32)</label>
+      <div class="mono" id="mfaEnrollSecret" style="padding:.5rem;border:1px solid var(--border);border-radius:.45rem;background:var(--bg)"></div>
+      <label>otpauth URI</label>
+      <div class="mono" id="mfaEnrollUri" style="padding:.5rem;border:1px solid var(--border);border-radius:.45rem;background:var(--bg);font-size:.78rem"></div>
+      <label for="mfaEnrollCode">6-Digit Confirmation Code</label>
+      <input id="mfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required placeholder="123456">
+      <div style="margin-top:1rem;display:flex;gap:.5rem">
+        <button type="submit">Enable MFA &amp; Sign In</button>
+        <button type="button" id="mfaEnrollCancelBtn" class="secondary">Cancel</button>
+      </div>
+    </form>
   </section>
 
   <div id="dashboard" class="hidden">
+    <section class="card">
+      <h2>Security &amp; MFA Policy</h2>
+      <p class="sub">Control whether accounts must use TOTP authenticator codes when signing in.</p>
+      <form id="securityForm" class="row">
+        <div>
+          <label for="mfaPolicySelect">MFA Requirement</label>
+          <select id="mfaPolicySelect">
+            <option value="OPTIONAL">Optional (users may opt in)</option>
+            <option value="REQUIRED_ADMINS">Required for Admins</option>
+            <option value="REQUIRED_ALL">Required for All Users</option>
+          </select>
+        </div>
+        <button type="submit">Save Policy</button>
+      </form>
+    </section>
+
     <section class="card">
       <h2>Invite Links</h2>
       <p class="sub">Create a single-use link so a player can choose their own username and password.</p>
@@ -142,7 +180,7 @@ object WebPages {
         <button type="submit">Add User</button>
       </form>
       <div style="overflow-x:auto">
-        <table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+        <table><thead><tr><th>User</th><th>Role</th><th>MFA</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody id="usersBody"></tbody></table>
       </div>
     </section>
@@ -225,8 +263,15 @@ async function refresh() {
       return;
     }
     ${'$'}('dashboard').classList.remove('hidden');
-    await Promise.all([loadUsers(), loadInvites(), loadRooms(), loadMcpTokens(), loadSnapshots()]);
+    await Promise.all([loadSecurity(), loadUsers(), loadInvites(), loadRooms(), loadMcpTokens(), loadSnapshots()]);
   } catch (e) { notify(e.message, false); }
+}
+
+let pendingChallenge = '';
+
+async function loadSecurity() {
+  const s = await api('/api/admin/settings');
+  ${'$'}('mfaPolicySelect').value = s.mfaPolicy || 'OPTIONAL';
 }
 
 async function loadUsers() {
@@ -244,6 +289,10 @@ async function loadUsers() {
     roleTd.innerHTML = '<span class="badge ' + (u.role === 'ADMIN' ? 'admin' : '') + '"></span>';
     roleTd.firstChild.textContent = u.role;
 
+    const mfaTd = document.createElement('td');
+    mfaTd.innerHTML = '<span class="badge ' + (u.mfaEnabled ? '' : 'off') + '"></span>';
+    mfaTd.firstChild.textContent = u.mfaEnabled ? 'On' : 'Off';
+
     const stTd = document.createElement('td');
     stTd.innerHTML = '<span class="badge ' + (u.disabled ? 'off' : '') + '"></span>';
     stTd.firstChild.textContent = u.disabled ? 'Disabled' : 'Active';
@@ -259,6 +308,16 @@ async function loadUsers() {
       catch (e) { notify(e.message, false); }
     };
     actTd.appendChild(resetBtn);
+    if (u.mfaEnabled) {
+      const resetMfaBtn = document.createElement('button');
+      resetMfaBtn.className = 'secondary'; resetMfaBtn.textContent = 'Reset MFA';
+      resetMfaBtn.onclick = async () => {
+        if (!confirm('Reset MFA for ' + u.username + '? They will need to re-enroll if required by policy.')) return;
+        try { await api('/api/admin/users/' + u.id, {method: 'PATCH', body: JSON.stringify({resetMfa: true})}); await loadUsers(); notify('MFA reset.'); }
+        catch (e) { notify(e.message, false); }
+      };
+      actTd.appendChild(resetMfaBtn);
+    }
     if (me && u.id !== me.id) {
       const togBtn = document.createElement('button');
       togBtn.className = u.disabled ? '' : 'danger';
@@ -269,7 +328,7 @@ async function loadUsers() {
       };
       actTd.appendChild(togBtn);
     }
-    tr.append(nameTd, roleTd, stTd, actTd);
+    tr.append(nameTd, roleTd, mfaTd, stTd, actTd);
     tbody.appendChild(tr);
   }
 }
@@ -334,13 +393,75 @@ ${'$'}('setupForm').onsubmit = async ev => {
   } catch (e) { notify(e.message, false); }
 };
 
+function resetLoginForms() {
+  pendingChallenge = '';
+  ${'$'}('loginForm').classList.remove('hidden');
+  ${'$'}('mfaVerifyForm').classList.add('hidden');
+  ${'$'}('mfaEnrollForm').classList.add('hidden');
+  ${'$'}('mfaCode').value = '';
+  ${'$'}('mfaEnrollCode').value = '';
+}
+
+${'$'}('mfaCancelBtn').onclick = resetLoginForms;
+${'$'}('mfaEnrollCancelBtn').onclick = resetLoginForms;
+
 ${'$'}('loginForm').onsubmit = async ev => {
   ev.preventDefault();
   try {
-    await api('/api/auth/login', {method: 'POST', body: JSON.stringify({
+    const res = await api('/api/auth/login', {method: 'POST', body: JSON.stringify({
       username: ${'$'}('loginUser').value, password: ${'$'}('loginPass').value
     })});
+    if (res.mfaRequired) {
+      pendingChallenge = res.challengeToken;
+      ${'$'}('loginForm').classList.add('hidden');
+      ${'$'}('mfaVerifyForm').classList.remove('hidden');
+      ${'$'}('mfaCode').focus();
+      return;
+    }
+    if (res.mfaEnrollmentRequired) {
+      pendingChallenge = res.challengeToken;
+      ${'$'}('mfaEnrollSecret').textContent = res.totpSecret || '';
+      ${'$'}('mfaEnrollUri').textContent = res.otpauthUri || '';
+      ${'$'}('loginForm').classList.add('hidden');
+      ${'$'}('mfaEnrollForm').classList.remove('hidden');
+      ${'$'}('mfaEnrollCode').focus();
+      return;
+    }
+    resetLoginForms();
     await refresh();
+  } catch (e) { notify(e.message, false); }
+};
+
+${'$'}('mfaVerifyForm').onsubmit = async ev => {
+  ev.preventDefault();
+  try {
+    await api('/api/auth/mfa/verify', {method: 'POST', body: JSON.stringify({
+      challengeToken: pendingChallenge, code: ${'$'}('mfaCode').value
+    })});
+    resetLoginForms();
+    await refresh();
+  } catch (e) { notify(e.message, false); }
+};
+
+${'$'}('mfaEnrollForm').onsubmit = async ev => {
+  ev.preventDefault();
+  try {
+    await api('/api/auth/mfa/enroll', {method: 'POST', body: JSON.stringify({
+      challengeToken: pendingChallenge, code: ${'$'}('mfaEnrollCode').value
+    })});
+    resetLoginForms();
+    notify('MFA enabled and signed in.');
+    await refresh();
+  } catch (e) { notify(e.message, false); }
+};
+
+${'$'}('securityForm').onsubmit = async ev => {
+  ev.preventDefault();
+  try {
+    await api('/api/admin/settings', {method: 'PATCH', body: JSON.stringify({
+      mfaPolicy: ${'$'}('mfaPolicySelect').value
+    })});
+    notify('MFA policy updated.');
   } catch (e) { notify(e.message, false); }
 };
 

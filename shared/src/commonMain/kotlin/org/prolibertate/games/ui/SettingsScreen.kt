@@ -33,8 +33,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import org.prolibertate.games.net.online.AuthUser
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -465,6 +467,22 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            if (env.onlineClient.isConfigured()) {
+                var signedInUser by remember { mutableStateOf<AuthUser?>(null) }
+                LaunchedEffect(settings.onlineServerUrl, settings.onlineAuthToken) {
+                    signedInUser = runCatching { env.onlineClient.authStatus().user }.getOrNull()
+                }
+                signedInUser?.let { activeUser ->
+                    SettingsGroup(title = "Account Security") {
+                        MfaManagementCard(
+                            env = env,
+                            user = activeUser,
+                            onUserUpdated = { signedInUser = it },
+                        )
+                    }
+                }
             }
         }
     }

@@ -118,20 +118,14 @@ class RoomManager(
         restoreActiveRooms()
     }
 
-    fun listRoomsForUser(userId: String): List<RoomSummary> = db.withConnection { c ->
-        val codes = c.prepareStatement(
-            """
-            SELECT DISTINCT r.code
-            FROM rooms r
-            LEFT JOIN room_seats s ON s.room_code = r.code
-            WHERE r.host_user_id = ? OR s.user_id = ?
-            ORDER BY r.updated_at DESC
-            LIMIT 100
-            """.trimIndent(),
-        ).use { ps ->
-            ps.setString(1, userId)
-            ps.setString(2, userId)
-            ps.executeQuery().use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
+    fun listRoomsForUser(userId: String): List<RoomSummary> = listRoomsVisibleTo(userId)
+
+    /** Returns all rooms across the server so every authenticated user can view and browse them. */
+    fun listRoomsVisibleTo(userId: String): List<RoomSummary> = db.withConnection { c ->
+        val codes = c.createStatement().use { st ->
+            st.executeQuery("SELECT code FROM rooms ORDER BY updated_at DESC LIMIT 100").use { rs ->
+                buildList { while (rs.next()) add(rs.getString(1)) }
+            }
         }
         codes.mapNotNull { loadSummary(c, it, userId) }
     }

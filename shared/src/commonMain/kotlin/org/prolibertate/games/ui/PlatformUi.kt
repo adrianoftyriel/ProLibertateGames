@@ -1,8 +1,18 @@
 package org.prolibertate.games.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.PlatformTextStyle
+
+/** Hints platform password managers and autofill services about a credential input field. */
+enum class CredentialFieldType { USERNAME, PASSWORD, NEW_PASSWORD, OTP }
+
+@Composable
+expect fun Modifier.credentialAutofill(
+    type: CredentialFieldType,
+    onFill: (String) -> Unit,
+): Modifier
 
 @Composable
 expect fun PlatformBackHandler(enabled: Boolean = true, onBack: () -> Unit)

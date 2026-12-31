@@ -83,6 +83,7 @@ import org.prolibertate.games.net.Connection
 import org.prolibertate.games.net.GameInvite
 import org.prolibertate.games.net.LobbyController
 import org.prolibertate.games.net.ScorekeeperSession
+import org.prolibertate.games.net.online.AuthUser
 import org.prolibertate.games.net.online.OnlineClient
 import org.prolibertate.games.net.online.RoomKind
 import org.prolibertate.games.net.parseGameInvite
@@ -242,6 +243,27 @@ fun AppRoot(env: AppEnv) {
     PlatformBackHandler(enabled = stack.size > 1) { pop() }
 
     var splashDone by remember { mutableStateOf(false) }
+    var webUser by remember { mutableStateOf<AuthUser?>(null) }
+    var webAuthChecking by remember { mutableStateOf(env.isWeb) }
+    var webSetupRequired by remember { mutableStateOf(false) }
+    var webAuthError by remember { mutableStateOf<String?>(null) }
+    var webAuthRetryKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(env.isWeb, webAuthRetryKey) {
+        if (!env.isWeb) return@LaunchedEffect
+        webAuthChecking = true
+        webAuthError = null
+        runCatching {
+            val st = env.onlineClient.authStatus()
+            webSetupRequired = st.setupRequired
+            webUser = st.user
+        }.onFailure { err ->
+            webAuthError = err.message ?: "Could not reach server."
+            webUser = null
+        }
+        webAuthChecking = false
+    }
+
     val pendingInvite by env.pendingInvite.collectAsState()
     var confirmLeaveForInvite by remember { mutableStateOf<GameInvite?>(null) }
 
@@ -289,14 +311,35 @@ fun AppRoot(env: AppEnv) {
             LocalSoundPlayer provides env.soundPlayer,
             LocalHighlightColor provides settings.highlightColor.toColor(),
         ) {
-            AppContent(
-                env = env,
-                settings = settings,
-                stack = stack,
-                showComingSoon = showComingSoon,
-                push = push,
-                pop = pop,
-            )
+            if (env.isWeb && webUser == null) {
+                WebAuthGateScreen(
+                    env = env,
+                    loading = webAuthChecking,
+                    setupRequired = webSetupRequired,
+                    error = webAuthError,
+                    onRetry = { webAuthRetryKey++ },
+                    onSignedIn = { signedIn ->
+                        webUser = signedIn
+                        webAuthError = null
+                    },
+                    onError = { webAuthError = it },
+                )
+            } else {
+                AppContent(
+                    env = env,
+                    settings = settings,
+                    stack = stack,
+                    showComingSoon = showComingSoon,
+                    push = push,
+                    pop = pop,
+                    onSignedOut = {
+                        if (env.isWeb) {
+                            webUser = null
+                            stack = listOf(Route.Menu)
+                        }
+                    },
+                )
+            }
 
             confirmLeaveForInvite?.let { invite ->
                 val inviteLabel = invite.gameId?.let { GameCatalog.byId(it)?.title }
@@ -362,6 +405,7 @@ private fun AppContent(
     showComingSoon: Boolean,
     push: (Route) -> Unit,
     pop: () -> Unit,
+    onSignedOut: () -> Unit = {},
 ) {
     val hasSaved = savedGames(env, stack).isNotEmpty()
     AnimatedContent(
@@ -405,6 +449,7 @@ private fun AppContent(
                 onBack = pop,
                 onOpenRoom = { code -> push(Route.OnlineRoom(code)) },
                 onOpenScore = { code -> push(Route.OnlineScore(code)) },
+                onSignedOut = onSignedOut,
             )
 
             is Route.OnlineRoom -> OnlineRoomScreen(

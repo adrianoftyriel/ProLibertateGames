@@ -80,7 +80,8 @@ class ServerTest {
             val auth1 = AuthService(db1, sessionTtlDays = 7)
             val (host, _) = auth1.setupFirstAdmin("host", "Host", "hostpass123")
             val guestDto = auth1.createUser(AdminCreateUserRequest("guest", displayName = "Guest", password = "guestpass123"))
-            val (guest, _) = auth1.login("guest", "guestpass123", "127.0.0.1")
+            val guestLogin = auth1.login("guest", "guestpass123", "127.0.0.1")
+            val guest = guestLogin.user!!
             assertEquals(guestDto.id, guest.id)
 
             val rooms1 = RoomManager(db1, finishedRoomTtlHours = 72)
