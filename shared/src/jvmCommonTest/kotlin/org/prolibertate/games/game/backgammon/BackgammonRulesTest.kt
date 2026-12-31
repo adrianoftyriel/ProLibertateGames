@@ -395,9 +395,9 @@ class BackgammonRulesTest {
     }
 
     @Test
-    fun `nothing is hidden from either seat`() {
+    fun `board is visible to either seat while dice seed is redacted`() {
         val state = start(5L)
-        assertEquals(state, BackgammonRules.viewFor(state, BLACK_SEAT))
+        assertEquals(state.copy(seed = 0L), BackgammonRules.viewFor(state, BLACK_SEAT))
     }
 
     @Test
