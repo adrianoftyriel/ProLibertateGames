@@ -3,6 +3,7 @@ package org.prolibertate.games.net
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.prolibertate.games.game.engine.AiDifficulty
 import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.game.engine.PlayerSlot
 import org.prolibertate.games.game.engine.TableConfig
@@ -96,6 +97,8 @@ data class LobbyUpdate(
     val seats: List<PlayerSlot>,
     val optionsJson: String,
     val hostName: String,
+    val readySeats: Set<Int> = emptySet(),
+    val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
 ) : NetMessage
 
 /** Host starts the match; everyone builds the same initial state from this. */

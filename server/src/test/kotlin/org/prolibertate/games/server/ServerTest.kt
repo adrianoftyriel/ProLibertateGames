@@ -15,6 +15,7 @@ import org.prolibertate.games.net.online.AdminCreateUserRequest
 import org.prolibertate.games.net.online.AdminUpdateUserRequest
 import org.prolibertate.games.net.online.RoomKind
 import org.prolibertate.games.net.online.RoomStatus
+import org.prolibertate.games.net.online.UpdateRoomRequest
 import org.prolibertate.games.net.online.UserRole
 import java.io.File
 import java.nio.file.Files
@@ -92,8 +93,56 @@ class ServerTest {
             val joined = rooms1.joinGameRoom(created.code, guest)
             assertEquals(1, joined.mySeat)
 
+            // Cannot start until all human players are ready
+            try {
+                rooms1.startGameRoom(created.code, host)
+                fail("Expected 409 when players are not ready")
+            } catch (e: RoomException) {
+                assertEquals(409, e.statusCode)
+            }
+
+            rooms1.setSeatReady(created.code, host, true)
+            rooms1.setSeatReady(created.code, guest, true)
+
+            // Host changing game/settings resets ready status
+            val updated = rooms1.updateGameRoom(
+                created.code,
+                host,
+                UpdateRoomRequest(gameId = GameCatalog.CHECKERS, aiDifficulty = AiDifficulty.HARD),
+            )
+            assertEquals(GameCatalog.CHECKERS, updated.gameId)
+            assertEquals(AiDifficulty.HARD, updated.aiDifficulty)
+            assertTrue(updated.seats.filter { !it.isAi }.all { !it.ready })
+
+            // Cannot start again until re-readied
+            try {
+                rooms1.startGameRoom(created.code, host)
+                fail("Expected 409 after settings change reset ready flags")
+            } catch (e: RoomException) {
+                assertEquals(409, e.statusCode)
+            }
+
+            rooms1.setSeatReady(created.code, host, true)
+            rooms1.setSeatReady(created.code, guest, true)
+
             val started = rooms1.startGameRoom(created.code, host)
             assertEquals(RoomStatus.PLAYING, started.status)
+
+            // Mark finished and confirm returnRoomToLobby brings players back with ready=false
+            db1.withConnection { c ->
+                c.prepareStatement("UPDATE rooms SET status = 'FINISHED' WHERE code = ?").use { ps ->
+                    ps.setString(1, created.code)
+                    ps.executeUpdate()
+                }
+            }
+            val backInLobby = rooms1.returnRoomToLobby(created.code, guest)
+            assertEquals(RoomStatus.LOBBY, backInLobby.status)
+            assertTrue(backInLobby.seats.filter { !it.isAi }.all { !it.ready })
+
+            // Re-start for persistence check
+            rooms1.setSeatReady(created.code, host, true)
+            rooms1.setSeatReady(created.code, guest, true)
+            rooms1.startGameRoom(created.code, host)
 
             val score = rooms1.createScoreRoom(host, "Game Night")
             assertEquals(RoomKind.SCOREKEEPER, score.kind)

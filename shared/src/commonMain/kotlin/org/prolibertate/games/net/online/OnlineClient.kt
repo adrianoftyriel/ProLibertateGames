@@ -22,8 +22,12 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import io.ktor.client.request.patch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -79,6 +83,9 @@ class OnlineClient(
         install(ContentNegotiation) { json(onlineJson) }
         install(WebSockets)
     }
+
+    /** Long-lived scope so handed-off WebSockets survive Compose screen transitions. */
+    private val socketScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private fun resolveHttpBase(): String =
         getBaseUrl().trim().trimEnd('/').ifEmpty { platformOriginUrl().trimEnd('/') }
@@ -211,6 +218,31 @@ class OnlineClient(
         http.delete("${resolveHttpBase()}/api/rooms/${normalizeRoomCode(code)}") { attachAuth() }.requireOk()
     }
 
+    suspend fun setRoomReady(code: String, ready: Boolean): RoomSummary {
+        val body = http.post("${resolveHttpBase()}/api/rooms/${normalizeRoomCode(code)}/ready") {
+            attachAuth()
+            contentType(ContentType.Application.Json)
+            setBody(SetRoomReadyRequest(ready = ready))
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
+    suspend fun updateRoom(code: String, request: UpdateRoomRequest): RoomSummary {
+        val body = http.patch("${resolveHttpBase()}/api/rooms/${normalizeRoomCode(code)}") {
+            attachAuth()
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
+    suspend fun returnRoomToLobby(code: String): RoomSummary {
+        val body = http.post("${resolveHttpBase()}/api/rooms/${normalizeRoomCode(code)}/return-to-lobby") {
+            attachAuth()
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
     suspend fun createScoreRoom(title: String = ""): RoomSummary {
         val body = http.post("${resolveHttpBase()}/api/score-rooms") {
             attachAuth()
@@ -250,10 +282,11 @@ class OnlineClient(
         val query = if (token.isNotEmpty()) "?token=$token" else ""
         val url = "${resolveWsBase()}$path$query"
         val session = http.webSocketSession(urlString = url)
-        return WebSocketConnection(peerId = peerId, session = session, scope = scope)
+        return WebSocketConnection(peerId = peerId, session = session, scope = socketScope)
     }
 
     fun close() {
+        socketScope.cancel()
         http.close()
     }
 }

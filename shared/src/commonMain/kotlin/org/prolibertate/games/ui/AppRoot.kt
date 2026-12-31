@@ -132,6 +132,9 @@ class AppEnv(
     /** Active WebSocket connection handed off from [OnlineRoomScreen] to [PlayScreen]. */
     var onlineConnection: Connection? = null
 
+    /** Set while playing an online match so exiting a finished game returns to the room. */
+    var onlineLastMatchFinished: Boolean = false
+
     private val _pendingInvite = MutableStateFlow<GameInvite?>(null)
 
     /** An incoming multiplayer game invite waiting to be opened by [AppRoot]. */
@@ -232,7 +235,13 @@ fun AppRoot(env: AppEnv) {
                 // ending a game would have put the player straight into another
                 // one — which is no way to leave a game.
                 if (leaving is Route.Play) {
-                    remaining.dropLastWhile { it is Route.Lobby || it is Route.OnlineRoom }
+                    if (leaving.onlineRoomCode != null && env.onlineLastMatchFinished) {
+                        env.onlineLastMatchFinished = false
+                        remaining
+                    } else {
+                        env.onlineLastMatchFinished = false
+                        remaining.dropLastWhile { it is Route.Lobby || it is Route.OnlineRoom }
+                    }
                 } else {
                     remaining
                 }

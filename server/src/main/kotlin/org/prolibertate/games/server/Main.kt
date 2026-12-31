@@ -62,7 +62,9 @@ import org.prolibertate.games.net.online.LoginResponse
 import org.prolibertate.games.net.online.MfaCodeRequest
 import org.prolibertate.games.net.online.MfaDisableRequest
 import org.prolibertate.games.net.online.MfaVerifyRequest
+import org.prolibertate.games.net.online.SetRoomReadyRequest
 import org.prolibertate.games.net.online.SetupAdminRequest
+import org.prolibertate.games.net.online.UpdateRoomRequest
 import org.prolibertate.games.net.online.UserRole
 import org.prolibertate.games.net.online.onlineJson
 import java.io.File
@@ -453,6 +455,23 @@ fun Application.configurePlgServer(
                     val user = call.requireUser()
                     val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
                     call.respond(rooms.startGameRoom(code, user))
+                }
+                patch("/{code}") {
+                    val user = call.requireUser()
+                    val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
+                    val req = call.receive<UpdateRoomRequest>()
+                    call.respond(rooms.updateGameRoom(code, user, req, isAdmin = user.role == UserRole.ADMIN))
+                }
+                post("/{code}/ready") {
+                    val user = call.requireUser()
+                    val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
+                    val req = call.receive<SetRoomReadyRequest>()
+                    call.respond(rooms.setSeatReady(code, user, req.ready))
+                }
+                post("/{code}/return-to-lobby") {
+                    val user = call.requireUser()
+                    val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
+                    call.respond(rooms.returnRoomToLobby(code, user, isAdmin = user.role == UserRole.ADMIN))
                 }
                 delete("/{code}") {
                     val user = call.requireUser()

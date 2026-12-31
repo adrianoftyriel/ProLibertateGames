@@ -873,6 +873,9 @@ private fun <S : Any, M : Any> StartMatch(
     LaunchedEffect(controller) {
         var wasFinished = controller.finished.value
         controller.finished.collect { isFinished ->
+            if (route.onlineRoomCode != null) {
+                env.onlineLastMatchFinished = isFinished
+            }
             if (!wasFinished && isFinished) {
                 soundPlayer.play(SoundCue.WIN_CHIME)
             }
@@ -956,12 +959,15 @@ private fun <S : Any, M : Any> StartMatch(
             if (!route.hosting) {
                 val roomCode = route.onlineRoomCode
                 if (roomCode != null) {
-                    scope.launch {
-                        runCatching {
-                            val fresh = env.onlineClient.openRoomSocket(roomCode, env.peerId, scope)
-                            runCatching { env.onlineConnection?.close() }
-                            env.onlineConnection = fresh
-                            controller.rebindHostLink(fresh)
+                    val current = env.onlineConnection
+                    if (current == null || !current.isOpen) {
+                        scope.launch {
+                            runCatching {
+                                val fresh = env.onlineClient.openRoomSocket(roomCode, env.peerId, scope)
+                                runCatching { env.onlineConnection?.close() }
+                                env.onlineConnection = fresh
+                                controller.rebindHostLink(fresh)
+                            }
                         }
                     }
                 } else {

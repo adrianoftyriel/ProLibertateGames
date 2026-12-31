@@ -72,6 +72,7 @@ import org.prolibertate.games.net.online.AuthUser
 import org.prolibertate.games.net.online.RoomKind
 import org.prolibertate.games.net.online.RoomStatus
 import org.prolibertate.games.net.online.RoomSummary
+import org.prolibertate.games.net.online.UpdateRoomRequest
 import org.prolibertate.games.net.online.normalizeRoomCode
 import org.prolibertate.games.net.online.parseOnlineRoomInput
 import org.prolibertate.games.net.online.platformOriginUrl
@@ -454,10 +455,17 @@ fun OnlineRoomScreen(
     var room by remember { mutableStateOf<RoomSummary?>(null) }
     var me by remember { mutableStateOf<AuthUser?>(null) }
     var seats by remember { mutableStateOf<List<PlayerSlot>>(emptyList()) }
+    var readySeats by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var gamePickerOpen by remember { mutableStateOf(false) }
+    var updatingSettings by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var statusText by remember { mutableStateOf("Connecting…") }
     var copied by remember { mutableStateOf(false) }
     var launched by remember(code) { mutableStateOf(false) }
+
+    val playableGames = remember {
+        GameCatalog.all.filter { it.available && GameRegistry.byId(it.id) != null && it.maxPlayers >= 2 }
+    }
 
     val baseOrigin = remember(settings.onlineServerUrl) {
         settings.onlineServerUrl.trim().trimEnd('/').ifEmpty { platformOriginUrl().trimEnd('/') }
@@ -504,28 +512,57 @@ fun OnlineRoomScreen(
                             deviceId = it.userId,
                         )
                     }
+                    readySeats = viewed.seats.filter { !it.isAi && it.ready }.map { it.seat }.toSet()
                     statusText = "Viewing room (${viewed.status.name.lowercase()}) — you are not seated in this match."
                     return@LaunchedEffect
                 }
-                val loaded = env.onlineClient.joinRoom(code)
+                val loaded = if (viewed.status == RoomStatus.FINISHED && viewed.mySeat != null) {
+                    env.onlineClient.returnRoomToLobby(code)
+                } else {
+                    env.onlineClient.joinRoom(code)
+                }
                 room = loaded
+                readySeats = loaded.seats.filter { !it.isAi && it.ready }.map { it.seat }.toSet()
+                seats = loaded.seats.map {
+                    PlayerSlot(
+                        seat = it.seat,
+                        name = it.name,
+                        kind = if (it.isAi) PlayerKind.AI else PlayerKind.HUMAN_REMOTE,
+                        team = it.team,
+                        peerId = if (it.online) "online" else null,
+                        deviceId = it.userId,
+                    )
+                }
                 statusText = if (loaded.status == RoomStatus.LOBBY) "Connected — waiting in lobby" else "Entering match…"
 
                 val conn = env.onlineClient.openRoomSocket(code, env.peerId, scope)
                 activeConn = conn
                 conn.incoming.collect { msg ->
                     when (msg) {
-                        is LobbyUpdate -> seats = msg.seats
+                        is LobbyUpdate -> {
+                            seats = msg.seats
+                            readySeats = msg.readySeats
+                            room = room?.copy(
+                                gameId = msg.gameId,
+                                optionsJson = msg.optionsJson,
+                                aiDifficulty = msg.aiDifficulty,
+                                status = RoomStatus.LOBBY,
+                            )
+                            statusText = "Connected — waiting in lobby"
+                        }
                         is StartGame -> {
                             val mySeat = msg.config.seats.firstOrNull { it.deviceId == currentUser.id }?.seat
                                 ?: loaded.mySeat
                                 ?: 0
                             launched = true
                             onStartGame(msg.config, mySeat, conn, code)
+                            return@collect
                         }
                         is Bye -> {
-                            statusText = "Reconnecting…"
-                            error = null
+                            if (!launched) {
+                                statusText = "Reconnecting…"
+                                error = null
+                            }
                         }
                         else -> Unit
                     }
@@ -591,6 +628,126 @@ fun OnlineRoomScreen(
                 }
             }
 
+            val isHost = room?.hostUserId != null && room?.hostUserId == me?.id
+            val isLobby = room?.status == RoomStatus.LOBBY
+            val currentGameId = room?.gameId.orEmpty()
+            val currentGameDesc = GameCatalog.byId(currentGameId)
+            val currentOptionsJson = room?.optionsJson ?: "{}"
+            val currentAi = room?.aiDifficulty ?: AiDifficulty.MEDIUM
+            val currentSeatCount = seats.size.takeIf { it > 0 } ?: (currentGameDesc?.minPlayers ?: 2)
+
+            if (isLobby && isHost && currentGameId.isNotEmpty()) {
+                val applyRoomUpdate: (UpdateRoomRequest) -> Unit = { req ->
+                    scope.launch {
+                        updatingSettings = true
+                        error = null
+                        runCatching { env.onlineClient.updateRoom(code, req) }
+                            .onSuccess { updated ->
+                                room = updated
+                                readySeats = updated.seats.filter { !it.isAi && it.ready }.map { it.seat }.toSet()
+                            }
+                            .onFailure { error = it.message ?: "Could not update room settings." }
+                        updatingSettings = false
+                    }
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Game & Settings", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Box {
+                            OutlinedButton(
+                                enabled = !updatingSettings,
+                                onClick = { gamePickerOpen = true },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Game: ${currentGameDesc?.title ?: currentGameId}")
+                            }
+                            DropdownMenu(expanded = gamePickerOpen, onDismissRequest = { gamePickerOpen = false }) {
+                                playableGames.forEach { g ->
+                                    DropdownMenuItem(
+                                        text = { Text(g.title) },
+                                        onClick = {
+                                            gamePickerOpen = false
+                                            if (g.id != currentGameId) {
+                                                applyRoomUpdate(UpdateRoomRequest(gameId = g.id, optionsJson = "{}"))
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        if (currentGameDesc != null && currentGameDesc.minPlayers < currentGameDesc.maxPlayers) {
+                            Text("Players", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                (currentGameDesc.minPlayers..currentGameDesc.maxPlayers).forEach { count ->
+                                    val selected = count == currentSeatCount
+                                    val onPick: () -> Unit = {
+                                        if (count != currentSeatCount) {
+                                            applyRoomUpdate(
+                                                UpdateRoomRequest(
+                                                    optionsJson = withPlayerCountOption(currentOptionsJson, count),
+                                                ),
+                                            )
+                                        }
+                                    }
+                                    if (selected) {
+                                        Button(enabled = !updatingSettings, onClick = onPick, modifier = Modifier.weight(1f)) {
+                                            Text("$count")
+                                        }
+                                    } else {
+                                        OutlinedButton(enabled = !updatingSettings, onClick = onPick, modifier = Modifier.weight(1f)) {
+                                            Text("$count")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text("AI Difficulty", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            AiDifficulty.entries.forEach { diff ->
+                                val selected = diff == currentAi
+                                val label = diff.name.lowercase().replaceFirstChar { it.uppercase() }
+                                val onPick: () -> Unit = {
+                                    if (diff != currentAi) {
+                                        applyRoomUpdate(UpdateRoomRequest(aiDifficulty = diff))
+                                    }
+                                }
+                                if (selected) {
+                                    Button(enabled = !updatingSettings, onClick = onPick, modifier = Modifier.weight(1f)) {
+                                        Text(label)
+                                    }
+                                } else {
+                                    OutlinedButton(enabled = !updatingSettings, onClick = onPick, modifier = Modifier.weight(1f)) {
+                                        Text(label)
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            "Changing game or settings resets player ready status.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else if (isLobby && currentGameId.isNotEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Game & Settings", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${currentGameDesc?.title ?: currentGameId} • $currentSeatCount players • AI: ${currentAi.name.lowercase().replaceFirstChar { it.uppercase() }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             if (seats.isNotEmpty()) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -599,6 +756,7 @@ fun OnlineRoomScreen(
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Seats", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         seats.forEach { slot ->
+                            val isReady = slot.kind == PlayerKind.AI || slot.seat in readySeats
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -614,9 +772,20 @@ fun OnlineRoomScreen(
                                     Text("Seat ${slot.seat + 1}: ${slot.name}")
                                 }
                                 Text(
-                                    if (slot.kind == PlayerKind.AI) "AI" else "Player",
+                                    text = when {
+                                        slot.kind == PlayerKind.AI -> "AI"
+                                        isLobby && isReady -> "Ready"
+                                        isLobby -> "Not ready"
+                                        else -> "Player"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (isLobby && isReady && slot.kind != PlayerKind.AI) FontWeight.Bold else FontWeight.Normal,
+                                    color = when {
+                                        slot.kind == PlayerKind.AI -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        isLobby && isReady -> Color(0xFF2E7D32)
+                                        isLobby -> Color(0xFFEF6C00)
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
                             HorizontalDivider()
@@ -625,9 +794,47 @@ fun OnlineRoomScreen(
                 }
             }
 
-            val isHost = room?.hostUserId != null && room?.hostUserId == me?.id
-            if (isHost && room?.status == RoomStatus.LOBBY) {
+            val mySeatIndex = seats.firstOrNull { it.deviceId != null && it.deviceId == me?.id }?.seat ?: room?.mySeat
+            val humanSeats = seats.filter { it.kind != PlayerKind.AI }
+            val readyHumanCount = humanSeats.count { it.seat in readySeats }
+            val allHumansReady = humanSeats.isNotEmpty() && readyHumanCount == humanSeats.size
+            val amIReady = mySeatIndex != null && mySeatIndex in readySeats
+
+            if (isLobby && mySeatIndex != null) {
+                if (amIReady) {
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                error = null
+                                runCatching { env.onlineClient.setRoomReady(code, false) }
+                                    .onSuccess { updated ->
+                                        readySeats = updated.seats.filter { !it.isAi && it.ready }.map { it.seat }.toSet()
+                                    }
+                                    .onFailure { error = it.message ?: "Could not update ready state." }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Not Ready (Cancel)") }
+                } else {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                error = null
+                                runCatching { env.onlineClient.setRoomReady(code, true) }
+                                    .onSuccess { updated ->
+                                        readySeats = updated.seats.filter { !it.isAi && it.ready }.map { it.seat }.toSet()
+                                    }
+                                    .onFailure { error = it.message ?: "Could not update ready state." }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("I'm Ready") }
+                }
+            }
+
+            if (isHost && isLobby) {
                 Button(
+                    enabled = allHumansReady,
                     onClick = {
                         scope.launch {
                             error = null
@@ -637,7 +844,10 @@ fun OnlineRoomScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Start Game")
+                    Text(
+                        if (allHumansReady) "Start Game"
+                        else "Waiting for players to ready up ($readyHumanCount/${humanSeats.size})",
+                    )
                 }
             }
         }
@@ -794,3 +1004,10 @@ fun OnlineScoreScreen(
         }
     }
 }
+
+private fun withPlayerCountOption(optionsJson: String, playerCount: Int): String = runCatching {
+    val parsed = kotlinx.serialization.json.Json.parseToJsonElement(optionsJson.ifBlank { "{}" })
+    val map = (parsed as? kotlinx.serialization.json.JsonObject)?.toMutableMap() ?: mutableMapOf()
+    map["playerCount"] = kotlinx.serialization.json.JsonPrimitive(playerCount)
+    kotlinx.serialization.json.JsonObject(map).toString()
+}.getOrDefault("""{"playerCount":$playerCount}""")
