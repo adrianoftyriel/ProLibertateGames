@@ -63,6 +63,7 @@ class RoomException(val statusCode: Int, message: String) : RuntimeException(mes
 class ServerSocketConnection(
     override val peerId: String,
     val userId: String,
+    val sessionTokenHash: String?,
     private val session: DefaultWebSocketSession,
     private val scope: CoroutineScope,
 ) : Connection {
@@ -107,7 +108,17 @@ class RoomManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val random = SecureRandom()
     private val rooms = ConcurrentHashMap<String, LiveRoom>()
+    private val activeSockets = ConcurrentHashMap<String, ServerSocketConnection>()
     private val persistQueue = Channel<() -> Unit>(Channel.UNLIMITED)
+
+    /** Closes live WebSockets matching [userId] (and [tokenHash] if specified, else all for that user). */
+    fun closeSocketsFor(userId: String, tokenHash: String? = null) {
+        activeSockets.values.forEach { conn ->
+            if (conn.userId == userId && (tokenHash == null || conn.sessionTokenHash == tokenHash)) {
+                conn.close()
+            }
+        }
+    }
 
     init {
         if (AppText.source == null) {
@@ -121,11 +132,31 @@ class RoomManager(
 
     fun listRoomsForUser(userId: String): List<RoomSummary> = listRoomsVisibleTo(userId)
 
-    /** Returns all rooms across the server so every authenticated user can view and browse them. */
-    fun listRoomsVisibleTo(userId: String): List<RoomSummary> = db.withConnection { c ->
-        val codes = c.createStatement().use { st ->
-            st.executeQuery("SELECT code FROM rooms ORDER BY updated_at DESC LIMIT 100").use { rs ->
-                buildList { while (rs.next()) add(rs.getString(1)) }
+    /**
+     * Returns all GAME rooms (browsable by any authenticated user) plus SCOREKEEPER
+     * rooms the user has joined or created (admins see all rooms).
+     */
+    fun listRoomsVisibleTo(userId: String, isAdmin: Boolean = false): List<RoomSummary> = db.withConnection { c ->
+        val codes = if (isAdmin) {
+            c.createStatement().use { st ->
+                st.executeQuery("SELECT code FROM rooms ORDER BY updated_at DESC LIMIT 100").use { rs ->
+                    buildList { while (rs.next()) add(rs.getString(1)) }
+                }
+            }
+        } else {
+            c.prepareStatement(
+                """
+                SELECT r.code FROM rooms r
+                WHERE r.kind = 'GAME'
+                   OR r.host_user_id = ?
+                   OR EXISTS (SELECT 1 FROM score_room_members m WHERE m.room_code = r.code AND m.user_id = ?)
+                ORDER BY r.updated_at DESC
+                LIMIT 100
+                """.trimIndent(),
+            ).use { ps ->
+                ps.setString(1, userId)
+                ps.setString(2, userId)
+                ps.executeQuery().use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
             }
         }
         codes.mapNotNull { loadSummary(c, it, userId) }
@@ -140,10 +171,33 @@ class RoomManager(
         codes.mapNotNull { loadSummary(c, it, null) }
     }
 
-    fun getRoom(codeRaw: String, userId: String?): RoomSummary {
+    fun getRoom(codeRaw: String, userId: String?, isAdmin: Boolean = false): RoomSummary {
         val code = normalizeRoomCode(codeRaw)
-        return db.withConnection { c -> loadSummary(c, code, userId) }
-            ?: throw RoomException(404, "Room not found.")
+        return db.withConnection { c ->
+            val summary = loadSummary(c, code, userId) ?: return@withConnection null
+            if (summary.kind == RoomKind.SCOREKEEPER && !isAdmin) {
+                if (userId == null || !isScoreRoomMember(c, code, userId, summary.hostUserId)) {
+                    throw RoomException(403, "Join this Scorekeeper room with its code first.")
+                }
+            }
+            summary
+        } ?: throw RoomException(404, "Room not found.")
+    }
+
+    private fun isScoreRoomMember(
+        c: java.sql.Connection,
+        code: String,
+        userId: String,
+        hostUserId: String,
+    ): Boolean {
+        if (userId == hostUserId) return true
+        return c.prepareStatement(
+            "SELECT 1 FROM score_room_members WHERE room_code = ? AND user_id = ?",
+        ).use { ps ->
+            ps.setString(1, code)
+            ps.setString(2, userId)
+            ps.executeQuery().use { rs -> rs.next() }
+        }
     }
 
     /** Lists game rooms (live in-memory or persisted in SQLite) for read-only MCP inspection. */
@@ -325,10 +379,36 @@ class RoomManager(
                 ps.setLong(3, now)
                 ps.executeUpdate()
             }
+            c.prepareStatement(
+                "INSERT OR IGNORE INTO score_room_members(room_code, user_id, joined_at) VALUES(?,?,?)",
+            ).use { ps ->
+                ps.setString(1, code)
+                ps.setString(2, host.id)
+                ps.setLong(3, now)
+                ps.executeUpdate()
+            }
         }
 
         rooms[code] = LiveScoreRoom(code, initialSheet, 0, this)
         return getRoom(code, host.id)
+    }
+
+    fun joinScoreRoom(codeRaw: String, user: AuthUser): RoomSummary {
+        val code = normalizeRoomCode(codeRaw)
+        val now = System.currentTimeMillis()
+        db.transaction { c ->
+            val row = loadRoomRow(c, code) ?: throw RoomException(404, "Scorekeeper room not found.")
+            if (row.kind != RoomKind.SCOREKEEPER) throw RoomException(400, "This code is for a game room.")
+            c.prepareStatement(
+                "INSERT OR IGNORE INTO score_room_members(room_code, user_id, joined_at) VALUES(?,?,?)",
+            ).use { ps ->
+                ps.setString(1, code)
+                ps.setString(2, user.id)
+                ps.setLong(3, now)
+                ps.executeUpdate()
+            }
+        }
+        return getRoom(code, user.id)
     }
 
     suspend fun joinGameRoom(codeRaw: String, user: AuthUser): RoomSummary {
@@ -613,7 +693,13 @@ class RoomManager(
         }
     }
 
-    suspend fun handleGameSocket(codeRaw: String, user: AuthUser, session: DefaultWebSocketSession) {
+    suspend fun handleGameSocket(
+        codeRaw: String,
+        user: AuthUser,
+        session: DefaultWebSocketSession,
+        sessionTokenHash: String? = null,
+        isSessionValid: (() -> Boolean)? = null,
+    ) {
         val code = normalizeRoomCode(codeRaw)
         val row = db.withConnection { c -> loadRoomRow(c, code) }
             ?: throw RoomException(404, "Room not found.")
@@ -628,16 +714,28 @@ class RoomManager(
                 throw RoomException(403, "You are not seated in this game.")
             }
         }
-        val seat = summary.mySeat ?: throw RoomException(403, "No seat assigned.")
         val live = getOrCreateLiveRoom(code) as? LiveGameRoom
             ?: throw RoomException(500, "Room unavailable.")
 
         val conn = ServerSocketConnection(
             peerId = "ws-${user.id}-${UUID.randomUUID().toString().take(8)}",
             userId = user.id,
+            sessionTokenHash = sessionTokenHash,
             session = session,
             scope = scope,
         )
+        activeSockets[conn.peerId] = conn
+        val watchdog = isSessionValid?.let { check ->
+            scope.launch {
+                while (conn.isOpen) {
+                    kotlinx.coroutines.delay(60_000L)
+                    if (!check()) {
+                        conn.close()
+                        break
+                    }
+                }
+            }
+        }
         live.attach(user, conn)
         try {
             for (frame in session.incoming) {
@@ -647,21 +745,50 @@ class RoomManager(
                 conn.emitIncoming(msg)
             }
         } finally {
+            watchdog?.cancel()
+            activeSockets.remove(conn.peerId)
             live.detach(conn)
         }
     }
 
-    suspend fun handleScoreSocket(codeRaw: String, user: AuthUser, session: DefaultWebSocketSession) {
+    suspend fun handleScoreSocket(
+        codeRaw: String,
+        user: AuthUser,
+        session: DefaultWebSocketSession,
+        sessionTokenHash: String? = null,
+        isAdmin: Boolean = false,
+        isSessionValid: (() -> Boolean)? = null,
+    ) {
         val code = normalizeRoomCode(codeRaw)
+        db.withConnection { c ->
+            val row = loadRoomRow(c, code) ?: throw RoomException(404, "Scorekeeper room not found.")
+            if (row.kind != RoomKind.SCOREKEEPER) throw RoomException(400, "Not a Scorekeeper room.")
+            if (!isAdmin && !isScoreRoomMember(c, code, user.id, row.hostUserId)) {
+                throw RoomException(403, "Join this Scorekeeper room with its code first.")
+            }
+        }
         val live = getOrCreateLiveRoom(code) as? LiveScoreRoom
             ?: throw RoomException(404, "Scorekeeper room not found.")
 
         val conn = ServerSocketConnection(
             peerId = "ws-score-${user.id}-${UUID.randomUUID().toString().take(8)}",
             userId = user.id,
+            sessionTokenHash = sessionTokenHash,
             session = session,
             scope = scope,
         )
+        activeSockets[conn.peerId] = conn
+        val watchdog = isSessionValid?.let { check ->
+            scope.launch {
+                while (conn.isOpen) {
+                    kotlinx.coroutines.delay(60_000L)
+                    if (!check()) {
+                        conn.close()
+                        break
+                    }
+                }
+            }
+        }
         live.attach(conn)
         try {
             for (frame in session.incoming) {
@@ -677,6 +804,8 @@ class RoomManager(
                 }
             }
         } finally {
+            watchdog?.cancel()
+            activeSockets.remove(conn.peerId)
             live.detach(conn)
         }
     }

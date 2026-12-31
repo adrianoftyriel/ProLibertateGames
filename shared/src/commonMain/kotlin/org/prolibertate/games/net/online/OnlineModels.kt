@@ -62,6 +62,12 @@ data class MfaVerifyRequest(
 )
 
 @Serializable
+data class MfaSetupRequest(
+    val currentPassword: String = "",
+    val currentTotpCode: String = "",
+)
+
+@Serializable
 data class MfaSetupResponse(
     val secret: String,
     val otpauthUri: String,
@@ -70,6 +76,8 @@ data class MfaSetupResponse(
 @Serializable
 data class MfaCodeRequest(
     val code: String,
+    val currentPassword: String = "",
+    val currentTotpCode: String = "",
 )
 
 @Serializable

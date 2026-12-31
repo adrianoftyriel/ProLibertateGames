@@ -146,18 +146,20 @@ class OnlineClient(
         return onlineJson.decodeFromString(body)
     }
 
-    suspend fun setupMfa(): MfaSetupResponse {
+    suspend fun setupMfa(currentPassword: String = "", currentTotpCode: String = ""): MfaSetupResponse {
         val body = http.post("${resolveHttpBase()}/api/auth/mfa/setup") {
             attachAuth()
+            contentType(ContentType.Application.Json)
+            setBody(MfaSetupRequest(currentPassword = currentPassword, currentTotpCode = currentTotpCode.trim()))
         }.requireOk()
         return onlineJson.decodeFromString(body)
     }
 
-    suspend fun confirmMfa(code: String): AuthUser {
+    suspend fun confirmMfa(code: String, currentPassword: String = "", currentTotpCode: String = ""): AuthUser {
         val body = http.post("${resolveHttpBase()}/api/auth/mfa/confirm") {
             attachAuth()
             contentType(ContentType.Application.Json)
-            setBody(MfaCodeRequest(code = code.trim()))
+            setBody(MfaCodeRequest(code = code.trim(), currentPassword = currentPassword, currentTotpCode = currentTotpCode.trim()))
         }.requireOk()
         return onlineJson.decodeFromString(body)
     }
@@ -261,6 +263,13 @@ class OnlineClient(
         return onlineJson.decodeFromString(body)
     }
 
+    suspend fun joinScoreRoom(code: String): RoomSummary {
+        val body = http.post("${resolveHttpBase()}/api/score-rooms/${normalizeRoomCode(code)}/join") {
+            attachAuth()
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
     suspend fun uploadDebugSnapshot(request: DebugSnapshotUploadRequest): DebugSnapshotSummary {
         val body = http.post("${resolveHttpBase()}/api/debug/snapshots") {
             attachAuth()
@@ -287,10 +296,14 @@ class OnlineClient(
         peerId: String,
         scope: CoroutineScope,
     ): Connection {
+        val url = "${resolveWsBase()}$path"
         val token = getToken().trim()
-        val query = if (token.isNotEmpty()) "?token=$token" else ""
-        val url = "${resolveWsBase()}$path$query"
-        val session = http.webSocketSession(urlString = url)
+        val isNative = platformOriginUrl().isEmpty()
+        val session = http.webSocketSession(urlString = url) {
+            if (isNative && token.isNotEmpty()) {
+                header(HttpHeaders.Authorization, "Bearer $token")
+            }
+        }
         return WebSocketConnection(peerId = peerId, session = session, scope = socketScope)
     }
 

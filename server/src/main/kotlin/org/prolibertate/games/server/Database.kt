@@ -209,13 +209,44 @@ class Database(path: String) : AutoCloseable {
                 st.executeUpdate("ALTER TABLE room_seats ADD COLUMN ready INTEGER NOT NULL DEFAULT 0")
             }
 
-            // Additive attempts counter on mfa_challenges for brute-force protection.
+            // Additive attempts counter and per-challenge pending_secret on mfa_challenges.
             val challengeCols = st.executeQuery("PRAGMA table_info(mfa_challenges)").use { rs ->
                 buildSet { while (rs.next()) add(rs.getString("name")) }
             }
             if ("attempts" !in challengeCols) {
                 st.executeUpdate("ALTER TABLE mfa_challenges ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
             }
+            if ("pending_secret" !in challengeCols) {
+                st.executeUpdate("ALTER TABLE mfa_challenges ADD COLUMN pending_secret TEXT")
+            }
+
+            // Additive expiry on mcp_tokens.
+            val mcpCols = st.executeQuery("PRAGMA table_info(mcp_tokens)").use { rs ->
+                buildSet { while (rs.next()) add(rs.getString("name")) }
+            }
+            if ("expires_at" !in mcpCols) {
+                st.executeUpdate("ALTER TABLE mcp_tokens ADD COLUMN expires_at INTEGER")
+            }
+
+            // Scorekeeper membership table (join-with-room-code access control).
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS score_room_members (
+                    room_code TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+                    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    joined_at INTEGER NOT NULL,
+                    PRIMARY KEY (room_code, user_id)
+                )
+                """.trimIndent(),
+            )
+            st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_score_members_user ON score_room_members(user_id)")
+            // Backfill existing scorekeeper room hosts so they keep access.
+            st.executeUpdate(
+                """
+                INSERT OR IGNORE INTO score_room_members(room_code, user_id, joined_at)
+                SELECT code, host_user_id, created_at FROM rooms WHERE kind = 'SCOREKEEPER'
+                """.trimIndent(),
+            )
         }
     }
 

@@ -22,6 +22,10 @@ class AuthService(
     private val db: Database,
     private val sessionTtlDays: Long,
 ) {
+    /** Optional callback invoked when sessions are revoked (tokenHash == null revokes all sessions for userId). */
+    @Volatile
+    var onSessionsRevoked: ((userId: String, tokenHash: String?) -> Unit)? = null
+
     private val loginAttempts = ConcurrentHashMap<String, MutableList<Long>>()
     private val accountFailures = ConcurrentHashMap<String, MutableList<Long>>()
     private val totpFailures = ConcurrentHashMap<String, MutableList<Long>>()
@@ -186,10 +190,9 @@ class AuthService(
         }
 
         if (record.user.mfaRequiredByPolicy) {
-            val secret = record.totpPendingSecret?.takeIf { it.isNotBlank() } ?: Totp.generateSecret().also {
-                savePendingTotpSecret(record.user.id, it)
-            }
-            val challenge = createMfaChallenge(record.user.id, CHALLENGE_ENROLL)
+            // Fresh per-challenge enrolment secret (never shared across logins).
+            val secret = Totp.generateSecret()
+            val challenge = createMfaChallenge(record.user.id, CHALLENGE_ENROLL, pendingSecret = secret)
             return LoginResponse(
                 mfaEnrollmentRequired = true,
                 challengeToken = challenge,
@@ -214,7 +217,7 @@ class AuthService(
         val peek = db.withConnection { c ->
             c.prepareStatement(
                 """
-                SELECT ch.user_id, ch.kind, ch.expires_at, ch.attempts,
+                SELECT ch.user_id, ch.kind, ch.expires_at, ch.attempts, ch.pending_secret,
                        u.username, u.display_name, u.role, u.disabled,
                        u.totp_secret, u.totp_enabled, u.totp_pending_secret, u.totp_last_step
                 FROM mfa_challenges ch
@@ -237,7 +240,7 @@ class AuthService(
                             disabled = rs.getInt("disabled") != 0,
                             attempts = rs.getInt("attempts"),
                             totpSecret = rs.getString("totp_secret"),
-                            totpPendingSecret = rs.getString("totp_pending_secret"),
+                            totpPendingSecret = rs.getString("pending_secret") ?: rs.getString("totp_pending_secret"),
                             totpLastStep = rs.getLong("totp_last_step").takeIf { !rs.wasNull() },
                         )
                     }
@@ -329,7 +332,12 @@ class AuthService(
         return LoginResponse(user = user, token = token)
     }
 
-    fun setupMfaForUser(user: AuthUser): MfaSetupResponse {
+    fun setupMfaForUser(
+        user: AuthUser,
+        currentPassword: String = "",
+        currentTotpCode: String = "",
+    ): MfaSetupResponse {
+        verifyExistingMfaIfEnabled(user.id, currentPassword, currentTotpCode)
         val secret = Totp.generateSecret()
         savePendingTotpSecret(user.id, secret)
         return MfaSetupResponse(
@@ -338,8 +346,15 @@ class AuthService(
         )
     }
 
-    fun confirmMfaForUser(user: AuthUser, code: String): AuthUser {
+    fun confirmMfaForUser(
+        user: AuthUser,
+        code: String,
+        currentPassword: String = "",
+        currentTotpCode: String = "",
+        keepSessionToken: String? = null,
+    ): AuthUser {
         val policy = getMfaPolicy()
+        verifyExistingMfaIfEnabled(user.id, currentPassword, currentTotpCode)
         db.transaction { c ->
             val pending = c.prepareStatement("SELECT totp_pending_secret FROM users WHERE id = ?").use { ps ->
                 ps.setString(1, user.id)
@@ -355,11 +370,13 @@ class AuthService(
                 ps.setString(3, user.id)
                 ps.executeUpdate()
             }
+            revokeOtherSessions(c, user.id, keepSessionToken)
         }
+        onSessionsRevoked?.invoke(user.id, null)
         return user.copy(mfaEnabled = true, mfaRequiredByPolicy = isMfaRequired(user.role, policy))
     }
 
-    fun disableMfaForUser(user: AuthUser, password: String): AuthUser {
+    fun disableMfaForUser(user: AuthUser, password: String, keepSessionToken: String? = null): AuthUser {
         val policy = getMfaPolicy()
         if (isMfaRequired(user.role, policy)) {
             throw AuthException(400, "MFA is required by server policy and cannot be disabled.")
@@ -378,18 +395,28 @@ class AuthService(
                 ps.setString(1, user.id)
                 ps.executeUpdate()
             }
+            revokeOtherSessions(c, user.id, keepSessionToken)
         }
+        onSessionsRevoked?.invoke(user.id, null)
         return user.copy(mfaEnabled = false, mfaRequiredByPolicy = false)
     }
 
     fun logout(rawToken: String?) {
         val token = rawToken?.trim()?.takeIf { it.isNotEmpty() } ?: return
         val hash = Crypto.sha256Hex(token)
-        db.withConnection { c ->
+        val userId = db.withConnection { c ->
+            val uid = c.prepareStatement("SELECT user_id FROM sessions WHERE token_hash = ?").use { ps ->
+                ps.setString(1, hash)
+                ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+            }
             c.prepareStatement("DELETE FROM sessions WHERE token_hash = ?").use { ps ->
                 ps.setString(1, hash)
                 ps.executeUpdate()
             }
+            uid
+        }
+        if (userId != null) {
+            onSessionsRevoked?.invoke(userId, hash)
         }
     }
 
@@ -537,6 +564,16 @@ class AuthService(
                     ps.executeUpdate()
                 }
             }
+            if (newDisabled) {
+                c.prepareStatement("UPDATE mcp_tokens SET revoked_at = ? WHERE created_by = ? AND revoked_at IS NULL").use { ps ->
+                    ps.setLong(1, System.currentTimeMillis())
+                    ps.setString(2, id)
+                    ps.executeUpdate()
+                }
+            }
+        }
+        if (newDisabled || newHash != null || req.resetMfa == true) {
+            onSessionsRevoked?.invoke(id, null)
         }
 
         val newMfaEnabled = if (req.resetMfa == true) false else existing.mfaEnabled
@@ -545,12 +582,18 @@ class AuthService(
 
     fun deleteUser(id: String, actorId: String) {
         if (id == actorId) throw AuthException(400, "You cannot delete your own account.")
-        db.withConnection { c ->
+        db.transaction { c ->
+            c.prepareStatement("UPDATE mcp_tokens SET revoked_at = ? WHERE created_by = ? AND revoked_at IS NULL").use { ps ->
+                ps.setLong(1, System.currentTimeMillis())
+                ps.setString(2, id)
+                ps.executeUpdate()
+            }
             c.prepareStatement("DELETE FROM users WHERE id = ?").use { ps ->
                 ps.setString(1, id)
                 ps.executeUpdate()
             }
         }
+        onSessionsRevoked?.invoke(id, null)
     }
 
     fun createInvite(req: AdminCreateInviteRequest, createdBy: String, baseUrl: String): AdminCreateInviteResponse {
@@ -629,15 +672,17 @@ class AuthService(
         val id = UUID.randomUUID().toString()
         val cleanLabel = label.trim().ifBlank { "MCP Inspector" }.take(64)
         val now = System.currentTimeMillis()
+        val expiresAt = now + MCP_TOKEN_TTL_DAYS * 86_400_000L
         db.withConnection { c ->
             c.prepareStatement(
-                "INSERT INTO mcp_tokens(id, token_hash, label, created_by, created_at) VALUES(?,?,?,?,?)",
+                "INSERT INTO mcp_tokens(id, token_hash, label, created_by, created_at, expires_at) VALUES(?,?,?,?,?,?)",
             ).use { ps ->
                 ps.setString(1, id)
                 ps.setString(2, hash)
                 ps.setString(3, cleanLabel)
                 ps.setString(4, createdBy)
                 ps.setLong(5, now)
+                ps.setLong(6, expiresAt)
                 ps.executeUpdate()
             }
         }
@@ -693,10 +738,16 @@ class AuthService(
         val now = System.currentTimeMillis()
         return db.withConnection { c ->
             val tokenId = c.prepareStatement(
-                "SELECT id FROM mcp_tokens WHERE token_hash = ? AND revoked_at IS NULL",
+                "SELECT id, expires_at FROM mcp_tokens WHERE token_hash = ? AND revoked_at IS NULL",
             ).use { ps ->
                 ps.setString(1, hash)
-                ps.executeQuery().use { rs -> if (rs.next()) rs.getString("id") else null }
+                ps.executeQuery().use { rs ->
+                    if (!rs.next()) null
+                    else {
+                        val exp = rs.getLong("expires_at").takeIf { !rs.wasNull() }
+                        if (exp != null && exp <= now) null else rs.getString("id")
+                    }
+                }
             } ?: return@withConnection false
             c.prepareStatement("UPDATE mcp_tokens SET last_used_at = ? WHERE id = ?").use { ps ->
                 ps.setLong(1, now)
@@ -792,19 +843,67 @@ class AuthService(
         }
     }
 
-    private fun createMfaChallenge(userId: String, kind: String): String {
+    private fun verifyExistingMfaIfEnabled(userId: String, currentPassword: String, currentTotpCode: String) {
+        val row = db.withConnection { c ->
+            c.prepareStatement(
+                "SELECT password_hash, totp_enabled, totp_secret, totp_last_step FROM users WHERE id = ?",
+            ).use { ps ->
+                ps.setString(1, userId)
+                ps.executeQuery().use { rs ->
+                    if (!rs.next()) throw AuthException(404, "User not found.")
+                    Triple(
+                        rs.getString("password_hash"),
+                        rs.getInt("totp_enabled") != 0 && !rs.getString("totp_secret").isNullOrBlank(),
+                        rs.getString("totp_secret") to rs.getLong("totp_last_step").takeIf { !rs.wasNull() },
+                    )
+                }
+            }
+        }
+        if (!row.second) return
+        if (currentPassword.isEmpty() || !Crypto.verifyPassword(currentPassword, row.first)) {
+            throw AuthException(401, "Current password is required to change MFA.")
+        }
+        enforceTotpRateLimit(userId)
+        val secret = row.third.first ?: throw AuthException(400, "MFA secret missing.")
+        val matched = Totp.verify(secret, currentTotpCode, row.third.second)
+        if (matched == null) {
+            recordTotpFailure(userId)
+            throw AuthException(401, "Current authenticator code is invalid or reused.")
+        }
+        totpFailures.remove(userId)
+        updateTotpLastStep(userId, matched)
+    }
+
+    private fun revokeOtherSessions(c: java.sql.Connection, userId: String, keepRawToken: String?) {
+        val keepHash = keepRawToken?.trim()?.takeIf { it.isNotEmpty() }?.let(Crypto::sha256Hex)
+        if (keepHash != null) {
+            c.prepareStatement("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?").use { ps ->
+                ps.setString(1, userId)
+                ps.setString(2, keepHash)
+                ps.executeUpdate()
+            }
+        } else {
+            c.prepareStatement("DELETE FROM sessions WHERE user_id = ?").use { ps ->
+                ps.setString(1, userId)
+                ps.executeUpdate()
+            }
+        }
+    }
+
+    private fun createMfaChallenge(userId: String, kind: String, pendingSecret: String? = null): String {
         val token = Crypto.newToken()
         val now = System.currentTimeMillis()
         val expiresAt = now + MFA_CHALLENGE_TTL_MS
         db.withConnection { c ->
             c.prepareStatement(
-                "INSERT INTO mfa_challenges(token_hash, user_id, kind, expires_at, created_at) VALUES(?,?,?,?,?)",
+                "INSERT INTO mfa_challenges(token_hash, user_id, kind, pending_secret, expires_at, created_at) VALUES(?,?,?,?,?,?)",
             ).use { ps ->
                 ps.setString(1, Crypto.sha256Hex(token))
                 ps.setString(2, userId)
                 ps.setString(3, kind)
-                ps.setLong(4, expiresAt)
-                ps.setLong(5, now)
+                ps.setString(4, pendingSecret)
+                ps.setLong(5, expiresAt)
+                ps.setLong(6, now)
                 ps.executeUpdate()
             }
         }
@@ -963,6 +1062,7 @@ class AuthService(
         private const val ACCOUNT_FAILURE_WINDOW_MS = 10 * 60_000L
         private const val TOTP_FAILURE_WINDOW_MS = 10 * 60_000L
         private const val MAX_TOTP_FAILURES_PER_ACCOUNT = 10
+        private const val MCP_TOKEN_TTL_DAYS = 90L
         private const val TOTP_ISSUER = "ProLibertateGames"
     }
 }

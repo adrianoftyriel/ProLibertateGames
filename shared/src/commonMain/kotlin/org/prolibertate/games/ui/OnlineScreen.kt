@@ -1003,6 +1003,7 @@ fun OnlineScoreScreen(
     LaunchedEffect(code) {
         while (isActive) {
             runCatching {
+                env.onlineClient.joinScoreRoom(code)
                 val conn = env.onlineClient.openScoreSocket(code, env.peerId, scope)
                 activeConn = conn
                 statusText = "Connected"
