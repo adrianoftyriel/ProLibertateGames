@@ -11,10 +11,16 @@ import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.staticFiles
+import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.ContentTransformationException
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.defaultheaders.DefaultHeaders
 import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
 import io.ktor.server.plugins.statuspages.StatusPages
+import kotlinx.serialization.SerializationException
+import org.slf4j.LoggerFactory
+import java.net.URI
 import io.ktor.server.request.header
 import io.ktor.server.request.host
 import io.ktor.server.request.path
@@ -72,6 +78,7 @@ import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
 private const val SESSION_COOKIE = "plg_session"
+private val serverLogger = LoggerFactory.getLogger("PlgServer")
 
 fun main() {
     val config = ServerConfig.fromEnv()
@@ -117,6 +124,12 @@ fun Application.configurePlgServer(
         install(XForwardedHeaders)
     }
     install(CallLogging)
+    install(DefaultHeaders) {
+        header("X-Content-Type-Options", "nosniff")
+        header("X-Frame-Options", "DENY")
+        header("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
+        header("Referrer-Policy", "no-referrer")
+    }
     install(ContentNegotiation) { json(onlineJson) }
     install(WebSockets) {
         pingPeriod = 20.seconds
@@ -134,10 +147,20 @@ fun Application.configurePlgServer(
         exception<SnapshotException> { call, cause ->
             call.respond(HttpStatusCode.fromValue(cause.statusCode), ApiErrorResponse(cause.message ?: "Snapshot error"))
         }
+        exception<BadRequestException> { call, _ ->
+            call.respond(HttpStatusCode.BadRequest, ApiErrorResponse("Invalid request."))
+        }
+        exception<ContentTransformationException> { call, _ ->
+            call.respond(HttpStatusCode.BadRequest, ApiErrorResponse("Invalid request body."))
+        }
+        exception<SerializationException> { call, _ ->
+            call.respond(HttpStatusCode.BadRequest, ApiErrorResponse("Invalid JSON payload."))
+        }
         exception<Throwable> { call, cause ->
+            serverLogger.error("Unhandled server error on ${call.request.path()}", cause)
             call.respond(
                 HttpStatusCode.InternalServerError,
-                ApiErrorResponse(cause.message ?: "Internal server error"),
+                ApiErrorResponse("Internal server error."),
             )
         }
     }
@@ -201,9 +224,38 @@ fun Application.configurePlgServer(
         return "$scheme://$host"
     }
 
-    fun ApplicationCall.clientKey(): String =
-        request.header("X-Forwarded-For")?.substringBefore(',')?.trim()?.takeIf { it.isNotBlank() }
-            ?: request.local.remoteAddress
+    /**
+     * Client address for rate limiting. Reads the rightmost `X-Forwarded-For` hop
+     * added by the trusted reverse proxy (safe for exactly one proxy; if Cloudflare
+     * proxying is enabled later, switch to `CF-Connecting-IP` with origin lockdown).
+     */
+    fun ApplicationCall.clientKey(): String {
+        val hop = if (config.trustProxy) {
+            request.headers.getAll("X-Forwarded-For")
+                ?.lastOrNull()
+                ?.substringAfterLast(',')
+                ?.trim()
+        } else {
+            null
+        }
+        return hop?.takeIf { it.isNotBlank() } ?: request.local.remoteAddress
+    }
+
+    fun originOf(rawUrl: String): String? = runCatching {
+        val u = URI(rawUrl.trim())
+        val scheme = u.scheme?.lowercase() ?: return null
+        val host = u.host?.lowercase() ?: return null
+        val defaultPort = (scheme == "https" && u.port == 443) || (scheme == "http" && u.port == 80)
+        if (u.port == -1 || defaultPort) "$scheme://$host" else "$scheme://$host:${u.port}"
+    }.getOrNull()
+
+    fun ApplicationCall.isAllowedWebSocketOrigin(): Boolean {
+        val originHeader = request.header(HttpHeaders.Origin)?.trim()
+        if (originHeader.isNullOrEmpty()) return true // native clients send no Origin
+        val actual = originOf(originHeader) ?: return false
+        val expected = originOf(config.publicUrl.ifBlank { effectiveBaseUrl() }) ?: return false
+        return actual == expected
+    }
 
     routing {
         get("/healthz") {
@@ -277,6 +329,7 @@ fun Application.configurePlgServer(
                     )
                 }
                 post("/setup-admin") {
+                    auth.enforceRateLimit("setup:${call.clientKey()}", maxAttempts = 10, windowMs = 60_000L)
                     val req = call.receive<SetupAdminRequest>()
                     val (user, token) = auth.setupFirstAdmin(req.username, req.displayName, req.password)
                     call.setSessionCookie(token)
@@ -312,11 +365,13 @@ fun Application.configurePlgServer(
                 }
                 post("/mfa/confirm") {
                     val user = call.requireUser()
+                    auth.enforceRateLimit("mfa-confirm:${call.clientKey()}", maxAttempts = 10, windowMs = 60_000L)
                     val req = call.receive<MfaCodeRequest>()
                     call.respond(auth.confirmMfaForUser(user, req.code))
                 }
                 post("/mfa/disable") {
                     val user = call.requireUser()
+                    auth.enforceRateLimit("mfa-disable:${call.clientKey()}", maxAttempts = 10, windowMs = 60_000L)
                     val req = call.receive<MfaDisableRequest>()
                     call.respond(auth.disableMfaForUser(user, req.password))
                 }
@@ -326,6 +381,7 @@ fun Application.configurePlgServer(
                     call.respond(mapOf("ok" to true))
                 }
                 post("/accept-invite") {
+                    auth.enforceRateLimit("invite:${call.clientKey()}", maxAttempts = 10, windowMs = 60_000L)
                     val req = call.receive<AcceptInviteRequest>()
                     val (user, token) = auth.acceptInvite(req.code, req.username, req.displayName, req.password)
                     call.setSessionCookie(token)
@@ -497,6 +553,10 @@ fun Application.configurePlgServer(
 
         // WebSockets
         webSocket("/ws/rooms/{code}") {
+            if (!call.isAllowedWebSocketOrigin()) {
+                close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Cross-origin WebSocket rejected"))
+                return@webSocket
+            }
             val user = call.currentUser()
             if (user == null) {
                 close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Sign in required"))
@@ -511,6 +571,10 @@ fun Application.configurePlgServer(
         }
 
         webSocket("/ws/score/{code}") {
+            if (!call.isAllowedWebSocketOrigin()) {
+                close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Cross-origin WebSocket rejected"))
+                return@webSocket
+            }
             val user = call.currentUser()
             if (user == null) {
                 close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Sign in required"))

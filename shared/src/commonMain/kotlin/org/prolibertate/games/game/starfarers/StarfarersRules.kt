@@ -191,6 +191,7 @@ object StarfarersRules : GameRules<StarfarersState, SfMove> {
             )
         }
         return state.copy(
+            seed = 0L,
             players = redactedPlayers,
             board = state.board.copy(planets = redactedPlanets),
             reserveDeck = emptyList(),

@@ -208,6 +208,14 @@ class Database(path: String) : AutoCloseable {
             if ("ready" !in seatCols) {
                 st.executeUpdate("ALTER TABLE room_seats ADD COLUMN ready INTEGER NOT NULL DEFAULT 0")
             }
+
+            // Additive attempts counter on mfa_challenges for brute-force protection.
+            val challengeCols = st.executeQuery("PRAGMA table_info(mfa_challenges)").use { rs ->
+                buildSet { while (rs.next()) add(rs.getString("name")) }
+            }
+            if ("attempts" !in challengeCols) {
+                st.executeUpdate("ALTER TABLE mfa_challenges ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+            }
         }
     }
 

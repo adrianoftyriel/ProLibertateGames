@@ -406,6 +406,7 @@ object CribbageRules : GameRules<CribbageState, CribbageMove> {
     override fun viewFor(state: CribbageState, seat: Int): CribbageState {
         val revealed = state.phase == CribbagePhase.SHOW || state.phase == CribbagePhase.GAME_OVER
         return state.copy(
+            seed = 0L,
             hands = state.hands.mapIndexed { index, hand ->
                 if (revealed || index == seat) hand else emptyList()
             },

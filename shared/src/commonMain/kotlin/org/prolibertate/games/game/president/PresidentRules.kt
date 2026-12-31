@@ -326,6 +326,7 @@ object PresidentRules : GameRules<PresidentState, PresidentMove> {
     }
 
     override fun viewFor(state: PresidentState, seat: Int): PresidentState = state.copy(
+        seed = 0L,
         hands = state.hands.mapIndexed { index, hand -> if (index == seat) hand else emptyList() },
         handCounts = state.handCounts,
     )

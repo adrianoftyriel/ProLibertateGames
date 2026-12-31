@@ -261,6 +261,7 @@ object HeartsRules : GameRules<HeartsState, HeartsMove> {
      * know exactly what is coming.
      */
     override fun viewFor(state: HeartsState, seat: Int): HeartsState = state.copy(
+        seed = 0L,
         hands = state.hands.mapIndexed { index, hand -> if (index == seat) hand else emptyList() },
         handCounts = state.handCounts,
         passSelections = state.passSelections.mapIndexed { index, cards ->

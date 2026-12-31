@@ -248,7 +248,8 @@ class LobbyController(
             seed = seed,
             aiDifficulty = current.aiDifficulty,
         )
-        scope.launch { connections.values.forEach { it.send(StartGame(config)) } }
+        val clientConfig = config.copy(seed = 0L)
+        scope.launch { connections.values.forEach { it.send(StartGame(clientConfig)) } }
         _state.value = current.copy(started = config)
         return config
     }

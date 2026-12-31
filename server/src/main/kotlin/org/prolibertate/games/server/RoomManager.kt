@@ -638,7 +638,7 @@ class RoomManager(
             session = session,
             scope = scope,
         )
-        live.attach(seat, user, conn)
+        live.attach(user, conn)
         try {
             for (frame in session.incoming) {
                 if (frame !is Frame.Text) continue
@@ -916,16 +916,24 @@ class RoomManager(
 
         fun inspect(roomCode: String) = controller?.inspectSnapshot(id = roomCode, onlineRoomCode = roomCode)
 
-        suspend fun attach(seat: Int, user: AuthUser, conn: ServerSocketConnection) {
-            val previous = synchronized(seatSockets) {
-                seatSockets.put(seat, conn)
+        suspend fun attach(user: AuthUser, conn: ServerSocketConnection) {
+            val resolvedSeat = mutex.withLock {
+                val seats = manager.db.withConnection { c -> manager.loadSeats(c, code) }
+                val seat = seats.firstOrNull { it.userId == user.id }?.seat ?: return@withLock null
+                val previous = synchronized(seatSockets) {
+                    seatSockets.put(seat, conn)
+                }
+                previous?.close()
+                seat
+            } ?: run {
+                conn.close()
+                return
             }
-            previous?.close()
             val row = manager.db.withConnection { c -> manager.loadRoomRow(c, code) } ?: return
             val active = controller
             if (active != null && currentConfig != null) {
-                conn.send(StartGame(currentConfig!!))
-                active.rebindPeer(seat, conn)
+                conn.send(StartGame(currentConfig!!.copy(seed = 0L)))
+                active.rebindPeer(resolvedSeat, conn)
             } else {
                 broadcastLobby()
                 if (row.status == RoomStatus.PLAYING) {
@@ -979,6 +987,7 @@ class RoomManager(
         suspend fun resetToLobby() = mutex.withLock {
             // Keep existing WebSockets open so teammates still viewing the Game Over screen
             // are not interrupted with a disconnect notice; they rejoin cleanly when they return.
+            controller?.close()
             controller = null
             currentConfig = null
             broadcastLobby()
@@ -1044,7 +1053,7 @@ class RoomManager(
 
             val clients = seatSockets.values.toList()
             created.startAsHost(clients)
-            val startMsg = StartGame(config)
+            val startMsg = StartGame(config.copy(seed = 0L))
             seatSockets.entries.forEach { (seat, conn) ->
                 conn.send(startMsg)
                 created.rebindPeer(seat, conn)
