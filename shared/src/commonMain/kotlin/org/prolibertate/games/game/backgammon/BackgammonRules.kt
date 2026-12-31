@@ -411,7 +411,7 @@ object BackgammonRules : GameRules<BackgammonState, BackgammonMove> {
     }
 
     /** Backgammon hides nothing: the board and the dice are on the table. */
-    override fun viewFor(state: BackgammonState, seat: Int): BackgammonState = state
+    override fun viewFor(state: BackgammonState, seat: Int): BackgammonState = state.copy(seed = 0L)
 
     override fun encodeState(state: BackgammonState): String = json.encodeToString(state)
     override fun decodeState(json: String): BackgammonState = this.json.decodeFromString(json)

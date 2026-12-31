@@ -298,6 +298,7 @@ object KaiserRules : GameRules<KaiserState, KaiserMove> {
     }
 
     override fun viewFor(state: KaiserState, seat: Int): KaiserState = state.copy(
+        seed = 0L,
         hands = state.hands.mapIndexed { index, hand -> if (index == seat) hand else emptyList() },
         handCounts = state.handCounts,
     )

@@ -1389,6 +1389,7 @@ object CatanRules : GameRules<CatanState, CatanMove> {
         CatanCk.viewFor(
             state.copy(
                 // Hidden information stays with the holder and the host.
+                seed = 0L,
                 devDeck = emptyList(),
                 sea = state.sea?.copy(fogDeck = emptyList(), treasures = emptyList()),
                 devHands = state.devHands.mapIndexed { index, hand ->

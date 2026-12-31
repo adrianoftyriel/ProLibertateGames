@@ -299,6 +299,7 @@ object SequenceRules : GameRules<SequenceState, SequenceMove> {
     }
 
     override fun viewFor(state: SequenceState, seat: Int): SequenceState = state.copy(
+        seed = 0L,
         hands = state.hands.mapIndexed { index, hand -> if (index == seat) hand else emptyList() },
         handCounts = state.handCounts,
         // The deck order is hidden information too.

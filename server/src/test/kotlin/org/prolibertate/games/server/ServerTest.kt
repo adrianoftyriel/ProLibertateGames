@@ -142,25 +142,27 @@ class ServerTest {
             val started = rooms1.startGameRoom(created.code, host)
             assertEquals(RoomStatus.PLAYING, started.status)
 
-            // Mark finished and confirm returnRoomToLobby brings players back with guest ready=false
+            // Stop active AI loop before marking finished directly in SQLite (no race with async persist).
+            rooms1.shutdown()
             db1.withConnection { c ->
                 c.prepareStatement("UPDATE rooms SET status = 'FINISHED' WHERE code = ?").use { ps ->
                     ps.setString(1, created.code)
                     ps.executeUpdate()
                 }
             }
-            val backInLobby = rooms1.returnRoomToLobby(created.code, guest)
+            val roomsMid = RoomManager(db1, finishedRoomTtlHours = 72)
+            val backInLobby = roomsMid.returnRoomToLobby(created.code, guest)
             assertEquals(RoomStatus.LOBBY, backInLobby.status)
             assertTrue(backInLobby.seats.filter { !it.isAi && !it.isHost }.all { !it.ready })
 
             // Re-start for persistence check
-            rooms1.setSeatReady(created.code, guest, true)
-            rooms1.startGameRoom(created.code, host)
+            roomsMid.setSeatReady(created.code, guest, true)
+            roomsMid.startGameRoom(created.code, host)
 
-            val score = rooms1.createScoreRoom(host, "Game Night")
+            val score = roomsMid.createScoreRoom(host, "Game Night")
             assertEquals(RoomKind.SCOREKEEPER, score.kind)
 
-            rooms1.shutdown()
+            roomsMid.shutdown()
             db1.close()
 
             // Reopen database and confirm active rooms survived restart.

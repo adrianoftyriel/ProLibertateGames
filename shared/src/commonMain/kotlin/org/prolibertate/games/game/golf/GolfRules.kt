@@ -323,6 +323,7 @@ object GolfRules : GameRules<GolfState, GolfMove> {
      * whole point of the game.
      */
     override fun viewFor(state: GolfState, seat: Int): GolfState = state.copy(
+        seed = 0L,
         grids = state.grids.mapIndexed { player, cards ->
             cards.mapIndexed { index, card ->
                 if (state.revealed[player][index]) card else HIDDEN_CARD

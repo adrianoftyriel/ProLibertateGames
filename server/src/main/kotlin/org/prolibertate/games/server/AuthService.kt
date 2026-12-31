@@ -23,6 +23,10 @@ class AuthService(
     private val sessionTtlDays: Long,
 ) {
     private val loginAttempts = ConcurrentHashMap<String, MutableList<Long>>()
+    private val accountFailures = ConcurrentHashMap<String, MutableList<Long>>()
+    private val totpFailures = ConcurrentHashMap<String, MutableList<Long>>()
+    private val dummyPasswordHash: String by lazy { Crypto.hashPassword(UUID.randomUUID().toString()) }
+    private val rateCheckCount = java.util.concurrent.atomic.AtomicInteger(0)
 
     fun isSetupRequired(): Boolean = db.withConnection { c ->
         c.createStatement().use { st ->
@@ -146,17 +150,30 @@ class AuthService(
             }
         }
 
-        if (record == null || !Crypto.verifyPassword(password, record.passwordHash)) {
+        if (record == null) {
+            // Equalize timing for unknown usernames so attackers cannot enumerate accounts.
+            Crypto.verifyPassword(password, dummyPasswordHash)
             throw AuthException(401, "Invalid username or password.")
         }
+        enforceAccountBackoff(record.user.id)
+        if (!Crypto.verifyPassword(password, record.passwordHash)) {
+            recordAccountFailure(record.user.id)
+            throw AuthException(401, "Invalid username or password.")
+        }
+        accountFailures.remove(record.user.id)
         if (record.user.disabled) {
             throw AuthException(403, "This account has been disabled.")
         }
 
         if (record.user.mfaEnabled && !record.totpSecret.isNullOrBlank()) {
             if (!totpCode.isNullOrBlank()) {
+                enforceTotpRateLimit(record.user.id)
                 val matchedStep = Totp.verify(record.totpSecret, totpCode, record.totpLastStep)
-                    ?: throw AuthException(401, "Invalid or reused authenticator code.")
+                if (matchedStep == null) {
+                    recordTotpFailure(record.user.id)
+                    throw AuthException(401, "Invalid or reused authenticator code.")
+                }
+                totpFailures.remove(record.user.id)
                 updateTotpLastStep(record.user.id, matchedStep)
                 val token = createSession(record.user.id)
                 return LoginResponse(user = record.user, token = token)
@@ -193,10 +210,11 @@ class AuthService(
         val now = System.currentTimeMillis()
         val policy = getMfaPolicy()
 
-        val (user, token) = db.transaction { c ->
-            val row = c.prepareStatement(
+        // Peek challenge & enforce per-account TOTP limit outside the throwing transaction.
+        val peek = db.withConnection { c ->
+            c.prepareStatement(
                 """
-                SELECT ch.user_id, ch.kind, ch.expires_at,
+                SELECT ch.user_id, ch.kind, ch.expires_at, ch.attempts,
                        u.username, u.display_name, u.role, u.disabled,
                        u.totp_secret, u.totp_enabled, u.totp_pending_secret, u.totp_last_step
                 FROM mfa_challenges ch
@@ -206,57 +224,83 @@ class AuthService(
             ).use { ps ->
                 ps.setString(1, hash)
                 ps.executeQuery().use { rs ->
-                    if (!rs.next()) throw AuthException(401, "MFA session expired. Please sign in again.")
-                    if (rs.getLong("expires_at") <= now) {
-                        throw AuthException(401, "MFA session expired. Please sign in again.")
+                    if (!rs.next()) null
+                    else if (rs.getLong("expires_at") <= now) null
+                    else {
+                        val role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER)
+                        ChallengeRow(
+                            userId = rs.getString("user_id"),
+                            kind = rs.getString("kind"),
+                            username = rs.getString("username"),
+                            displayName = rs.getString("display_name"),
+                            role = role,
+                            disabled = rs.getInt("disabled") != 0,
+                            attempts = rs.getInt("attempts"),
+                            totpSecret = rs.getString("totp_secret"),
+                            totpPendingSecret = rs.getString("totp_pending_secret"),
+                            totpLastStep = rs.getLong("totp_last_step").takeIf { !rs.wasNull() },
+                        )
                     }
-                    if (rs.getInt("disabled") != 0) throw AuthException(403, "This account has been disabled.")
-                    val role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER)
-                    ChallengeRow(
-                        userId = rs.getString("user_id"),
-                        kind = rs.getString("kind"),
-                        username = rs.getString("username"),
-                        displayName = rs.getString("display_name"),
-                        role = role,
-                        totpSecret = rs.getString("totp_secret"),
-                        totpPendingSecret = rs.getString("totp_pending_secret"),
-                        totpLastStep = rs.getLong("totp_last_step").takeIf { !rs.wasNull() },
-                    )
                 }
             }
+        } ?: throw AuthException(401, "MFA session expired. Please sign in again.")
 
-            val secretToCheck = when (row.kind) {
-                CHALLENGE_VERIFY -> row.totpSecret?.takeIf { it.isNotBlank() }
-                    ?: throw AuthException(400, "MFA is not configured for this account.")
-                CHALLENGE_ENROLL -> row.totpPendingSecret?.takeIf { it.isNotBlank() }
-                    ?: throw AuthException(400, "MFA setup has expired. Please sign in again.")
-                else -> throw AuthException(400, "Unknown MFA challenge.")
+        if (peek.disabled) throw AuthException(403, "This account has been disabled.")
+        if (peek.attempts >= MAX_CHALLENGE_ATTEMPTS) {
+            deleteMfaChallenge(hash)
+            throw AuthException(401, "Too many failed MFA attempts. Please sign in again.")
+        }
+        enforceTotpRateLimit(peek.userId)
+
+        val secretToCheck = when (peek.kind) {
+            CHALLENGE_VERIFY -> peek.totpSecret?.takeIf { it.isNotBlank() }
+                ?: throw AuthException(400, "MFA is not configured for this account.")
+            CHALLENGE_ENROLL -> peek.totpPendingSecret?.takeIf { it.isNotBlank() }
+                ?: throw AuthException(400, "MFA setup has expired. Please sign in again.")
+            else -> throw AuthException(400, "Unknown MFA challenge.")
+        }
+
+        val matchedStep = Totp.verify(secretToCheck, code, peek.totpLastStep)
+        if (matchedStep == null) {
+            // Persist attempt count OUTSIDE any rolling-back transaction.
+            val nextAttempts = incrementMfaChallengeAttempts(hash)
+            recordTotpFailure(peek.userId)
+            if (nextAttempts >= MAX_CHALLENGE_ATTEMPTS) {
+                deleteMfaChallenge(hash)
+                throw AuthException(401, "Too many failed MFA attempts. Please sign in again.")
+            }
+            throw AuthException(401, "Invalid or reused authenticator code.")
+        }
+        totpFailures.remove(peek.userId)
+
+        val (user, token) = db.transaction { c ->
+            // Atomically consume the challenge so concurrent guesses cannot reuse it.
+            val deleted = c.prepareStatement(
+                "DELETE FROM mfa_challenges WHERE token_hash = ? AND expires_at > ?",
+            ).use { ps ->
+                ps.setString(1, hash)
+                ps.setLong(2, now)
+                ps.executeUpdate()
+            }
+            if (deleted == 0) {
+                throw AuthException(401, "MFA session expired. Please sign in again.")
             }
 
-            val matchedStep = Totp.verify(secretToCheck, code, row.totpLastStep)
-                ?: throw AuthException(401, "Invalid or reused authenticator code.")
-
-            if (row.kind == CHALLENGE_ENROLL) {
+            if (peek.kind == CHALLENGE_ENROLL) {
                 c.prepareStatement(
                     "UPDATE users SET totp_secret = ?, totp_enabled = 1, totp_pending_secret = NULL, totp_last_step = ? WHERE id = ?",
                 ).use { ps ->
                     ps.setString(1, secretToCheck)
                     ps.setLong(2, matchedStep)
-                    ps.setString(3, row.userId)
+                    ps.setString(3, peek.userId)
                     ps.executeUpdate()
                 }
             } else {
                 c.prepareStatement("UPDATE users SET totp_last_step = ? WHERE id = ?").use { ps ->
                     ps.setLong(1, matchedStep)
-                    ps.setString(2, row.userId)
+                    ps.setString(2, peek.userId)
                     ps.executeUpdate()
                 }
-            }
-
-            // Consume challenge (single-use)
-            c.prepareStatement("DELETE FROM mfa_challenges WHERE token_hash = ?").use { ps ->
-                ps.setString(1, hash)
-                ps.executeUpdate()
             }
 
             val sessionToken = Crypto.newToken()
@@ -265,20 +309,20 @@ class AuthService(
                 "INSERT INTO sessions(token_hash, user_id, expires_at, created_at) VALUES(?,?,?,?)",
             ).use { ps ->
                 ps.setString(1, Crypto.sha256Hex(sessionToken))
-                ps.setString(2, row.userId)
+                ps.setString(2, peek.userId)
                 ps.setLong(3, expiresAt)
                 ps.setLong(4, now)
                 ps.executeUpdate()
             }
 
             AuthUser(
-                id = row.userId,
-                username = row.username,
-                displayName = row.displayName,
-                role = row.role,
+                id = peek.userId,
+                username = peek.username,
+                displayName = peek.displayName,
+                role = peek.role,
                 disabled = false,
                 mfaEnabled = true,
-                mfaRequiredByPolicy = isMfaRequired(row.role, policy),
+                mfaRequiredByPolicy = isMfaRequired(peek.role, policy),
             ) to sessionToken
         }
 
@@ -487,7 +531,7 @@ class AuthService(
                     ps.executeUpdate()
                 }
             }
-            if (newDisabled) {
+            if (newDisabled || newHash != null || req.resetMfa == true) {
                 c.prepareStatement("DELETE FROM sessions WHERE user_id = ?").use { ps ->
                     ps.setString(1, id)
                     ps.executeUpdate()
@@ -785,17 +829,91 @@ class AuthService(
         return token
     }
 
-    private fun enforceRateLimit(key: String) {
+    fun enforceRateLimit(key: String, maxAttempts: Int = 20, windowMs: Long = 60_000L) {
         val now = System.currentTimeMillis()
-        val windowMs = 60_000L
-        val maxAttempts = 20
+        maybeEvictStale(loginAttempts, now, windowMs)
         val list = loginAttempts.computeIfAbsent(key) { mutableListOf() }
         synchronized(list) {
             list.removeAll { now - it > windowMs }
             if (list.size >= maxAttempts) {
-                throw AuthException(429, "Too many login attempts. Please wait a minute.")
+                throw AuthException(429, "Too many attempts. Please wait a minute.")
             }
             list.add(now)
+        }
+    }
+
+    private fun enforceAccountBackoff(userId: String) {
+        val now = System.currentTimeMillis()
+        maybeEvictStale(accountFailures, now, ACCOUNT_FAILURE_WINDOW_MS)
+        val list = accountFailures[userId] ?: return
+        val (count, lastAt) = synchronized(list) {
+            list.removeAll { now - it > ACCOUNT_FAILURE_WINDOW_MS }
+            list.size to (list.lastOrNull() ?: 0L)
+        }
+        if (count >= 5) {
+            val backoffMs = minOf(60_000L, 1_000L shl minOf(count - 5, 6))
+            if (now - lastAt < backoffMs) {
+                throw AuthException(429, "Too many failed sign-in attempts for this account. Please wait a moment and try again.")
+            }
+        }
+    }
+
+    private fun recordAccountFailure(userId: String) {
+        val now = System.currentTimeMillis()
+        val list = accountFailures.computeIfAbsent(userId) { mutableListOf() }
+        synchronized(list) {
+            list.removeAll { now - it > ACCOUNT_FAILURE_WINDOW_MS }
+            list.add(now)
+        }
+    }
+
+    private fun enforceTotpRateLimit(userId: String) {
+        val now = System.currentTimeMillis()
+        maybeEvictStale(totpFailures, now, TOTP_FAILURE_WINDOW_MS)
+        val list = totpFailures[userId] ?: return
+        val count = synchronized(list) {
+            list.removeAll { now - it > TOTP_FAILURE_WINDOW_MS }
+            list.size
+        }
+        if (count >= MAX_TOTP_FAILURES_PER_ACCOUNT) {
+            throw AuthException(429, "Too many failed authenticator codes. Please wait a few minutes and try again.")
+        }
+    }
+
+    private fun recordTotpFailure(userId: String) {
+        val now = System.currentTimeMillis()
+        val list = totpFailures.computeIfAbsent(userId) { mutableListOf() }
+        synchronized(list) {
+            list.removeAll { now - it > TOTP_FAILURE_WINDOW_MS }
+            list.add(now)
+        }
+    }
+
+    private fun maybeEvictStale(map: ConcurrentHashMap<String, MutableList<Long>>, now: Long, windowMs: Long) {
+        if (rateCheckCount.incrementAndGet() % 200 != 0 && map.size < 1_000) return
+        map.entries.removeIf { (_, list) ->
+            synchronized(list) {
+                list.removeAll { now - it > windowMs }
+                list.isEmpty()
+            }
+        }
+    }
+
+    private fun incrementMfaChallengeAttempts(tokenHash: String): Int = db.transaction { c ->
+        c.prepareStatement("UPDATE mfa_challenges SET attempts = attempts + 1 WHERE token_hash = ?").use { ps ->
+            ps.setString(1, tokenHash)
+            ps.executeUpdate()
+        }
+        c.prepareStatement("SELECT attempts FROM mfa_challenges WHERE token_hash = ?").use { ps ->
+            ps.setString(1, tokenHash)
+            ps.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else MAX_CHALLENGE_ATTEMPTS }
+        }
+    }
+
+    private fun deleteMfaChallenge(tokenHash: String) = db.withConnection { c ->
+        c.prepareStatement("DELETE FROM mfa_challenges WHERE token_hash = ?").use { ps ->
+            ps.setString(1, tokenHash)
+            ps.executeUpdate()
         }
     }
 
@@ -830,6 +948,8 @@ class AuthService(
         val username: String,
         val displayName: String,
         val role: UserRole,
+        val disabled: Boolean,
+        val attempts: Int,
         val totpSecret: String?,
         val totpPendingSecret: String?,
         val totpLastStep: Long?,
@@ -839,6 +959,10 @@ class AuthService(
         private const val CHALLENGE_VERIFY = "VERIFY"
         private const val CHALLENGE_ENROLL = "ENROLL"
         private const val MFA_CHALLENGE_TTL_MS = 5 * 60_000L
+        private const val MAX_CHALLENGE_ATTEMPTS = 5
+        private const val ACCOUNT_FAILURE_WINDOW_MS = 10 * 60_000L
+        private const val TOTP_FAILURE_WINDOW_MS = 10 * 60_000L
+        private const val MAX_TOTP_FAILURES_PER_ACCOUNT = 10
         private const val TOTP_ISSUER = "ProLibertateGames"
     }
 }

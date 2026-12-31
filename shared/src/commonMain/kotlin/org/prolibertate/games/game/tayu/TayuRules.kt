@@ -377,7 +377,7 @@ object TayuRules : GameRules<TayuState, TayuMove> {
      * board is in front of everyone, and a drawn tile comes out face up.
      */
     override fun viewFor(state: TayuState, seat: Int): TayuState =
-        state.copy(bag = emptyList())
+        state.copy(seed = 0L, bag = emptyList())
 
     override fun encodeState(state: TayuState): String = json.encodeToString(state)
 

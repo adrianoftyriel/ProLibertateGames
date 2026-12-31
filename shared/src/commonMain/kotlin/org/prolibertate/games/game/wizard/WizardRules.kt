@@ -252,6 +252,7 @@ object WizardRules : GameRules<WizardState, WizardMove> {
     }
 
     override fun viewFor(state: WizardState, seat: Int): WizardState = state.copy(
+        seed = 0L,
         hands = state.hands.mapIndexed { index, hand -> if (index == seat) hand else emptyList() },
         handCounts = state.handCounts,
     )

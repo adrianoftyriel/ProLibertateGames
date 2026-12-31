@@ -424,6 +424,7 @@ object CoronationRules : GameRules<CoronationState, CoronationMove> {
     override fun viewFor(state: CoronationState, seat: Int): CoronationState {
         val inPlay = state.phase == CoronationPhase.PLAYING || state.phase == CoronationPhase.FINAL_TURNS
         return state.copy(
+            seed = 0L,
             hands = if (inPlay) {
                 state.hands.mapIndexed { index, hand -> if (index == seat) hand else emptyList() }
             } else {
