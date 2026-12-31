@@ -67,6 +67,7 @@ import org.prolibertate.games.net.online.LoginRequest
 import org.prolibertate.games.net.online.LoginResponse
 import org.prolibertate.games.net.online.MfaCodeRequest
 import org.prolibertate.games.net.online.MfaDisableRequest
+import org.prolibertate.games.net.online.MfaSetupRequest
 import org.prolibertate.games.net.online.MfaVerifyRequest
 import org.prolibertate.games.net.online.SetRoomReadyRequest
 import org.prolibertate.games.net.online.SetupAdminRequest
@@ -114,6 +115,10 @@ fun Application.configurePlgServer(
     rooms: RoomManager,
     snapshots: DebugSnapshotStore? = null,
 ) {
+    auth.onSessionsRevoked = { userId, tokenHash ->
+        rooms.closeSocketsFor(userId, tokenHash)
+    }
+
     val mcpService = GameInspectorService(ServerInspectionProvider(rooms, snapshots ?: DebugSnapshotStore(Database(":memory:"))))
     val mcpHandler = McpProtocolHandler(
         service = mcpService,
@@ -171,9 +176,7 @@ fun Application.configurePlgServer(
             ?.substring(7)
             ?.trim()
         if (!bearer.isNullOrEmpty()) return bearer
-        val cookie = request.cookies[SESSION_COOKIE]?.trim()
-        if (!cookie.isNullOrEmpty()) return cookie
-        return request.queryParameters["token"]?.trim()?.takeIf { it.isNotEmpty() }
+        return request.cookies[SESSION_COOKIE]?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     fun ApplicationCall.currentUser(): AuthUser? = auth.authenticate(extractToken())
@@ -330,6 +333,14 @@ fun Application.configurePlgServer(
                 }
                 post("/setup-admin") {
                     auth.enforceRateLimit("setup:${call.clientKey()}", maxAttempts = 10, windowMs = 60_000L)
+                    if (config.setupToken.isNotEmpty()) {
+                        val provided = call.request.header("X-Setup-Token")?.trim().orEmpty()
+                        val ok = java.security.MessageDigest.isEqual(
+                            provided.toByteArray(Charsets.UTF_8),
+                            config.setupToken.toByteArray(Charsets.UTF_8),
+                        )
+                        if (!ok) throw AuthException(403, "Valid setup token required.")
+                    }
                     val req = call.receive<SetupAdminRequest>()
                     val (user, token) = auth.setupFirstAdmin(req.username, req.displayName, req.password)
                     call.setSessionCookie(token)
@@ -361,19 +372,29 @@ fun Application.configurePlgServer(
                 }
                 post("/mfa/setup") {
                     val user = call.requireUser()
-                    call.respond(auth.setupMfaForUser(user))
+                    auth.enforceRateLimit("mfa-setup:${call.clientKey()}", maxAttempts = 10, windowMs = 60_000L)
+                    val req = runCatching { call.receive<MfaSetupRequest>() }.getOrDefault(MfaSetupRequest())
+                    call.respond(auth.setupMfaForUser(user, req.currentPassword, req.currentTotpCode))
                 }
                 post("/mfa/confirm") {
                     val user = call.requireUser()
                     auth.enforceRateLimit("mfa-confirm:${call.clientKey()}", maxAttempts = 10, windowMs = 60_000L)
                     val req = call.receive<MfaCodeRequest>()
-                    call.respond(auth.confirmMfaForUser(user, req.code))
+                    call.respond(
+                        auth.confirmMfaForUser(
+                            user = user,
+                            code = req.code,
+                            currentPassword = req.currentPassword,
+                            currentTotpCode = req.currentTotpCode,
+                            keepSessionToken = call.extractToken(),
+                        ),
+                    )
                 }
                 post("/mfa/disable") {
                     val user = call.requireUser()
                     auth.enforceRateLimit("mfa-disable:${call.clientKey()}", maxAttempts = 10, windowMs = 60_000L)
                     val req = call.receive<MfaDisableRequest>()
-                    call.respond(auth.disableMfaForUser(user, req.password))
+                    call.respond(auth.disableMfaForUser(user, req.password, keepSessionToken = call.extractToken()))
                 }
                 post("/logout") {
                     auth.logout(call.extractToken())
@@ -488,7 +509,7 @@ fun Application.configurePlgServer(
             route("/rooms") {
                 get {
                     val user = call.requireUser()
-                    call.respond(rooms.listRoomsVisibleTo(user.id))
+                    call.respond(rooms.listRoomsVisibleTo(user.id, isAdmin = user.role == UserRole.ADMIN))
                 }
                 post {
                     val user = call.requireUser()
@@ -501,7 +522,7 @@ fun Application.configurePlgServer(
                 get("/{code}") {
                     val user = call.requireUser()
                     val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
-                    call.respond(rooms.getRoom(code, user.id))
+                    call.respond(rooms.getRoom(code, user.id, isAdmin = user.role == UserRole.ADMIN))
                 }
                 post("/{code}/join") {
                     val user = call.requireUser()
@@ -549,6 +570,11 @@ fun Application.configurePlgServer(
                 val req = call.receive<CreateScoreRoomRequest>()
                 call.respond(HttpStatusCode.Created, rooms.createScoreRoom(user, req.title))
             }
+            post("/score-rooms/{code}/join") {
+                val user = call.requireUser()
+                val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
+                call.respond(rooms.joinScoreRoom(code, user))
+            }
         }
 
         // WebSockets
@@ -557,14 +583,22 @@ fun Application.configurePlgServer(
                 close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Cross-origin WebSocket rejected"))
                 return@webSocket
             }
-            val user = call.currentUser()
+            val rawToken = call.extractToken()
+            val user = auth.authenticate(rawToken)
             if (user == null) {
                 close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Sign in required"))
                 return@webSocket
             }
+            val tokenHash = rawToken?.let(Crypto::sha256Hex)
             val code = call.parameters["code"].orEmpty()
             try {
-                rooms.handleGameSocket(code, user, this)
+                rooms.handleGameSocket(
+                    codeRaw = code,
+                    user = user,
+                    session = this,
+                    sessionTokenHash = tokenHash,
+                    isSessionValid = { auth.authenticate(rawToken) != null },
+                )
             } catch (e: RoomException) {
                 close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, e.message ?: "Room error"))
             }
@@ -575,14 +609,23 @@ fun Application.configurePlgServer(
                 close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Cross-origin WebSocket rejected"))
                 return@webSocket
             }
-            val user = call.currentUser()
+            val rawToken = call.extractToken()
+            val user = auth.authenticate(rawToken)
             if (user == null) {
                 close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Sign in required"))
                 return@webSocket
             }
+            val tokenHash = rawToken?.let(Crypto::sha256Hex)
             val code = call.parameters["code"].orEmpty()
             try {
-                rooms.handleScoreSocket(code, user, this)
+                rooms.handleScoreSocket(
+                    codeRaw = code,
+                    user = user,
+                    session = this,
+                    sessionTokenHash = tokenHash,
+                    isAdmin = user.role == UserRole.ADMIN,
+                    isSessionValid = { auth.authenticate(rawToken) != null },
+                )
             } catch (e: RoomException) {
                 close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, e.message ?: "Room error"))
             }

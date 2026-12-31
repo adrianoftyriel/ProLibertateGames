@@ -12,6 +12,7 @@ data class ServerConfig(
     val trustProxy: Boolean,
     val sessionTtlDays: Long,
     val finishedRoomTtlHours: Long,
+    val setupToken: String = "",
 ) {
     companion object {
         fun fromEnv(): ServerConfig = ServerConfig(
@@ -24,6 +25,7 @@ data class ServerConfig(
             trustProxy = System.getenv("PLG_TRUST_PROXY")?.equals("false", ignoreCase = true) != true,
             sessionTtlDays = System.getenv("PLG_SESSION_TTL_DAYS")?.toLongOrNull()?.coerceIn(1L, 365L) ?: 30L,
             finishedRoomTtlHours = System.getenv("PLG_FINISHED_ROOM_TTL_HOURS")?.toLongOrNull()?.coerceIn(1L, 720L) ?: 72L,
+            setupToken = System.getenv("PLG_SETUP_TOKEN")?.trim().orEmpty(),
         )
     }
 }

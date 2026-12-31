@@ -195,7 +195,7 @@ object WebPages {
 
     <section class="card">
       <h2>MCP Inspector Tokens</h2>
-      <p class="sub">Read-only Bearer tokens for connecting an AI assistant to <span class="mono">/mcp</span>. Tokens are shown once when created.</p>
+      <p class="sub">Read-only Bearer tokens for connecting an AI assistant to <span class="mono">/mcp</span>. Tokens expire after 90 days, are revoked if their creator is disabled/deleted, and can inspect full game state (including hidden hands). Shown once when created.</p>
       <form id="mcpForm" class="row">
         <div><label for="mcpLabel">Label</label><input id="mcpLabel" placeholder="e.g. Dev Assistant"></div>
         <button type="submit">Create Token</button>
