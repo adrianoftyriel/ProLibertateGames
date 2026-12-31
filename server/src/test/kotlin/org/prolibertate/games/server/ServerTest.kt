@@ -93,28 +93,43 @@ class ServerTest {
             val joined = rooms1.joinGameRoom(created.code, guest)
             assertEquals(1, joined.mySeat)
 
-            // Cannot start until all human players are ready
+            // Host is implicitly ready, but cannot start until guest is ready
             try {
                 rooms1.startGameRoom(created.code, host)
-                fail("Expected 409 when players are not ready")
+                fail("Expected 409 when guest is not ready")
             } catch (e: RoomException) {
                 assertEquals(409, e.statusCode)
             }
 
-            rooms1.setSeatReady(created.code, host, true)
             rooms1.setSeatReady(created.code, guest, true)
 
             // Host changing game/settings resets ready status
             val updated = rooms1.updateGameRoom(
                 created.code,
                 host,
-                UpdateRoomRequest(gameId = GameCatalog.CHECKERS, aiDifficulty = AiDifficulty.HARD),
+                UpdateRoomRequest(gameId = GameCatalog.EUCHRE, aiDifficulty = AiDifficulty.HARD),
             )
-            assertEquals(GameCatalog.CHECKERS, updated.gameId)
+            assertEquals(GameCatalog.EUCHRE, updated.gameId)
             assertEquals(AiDifficulty.HARD, updated.aiDifficulty)
-            assertTrue(updated.seats.filter { !it.isAi }.all { !it.ready })
+            assertTrue(updated.seats.filter { !it.isAi && !it.isHost }.all { !it.ready })
+            assertTrue("Host must remain implicitly ready", updated.seats.first { it.isHost }.ready)
 
-            // Cannot start again until re-readied
+            // Host can swap seats to pair with guest on Team A (seats 0 & 2)
+            val swapped = rooms1.swapSeats(created.code, host, 1, 2)
+            assertEquals(host.id, swapped.seats[0].userId)
+            assertTrue(swapped.seats[0].isHost)
+            assertEquals(guest.id, swapped.seats[2].userId)
+            assertEquals(0, swapped.seats[0].team)
+            assertEquals(0, swapped.seats[2].team)
+
+            // Host keeps host status even after swapping out of seat 0 (0 <-> 2 stays Team A)
+            val hostMoved = rooms1.swapSeats(created.code, host, 0, 2)
+            assertEquals(guest.id, hostMoved.seats[0].userId)
+            assertEquals(host.id, hostMoved.seats[2].userId)
+            assertTrue(hostMoved.seats[2].isHost)
+            assertEquals(false, hostMoved.seats[0].isHost)
+
+            // Cannot start again until guest re-readies
             try {
                 rooms1.startGameRoom(created.code, host)
                 fail("Expected 409 after settings change reset ready flags")
@@ -122,13 +137,12 @@ class ServerTest {
                 assertEquals(409, e.statusCode)
             }
 
-            rooms1.setSeatReady(created.code, host, true)
             rooms1.setSeatReady(created.code, guest, true)
 
             val started = rooms1.startGameRoom(created.code, host)
             assertEquals(RoomStatus.PLAYING, started.status)
 
-            // Mark finished and confirm returnRoomToLobby brings players back with ready=false
+            // Mark finished and confirm returnRoomToLobby brings players back with guest ready=false
             db1.withConnection { c ->
                 c.prepareStatement("UPDATE rooms SET status = 'FINISHED' WHERE code = ?").use { ps ->
                     ps.setString(1, created.code)
@@ -137,10 +151,9 @@ class ServerTest {
             }
             val backInLobby = rooms1.returnRoomToLobby(created.code, guest)
             assertEquals(RoomStatus.LOBBY, backInLobby.status)
-            assertTrue(backInLobby.seats.filter { !it.isAi }.all { !it.ready })
+            assertTrue(backInLobby.seats.filter { !it.isAi && !it.isHost }.all { !it.ready })
 
             // Re-start for persistence check
-            rooms1.setSeatReady(created.code, host, true)
             rooms1.setSeatReady(created.code, guest, true)
             rooms1.startGameRoom(created.code, host)
 
@@ -155,7 +168,9 @@ class ServerTest {
             val rooms2 = RoomManager(db2, finishedRoomTtlHours = 72)
             val reloaded = rooms2.getRoom(created.code, guest.id)
             assertEquals(RoomStatus.PLAYING, reloaded.status)
-            assertEquals(1, reloaded.mySeat)
+            assertEquals(0, reloaded.mySeat)
+            assertEquals(2, rooms2.getRoom(created.code, host.id).mySeat)
+            assertTrue(rooms2.getRoom(created.code, host.id).seats[2].isHost)
             assertEquals(2, rooms2.listRoomsForUser(host.id).size)
             rooms2.shutdown()
             db2.close()

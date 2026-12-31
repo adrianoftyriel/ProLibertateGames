@@ -380,7 +380,7 @@ class RoomManager(
         if (row.status == RoomStatus.FINISHED) throw RoomException(409, "This game is already finished.")
 
         val seats = db.withConnection { c -> loadSeats(c, code) }
-        val unready = seats.filter { !it.isAi && !it.ready }
+        val unready = seats.filter { !it.isAi && !it.isHost && !it.ready }
         if (unready.isNotEmpty()) {
             val names = unready.joinToString(", ") { it.name }
             throw RoomException(409, "All players must be ready before starting (waiting on: $names).")
@@ -389,6 +389,73 @@ class RoomManager(
         val live = getOrCreateLiveRoom(code) as? LiveGameRoom
             ?: throw RoomException(500, "Could not start room.")
         live.startMatch(restoreState = null)
+        return getRoom(code, user.id)
+    }
+
+    suspend fun swapSeats(
+        codeRaw: String,
+        user: AuthUser,
+        seatA: Int,
+        seatB: Int,
+        isAdmin: Boolean = false,
+    ): RoomSummary {
+        val code = normalizeRoomCode(codeRaw)
+        if (seatA == seatB) return getRoom(code, user.id)
+        val now = System.currentTimeMillis()
+        db.transaction { c ->
+            val row = loadRoomRow(c, code) ?: throw RoomException(404, "Room not found.")
+            if (row.kind != RoomKind.GAME) throw RoomException(400, "Not a game room.")
+            if (row.status != RoomStatus.LOBBY) {
+                throw RoomException(409, "Seats and teams can only be changed before the game starts.")
+            }
+            val seats = loadSeats(c, code)
+            val a = seats.firstOrNull { it.seat == seatA } ?: throw RoomException(400, "Invalid seat $seatA.")
+            val b = seats.firstOrNull { it.seat == seatB } ?: throw RoomException(400, "Invalid seat $seatB.")
+            val isHostOrAdmin = isAdmin || row.hostUserId == user.id
+            if (!isHostOrAdmin && a.userId != user.id && b.userId != user.id) {
+                throw RoomException(403, "You can only move your own seat.")
+            }
+
+            val teamA = GameRegistry.teamForSeat(row.gameId, seatA, seats.size)
+            val teamB = GameRegistry.teamForSeat(row.gameId, seatB, seats.size)
+            val aKind = if (a.isAi) PlayerKind.AI.name else PlayerKind.HUMAN_REMOTE.name
+            val bKind = if (b.isAi) PlayerKind.AI.name else PlayerKind.HUMAN_REMOTE.name
+            val teamChanged = teamA != teamB
+
+            // Swap occupant A -> seat B, occupant B -> seat A (keep room_seats primary key unique via direct updates).
+            c.prepareStatement(
+                "UPDATE room_seats SET user_id = ?, display_name = ?, kind = ?, team = ?, ready = ? WHERE room_code = ? AND seat = ?",
+            ).use { ps ->
+                // Seat A gets B's occupant
+                ps.setString(1, b.userId)
+                ps.setString(2, if (b.isAi) defaultSeatName(row.gameId, seatA, teamA) else b.name)
+                ps.setString(3, bKind)
+                ps.setInt(4, teamA)
+                ps.setInt(5, if (!b.isAi && !teamChanged && b.ready) 1 else 0)
+                ps.setString(6, code)
+                ps.setInt(7, seatA)
+                ps.executeUpdate()
+
+                // Seat B gets A's occupant
+                ps.setString(1, a.userId)
+                ps.setString(2, if (a.isAi) defaultSeatName(row.gameId, seatB, teamB) else a.name)
+                ps.setString(3, aKind)
+                ps.setInt(4, teamB)
+                ps.setInt(5, if (!a.isAi && !teamChanged && a.ready) 1 else 0)
+                ps.setString(6, code)
+                ps.setInt(7, seatB)
+                ps.executeUpdate()
+            }
+            c.prepareStatement("UPDATE rooms SET updated_at = ? WHERE code = ?").use { ps ->
+                ps.setLong(1, now)
+                ps.setString(2, code)
+                ps.executeUpdate()
+            }
+        }
+        (getOrCreateLiveRoom(code) as? LiveGameRoom)?.let { live ->
+            live.swapSeatSockets(seatA, seatB)
+            live.broadcastLobby()
+        }
         return getRoom(code, user.id)
     }
 
@@ -580,7 +647,7 @@ class RoomManager(
                 conn.emitIncoming(msg)
             }
         } finally {
-            live.detach(seat, conn)
+            live.detach(conn)
         }
     }
 
@@ -752,8 +819,9 @@ class RoomManager(
             }
         }
 
-    private fun loadSeats(c: java.sql.Connection, code: String): List<RoomSeatDto> =
-        c.prepareStatement(
+    private fun loadSeats(c: java.sql.Connection, code: String, hostUserId: String? = null): List<RoomSeatDto> {
+        val effectiveHostId = hostUserId ?: loadRoomRow(c, code)?.hostUserId
+        return c.prepareStatement(
             "SELECT seat, user_id, display_name, kind, team, ready FROM room_seats WHERE room_code = ? ORDER BY seat ASC",
         ).use { ps ->
             ps.setString(1, code)
@@ -762,27 +830,30 @@ class RoomManager(
                     val live = rooms[code] as? LiveGameRoom
                     while (rs.next()) {
                         val seat = rs.getInt("seat")
+                        val userId = rs.getString("user_id")
                         val kind = rs.getString("kind")
+                        val isHost = effectiveHostId != null && userId != null && userId == effectiveHostId
                         add(
                             RoomSeatDto(
                                 seat = seat,
-                                userId = rs.getString("user_id"),
+                                userId = userId,
                                 name = rs.getString("display_name"),
                                 team = rs.getInt("team"),
                                 isAi = kind == PlayerKind.AI.name,
-                                isHost = seat == 0,
+                                isHost = isHost,
                                 online = live?.isSeatOnline(seat) == true,
-                                ready = rs.getInt("ready") != 0,
+                                ready = isHost || rs.getInt("ready") != 0,
                             ),
                         )
                     }
                 }
             }
         }
+    }
 
     private fun loadSummary(c: java.sql.Connection, code: String, forUserId: String?): RoomSummary? {
         val row = loadRoomRow(c, code) ?: return null
-        val seats = if (row.kind == RoomKind.GAME) loadSeats(c, code) else emptyList()
+        val seats = if (row.kind == RoomKind.GAME) loadSeats(c, code, row.hostUserId) else emptyList()
         val mySeat = forUserId?.let { uid -> seats.firstOrNull { it.userId == uid }?.seat }
         return RoomSummary(
             code = row.code,
@@ -834,10 +905,22 @@ class RoomManager(
 
         fun isSeatOnline(seat: Int): Boolean = seatSockets[seat]?.isOpen == true
 
+        fun swapSeatSockets(seatA: Int, seatB: Int) {
+            synchronized(seatSockets) {
+                val connA = seatSockets.remove(seatA)
+                val connB = seatSockets.remove(seatB)
+                if (connB != null) seatSockets[seatA] = connB
+                if (connA != null) seatSockets[seatB] = connA
+            }
+        }
+
         fun inspect(roomCode: String) = controller?.inspectSnapshot(id = roomCode, onlineRoomCode = roomCode)
 
         suspend fun attach(seat: Int, user: AuthUser, conn: ServerSocketConnection) {
-            seatSockets.put(seat, conn)?.close()
+            val previous = synchronized(seatSockets) {
+                seatSockets.put(seat, conn)
+            }
+            previous?.close()
             val row = manager.db.withConnection { c -> manager.loadRoomRow(c, code) } ?: return
             val active = controller
             if (active != null && currentConfig != null) {
@@ -851,8 +934,16 @@ class RoomManager(
             }
         }
 
-        fun detach(seat: Int, conn: ServerSocketConnection) {
-            if (seatSockets.remove(seat, conn)) {
+        fun detach(conn: ServerSocketConnection) {
+            val removed = synchronized(seatSockets) {
+                val entry = seatSockets.entries.firstOrNull { it.value === conn }
+                if (entry != null) {
+                    seatSockets.remove(entry.key, conn)
+                } else {
+                    false
+                }
+            }
+            if (removed) {
                 manager.scope.launch {
                     if (controller == null) broadcastLobby()
                 }

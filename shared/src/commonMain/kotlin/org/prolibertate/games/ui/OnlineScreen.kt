@@ -69,6 +69,7 @@ import org.prolibertate.games.net.SheetEdit
 import org.prolibertate.games.net.SheetState
 import org.prolibertate.games.net.StartGame
 import org.prolibertate.games.net.online.AuthUser
+import org.prolibertate.games.net.online.OnlineApiException
 import org.prolibertate.games.net.online.RoomKind
 import org.prolibertate.games.net.online.RoomStatus
 import org.prolibertate.games.net.online.RoomSummary
@@ -458,6 +459,7 @@ fun OnlineRoomScreen(
     var readySeats by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var gamePickerOpen by remember { mutableStateOf(false) }
     var updatingSettings by remember { mutableStateOf(false) }
+    var swapSourceSeat by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var statusText by remember { mutableStateOf("Connecting…") }
     var copied by remember { mutableStateOf(false) }
@@ -568,6 +570,15 @@ fun OnlineRoomScreen(
                     }
                 }
             }.onFailure { err ->
+                if (err is OnlineApiException && (err.statusCode == 404 || err.statusCode == 403)) {
+                    error = if (err.statusCode == 404) {
+                        "Room $code was not found (it may have been deleted)."
+                    } else {
+                        err.message ?: "Access denied."
+                    }
+                    statusText = "Unavailable"
+                    return@LaunchedEffect
+                }
                 error = err.message ?: "Connection lost."
                 statusText = "Reconnecting…"
             }
@@ -748,45 +759,145 @@ fun OnlineRoomScreen(
                 }
             }
 
+            val mySeatIndex = seats.firstOrNull { it.deviceId != null && it.deviceId == me?.id }?.seat ?: room?.mySeat
+            val isTeamGame = currentSeatCount >= 4 && (
+                currentGameId in setOf(GameCatalog.EUCHRE, GameCatalog.KAISER, GameCatalog.SEQUENCE, GameCatalog.TAYU) ||
+                    currentGameId == GameCatalog.CRIBBAGE
+                )
+
             if (seats.isNotEmpty()) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Seats", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (isTeamGame) "Seats & Teams" else "Seats",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (swapSourceSeat != null) {
+                                TextButton(onClick = { swapSourceSeat = null }) {
+                                    Text("Cancel swap")
+                                }
+                            }
+                        }
+                        if (isLobby && isTeamGame) {
+                            val teamASeats = seats.filter { it.seat % 2 == 0 }.joinToString(" & ") { "${it.seat + 1}" }
+                            val teamBSeats = seats.filter { it.seat % 2 == 1 }.joinToString(" & ") { "${it.seat + 1}" }
+                            Text(
+                                "Seats $teamASeats play as Team A; Seats $teamBSeats play as Team B. Swap seats to arrange teams.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         seats.forEach { slot ->
-                            val isReady = slot.kind == PlayerKind.AI || slot.seat in readySeats
+                            val slotIsHost = slot.deviceId != null && slot.deviceId == room?.hostUserId
+                            val isReady = slot.kind == PlayerKind.AI || slotIsHost || slot.seat in readySeats
+                            val teamLabel = if (isTeamGame) {
+                                if (slot.seat % 2 == 0) "Team A" else "Team B"
+                            } else {
+                                null
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
                                     val dotColor = when {
                                         slot.kind == PlayerKind.AI -> MaterialTheme.colorScheme.outline
                                         slot.peerId != null -> Color(0xFF2E7D32)
                                         else -> Color(0xFFEF6C00)
                                     }
                                     Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(dotColor))
-                                    Text("Seat ${slot.seat + 1}: ${slot.name}")
+                                    Column {
+                                        Text("Seat ${slot.seat + 1}: ${slot.name}")
+                                        if (teamLabel != null) {
+                                            Text(
+                                                teamLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
                                 }
-                                Text(
-                                    text = when {
-                                        slot.kind == PlayerKind.AI -> "AI"
-                                        isLobby && isReady -> "Ready"
-                                        isLobby -> "Not ready"
-                                        else -> "Player"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isLobby && isReady && slot.kind != PlayerKind.AI) FontWeight.Bold else FontWeight.Normal,
-                                    color = when {
-                                        slot.kind == PlayerKind.AI -> MaterialTheme.colorScheme.onSurfaceVariant
-                                        isLobby && isReady -> Color(0xFF2E7D32)
-                                        isLobby -> Color(0xFFEF6C00)
-                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = when {
+                                            slot.kind == PlayerKind.AI -> "AI"
+                                            isLobby && slotIsHost -> "Host"
+                                            isLobby && isReady -> "Ready"
+                                            isLobby -> "Not ready"
+                                            else -> "Player"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isLobby && (slotIsHost || isReady) && slot.kind != PlayerKind.AI) FontWeight.Bold else FontWeight.Normal,
+                                        color = when {
+                                            slot.kind == PlayerKind.AI -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            isLobby && slotIsHost -> MaterialTheme.colorScheme.primary
+                                            isLobby && isReady -> Color(0xFF2E7D32)
+                                            isLobby -> Color(0xFFEF6C00)
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                    if (isLobby && isHost) {
+                                        val picked = swapSourceSeat
+                                        TextButton(
+                                            onClick = {
+                                                if (picked == null) {
+                                                    swapSourceSeat = slot.seat
+                                                } else if (picked == slot.seat) {
+                                                    swapSourceSeat = null
+                                                } else {
+                                                    swapSourceSeat = null
+                                                    scope.launch {
+                                                        error = null
+                                                        runCatching { env.onlineClient.swapRoomSeats(code, picked, slot.seat) }
+                                                            .onSuccess { updated ->
+                                                                room = updated
+                                                                readySeats = updated.seats.filter { !it.isAi && it.ready }.map { it.seat }.toSet()
+                                                            }
+                                                            .onFailure { error = it.message ?: "Could not swap seats." }
+                                                    }
+                                                }
+                                            },
+                                        ) {
+                                            Text(
+                                                when {
+                                                    picked == null -> "Swap"
+                                                    picked == slot.seat -> "Selected"
+                                                    else -> "Swap here"
+                                                },
+                                            )
+                                        }
+                                    } else if (isLobby && mySeatIndex != null && slot.seat != mySeatIndex) {
+                                        TextButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    error = null
+                                                    runCatching { env.onlineClient.swapRoomSeats(code, mySeatIndex, slot.seat) }
+                                                        .onSuccess { updated ->
+                                                            room = updated
+                                                            readySeats = updated.seats.filter { !it.isAi && it.ready }.map { it.seat }.toSet()
+                                                        }
+                                                        .onFailure { error = it.message ?: "Could not switch seats." }
+                                                }
+                                            },
+                                        ) {
+                                            Text("Move here")
+                                        }
+                                    }
+                                }
                             }
                             HorizontalDivider()
                         }
@@ -794,13 +905,12 @@ fun OnlineRoomScreen(
                 }
             }
 
-            val mySeatIndex = seats.firstOrNull { it.deviceId != null && it.deviceId == me?.id }?.seat ?: room?.mySeat
-            val humanSeats = seats.filter { it.kind != PlayerKind.AI }
-            val readyHumanCount = humanSeats.count { it.seat in readySeats }
-            val allHumansReady = humanSeats.isNotEmpty() && readyHumanCount == humanSeats.size
+            val guestHumanSeats = seats.filter { it.kind != PlayerKind.AI && it.deviceId != room?.hostUserId }
+            val readyGuestCount = guestHumanSeats.count { it.seat in readySeats }
+            val allGuestsReady = readyGuestCount == guestHumanSeats.size
             val amIReady = mySeatIndex != null && mySeatIndex in readySeats
 
-            if (isLobby && mySeatIndex != null) {
+            if (isLobby && mySeatIndex != null && !isHost) {
                 if (amIReady) {
                     OutlinedButton(
                         onClick = {
@@ -834,7 +944,7 @@ fun OnlineRoomScreen(
 
             if (isHost && isLobby) {
                 Button(
-                    enabled = allHumansReady,
+                    enabled = allGuestsReady,
                     onClick = {
                         scope.launch {
                             error = null
@@ -845,8 +955,8 @@ fun OnlineRoomScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        if (allHumansReady) "Start Game"
-                        else "Waiting for players to ready up ($readyHumanCount/${humanSeats.size})",
+                        if (allGuestsReady) "Start Game"
+                        else "Waiting for players to ready up ($readyGuestCount/${guestHumanSeats.size})",
                     )
                 }
             }
@@ -909,6 +1019,15 @@ fun OnlineScoreScreen(
                     }
                 }
             }.onFailure { err ->
+                if (err is OnlineApiException && (err.statusCode == 404 || err.statusCode == 403)) {
+                    error = if (err.statusCode == 404) {
+                        "Room $code was not found (it may have been deleted)."
+                    } else {
+                        err.message ?: "Access denied."
+                    }
+                    statusText = "Unavailable"
+                    return@LaunchedEffect
+                }
                 error = err.message ?: "Connection lost."
                 statusText = "Reconnecting…"
             }

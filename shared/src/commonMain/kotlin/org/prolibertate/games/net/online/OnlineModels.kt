@@ -140,6 +140,12 @@ data class SetRoomReadyRequest(
 )
 
 @Serializable
+data class SwapSeatsRequest(
+    val seatA: Int,
+    val seatB: Int,
+)
+
+@Serializable
 data class CreateScoreRoomRequest(
     val title: String = "",
 )

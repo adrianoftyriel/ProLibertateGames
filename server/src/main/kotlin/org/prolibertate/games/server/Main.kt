@@ -64,6 +64,7 @@ import org.prolibertate.games.net.online.MfaDisableRequest
 import org.prolibertate.games.net.online.MfaVerifyRequest
 import org.prolibertate.games.net.online.SetRoomReadyRequest
 import org.prolibertate.games.net.online.SetupAdminRequest
+import org.prolibertate.games.net.online.SwapSeatsRequest
 import org.prolibertate.games.net.online.UpdateRoomRequest
 import org.prolibertate.games.net.online.UserRole
 import org.prolibertate.games.net.online.onlineJson
@@ -472,6 +473,12 @@ fun Application.configurePlgServer(
                     val user = call.requireUser()
                     val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
                     call.respond(rooms.returnRoomToLobby(code, user, isAdmin = user.role == UserRole.ADMIN))
+                }
+                post("/{code}/swap-seats") {
+                    val user = call.requireUser()
+                    val code = call.parameters["code"] ?: throw RoomException(400, "Missing room code.")
+                    val req = call.receive<SwapSeatsRequest>()
+                    call.respond(rooms.swapSeats(code, user, req.seatA, req.seatB, isAdmin = user.role == UserRole.ADMIN))
                 }
                 delete("/{code}") {
                     val user = call.requireUser()
