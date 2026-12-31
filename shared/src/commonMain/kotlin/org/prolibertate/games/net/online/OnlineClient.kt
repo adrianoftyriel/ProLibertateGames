@@ -243,6 +243,15 @@ class OnlineClient(
         return onlineJson.decodeFromString(body)
     }
 
+    suspend fun swapRoomSeats(code: String, seatA: Int, seatB: Int): RoomSummary {
+        val body = http.post("${resolveHttpBase()}/api/rooms/${normalizeRoomCode(code)}/swap-seats") {
+            attachAuth()
+            contentType(ContentType.Application.Json)
+            setBody(SwapSeatsRequest(seatA = seatA, seatB = seatB))
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
     suspend fun createScoreRoom(title: String = ""): RoomSummary {
         val body = http.post("${resolveHttpBase()}/api/score-rooms") {
             attachAuth()
