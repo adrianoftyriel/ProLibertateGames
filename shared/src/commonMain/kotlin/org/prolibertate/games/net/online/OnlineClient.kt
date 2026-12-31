@@ -115,10 +115,51 @@ class OnlineClient(
         return onlineJson.decodeFromString(body)
     }
 
-    suspend fun login(username: String, password: String): LoginResponse {
+    suspend fun login(username: String, password: String, totpCode: String? = null): LoginResponse {
         val body = http.post("${resolveHttpBase()}/api/auth/login") {
             contentType(ContentType.Application.Json)
-            setBody(LoginRequest(username = username.trim(), password = password))
+            setBody(LoginRequest(username = username.trim(), password = password, totpCode = totpCode?.trim()?.takeIf { it.isNotEmpty() }))
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
+    suspend fun verifyMfa(challengeToken: String, code: String): LoginResponse {
+        val body = http.post("${resolveHttpBase()}/api/auth/mfa/verify") {
+            contentType(ContentType.Application.Json)
+            setBody(MfaVerifyRequest(challengeToken = challengeToken, code = code.trim()))
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
+    suspend fun enrollMfaDuringLogin(challengeToken: String, code: String): LoginResponse {
+        val body = http.post("${resolveHttpBase()}/api/auth/mfa/enroll") {
+            contentType(ContentType.Application.Json)
+            setBody(MfaVerifyRequest(challengeToken = challengeToken, code = code.trim()))
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
+    suspend fun setupMfa(): MfaSetupResponse {
+        val body = http.post("${resolveHttpBase()}/api/auth/mfa/setup") {
+            attachAuth()
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
+    suspend fun confirmMfa(code: String): AuthUser {
+        val body = http.post("${resolveHttpBase()}/api/auth/mfa/confirm") {
+            attachAuth()
+            contentType(ContentType.Application.Json)
+            setBody(MfaCodeRequest(code = code.trim()))
+        }.requireOk()
+        return onlineJson.decodeFromString(body)
+    }
+
+    suspend fun disableMfa(password: String): AuthUser {
+        val body = http.post("${resolveHttpBase()}/api/auth/mfa/disable") {
+            attachAuth()
+            contentType(ContentType.Application.Json)
+            setBody(MfaDisableRequest(password = password))
         }.requireOk()
         return onlineJson.decodeFromString(body)
     }

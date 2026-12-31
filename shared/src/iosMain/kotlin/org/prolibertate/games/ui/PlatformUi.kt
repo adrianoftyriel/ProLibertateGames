@@ -5,6 +5,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.PlatformTextStyle
 import platform.Foundation.NSNotificationCenter
@@ -14,6 +15,12 @@ import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIPasteboard
+
+@Composable
+actual fun Modifier.credentialAutofill(
+    type: CredentialFieldType,
+    onFill: (String) -> Unit,
+): Modifier = this
 
 /** iOS has no back button; every screen that needs one draws its own. */
 @Composable

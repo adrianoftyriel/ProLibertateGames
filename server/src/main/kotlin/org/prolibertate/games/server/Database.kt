@@ -159,10 +159,47 @@ class Database(path: String) : AutoCloseable {
                 )
                 """.trimIndent(),
             )
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS server_settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+                """.trimIndent(),
+            )
+            st.executeUpdate(
+                """
+                CREATE TABLE IF NOT EXISTS mfa_challenges (
+                    token_hash TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    kind TEXT NOT NULL,
+                    expires_at INTEGER NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
             st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)")
             st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_room_seats_user ON room_seats(user_id)")
             st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_rooms_status ON rooms(status, updated_at)")
             st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_debug_snapshots_created ON debug_snapshots(created_at)")
+            st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_mfa_challenges_user ON mfa_challenges(user_id)")
+
+            // Additive columns on users for TOTP MFA (safe on existing SQLite DBs).
+            val userCols = st.executeQuery("PRAGMA table_info(users)").use { rs ->
+                buildSet { while (rs.next()) add(rs.getString("name")) }
+            }
+            if ("totp_secret" !in userCols) {
+                st.executeUpdate("ALTER TABLE users ADD COLUMN totp_secret TEXT")
+            }
+            if ("totp_enabled" !in userCols) {
+                st.executeUpdate("ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0")
+            }
+            if ("totp_pending_secret" !in userCols) {
+                st.executeUpdate("ALTER TABLE users ADD COLUMN totp_pending_secret TEXT")
+            }
+            if ("totp_last_step" !in userCols) {
+                st.executeUpdate("ALTER TABLE users ADD COLUMN totp_last_step INTEGER")
+            }
         }
     }
 

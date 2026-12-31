@@ -10,18 +10,24 @@ const val ONLINE_ROOM_CODE_LEN = 6
 enum class UserRole { USER, ADMIN }
 
 @Serializable
+enum class MfaPolicy { OPTIONAL, REQUIRED_ADMINS, REQUIRED_ALL }
+
+@Serializable
 data class AuthUser(
     val id: String,
     val username: String,
     val displayName: String,
     val role: UserRole = UserRole.USER,
     val disabled: Boolean = false,
+    val mfaEnabled: Boolean = false,
+    val mfaRequiredByPolicy: Boolean = false,
 )
 
 @Serializable
 data class AuthStatusResponse(
     val setupRequired: Boolean,
     val user: AuthUser? = null,
+    val mfaPolicy: MfaPolicy = MfaPolicy.OPTIONAL,
 )
 
 @Serializable
@@ -35,12 +41,45 @@ data class SetupAdminRequest(
 data class LoginRequest(
     val username: String,
     val password: String,
+    val totpCode: String? = null,
 )
 
 @Serializable
 data class LoginResponse(
-    val user: AuthUser,
+    val user: AuthUser? = null,
     val token: String? = null,
+    val mfaRequired: Boolean = false,
+    val mfaEnrollmentRequired: Boolean = false,
+    val challengeToken: String? = null,
+    val totpSecret: String? = null,
+    val otpauthUri: String? = null,
+)
+
+@Serializable
+data class MfaVerifyRequest(
+    val challengeToken: String,
+    val code: String,
+)
+
+@Serializable
+data class MfaSetupResponse(
+    val secret: String,
+    val otpauthUri: String,
+)
+
+@Serializable
+data class MfaCodeRequest(
+    val code: String,
+)
+
+@Serializable
+data class MfaDisableRequest(
+    val password: String,
+)
+
+@Serializable
+data class AdminSecuritySettingsDto(
+    val mfaPolicy: MfaPolicy,
 )
 
 @Serializable
@@ -107,6 +146,7 @@ data class AdminUserDto(
     val displayName: String,
     val role: UserRole,
     val disabled: Boolean,
+    val mfaEnabled: Boolean = false,
     val createdAtMillis: Long,
 )
 
@@ -125,6 +165,7 @@ data class AdminUpdateUserRequest(
     val role: UserRole? = null,
     val disabled: Boolean? = null,
     val newPassword: String? = null,
+    val resetMfa: Boolean? = null,
 )
 
 @Serializable

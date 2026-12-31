@@ -50,6 +50,7 @@ import org.prolibertate.games.mcp.McpProtocolHandler
 import org.prolibertate.games.net.online.AcceptInviteRequest
 import org.prolibertate.games.net.online.AdminCreateInviteRequest
 import org.prolibertate.games.net.online.AdminCreateUserRequest
+import org.prolibertate.games.net.online.AdminSecuritySettingsDto
 import org.prolibertate.games.net.online.AdminUpdateUserRequest
 import org.prolibertate.games.net.online.ApiErrorResponse
 import org.prolibertate.games.net.online.AuthStatusResponse
@@ -58,6 +59,9 @@ import org.prolibertate.games.net.online.CreateRoomRequest
 import org.prolibertate.games.net.online.CreateScoreRoomRequest
 import org.prolibertate.games.net.online.LoginRequest
 import org.prolibertate.games.net.online.LoginResponse
+import org.prolibertate.games.net.online.MfaCodeRequest
+import org.prolibertate.games.net.online.MfaDisableRequest
+import org.prolibertate.games.net.online.MfaVerifyRequest
 import org.prolibertate.games.net.online.SetupAdminRequest
 import org.prolibertate.games.net.online.UserRole
 import org.prolibertate.games.net.online.onlineJson
@@ -265,6 +269,7 @@ fun Application.configurePlgServer(
                         AuthStatusResponse(
                             setupRequired = auth.isSetupRequired(),
                             user = call.currentUser(),
+                            mfaPolicy = auth.getMfaPolicy(),
                         ),
                     )
                 }
@@ -276,9 +281,41 @@ fun Application.configurePlgServer(
                 }
                 post("/login") {
                     val req = call.receive<LoginRequest>()
-                    val (user, token) = auth.login(req.username, req.password, call.clientKey())
-                    call.setSessionCookie(token)
-                    call.respond(LoginResponse(user = user, token = token))
+                    val res = auth.login(req.username, req.password, call.clientKey(), req.totpCode)
+                    if (!res.token.isNullOrBlank()) {
+                        call.setSessionCookie(res.token!!)
+                    }
+                    call.respond(res)
+                }
+                post("/mfa/verify") {
+                    val req = call.receive<MfaVerifyRequest>()
+                    val res = auth.verifyMfaChallenge(req.challengeToken, req.code, call.clientKey())
+                    if (!res.token.isNullOrBlank()) {
+                        call.setSessionCookie(res.token!!)
+                    }
+                    call.respond(res)
+                }
+                post("/mfa/enroll") {
+                    val req = call.receive<MfaVerifyRequest>()
+                    val res = auth.verifyMfaChallenge(req.challengeToken, req.code, call.clientKey())
+                    if (!res.token.isNullOrBlank()) {
+                        call.setSessionCookie(res.token!!)
+                    }
+                    call.respond(res)
+                }
+                post("/mfa/setup") {
+                    val user = call.requireUser()
+                    call.respond(auth.setupMfaForUser(user))
+                }
+                post("/mfa/confirm") {
+                    val user = call.requireUser()
+                    val req = call.receive<MfaCodeRequest>()
+                    call.respond(auth.confirmMfaForUser(user, req.code))
+                }
+                post("/mfa/disable") {
+                    val user = call.requireUser()
+                    val req = call.receive<MfaDisableRequest>()
+                    call.respond(auth.disableMfaForUser(user, req.password))
                 }
                 post("/logout") {
                     auth.logout(call.extractToken())
@@ -294,6 +331,16 @@ fun Application.configurePlgServer(
             }
 
             route("/admin") {
+                get("/settings") {
+                    call.requireAdmin()
+                    call.respond(AdminSecuritySettingsDto(mfaPolicy = auth.getMfaPolicy()))
+                }
+                patch("/settings") {
+                    call.requireAdmin()
+                    val req = call.receive<AdminSecuritySettingsDto>()
+                    auth.setMfaPolicy(req.mfaPolicy)
+                    call.respond(AdminSecuritySettingsDto(mfaPolicy = auth.getMfaPolicy()))
+                }
                 get("/users") {
                     call.requireAdmin()
                     call.respond(auth.listUsers())
@@ -382,7 +429,7 @@ fun Application.configurePlgServer(
             route("/rooms") {
                 get {
                     val user = call.requireUser()
-                    call.respond(rooms.listRoomsForUser(user.id))
+                    call.respond(rooms.listRoomsVisibleTo(user.id))
                 }
                 post {
                     val user = call.requireUser()

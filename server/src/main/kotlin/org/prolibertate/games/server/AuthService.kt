@@ -9,6 +9,9 @@ import org.prolibertate.games.net.online.AdminInviteDto
 import org.prolibertate.games.net.online.AdminUpdateUserRequest
 import org.prolibertate.games.net.online.AdminUserDto
 import org.prolibertate.games.net.online.AuthUser
+import org.prolibertate.games.net.online.LoginResponse
+import org.prolibertate.games.net.online.MfaPolicy
+import org.prolibertate.games.net.online.MfaSetupResponse
 import org.prolibertate.games.net.online.UserRole
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -73,30 +76,72 @@ class AuthService(
         return AuthUser(userId, cleanUser, cleanDisplay, UserRole.ADMIN, false) to token
     }
 
-    fun login(username: String, password: String, clientKey: String): Pair<AuthUser, String> {
+    fun getMfaPolicy(): MfaPolicy = db.withConnection { c ->
+        c.prepareStatement("SELECT value FROM server_settings WHERE key = 'mfa_policy'").use { ps ->
+            ps.executeQuery().use { rs ->
+                if (!rs.next()) MfaPolicy.OPTIONAL
+                else runCatching { MfaPolicy.valueOf(rs.getString(1)) }.getOrDefault(MfaPolicy.OPTIONAL)
+            }
+        }
+    }
+
+    fun setMfaPolicy(policy: MfaPolicy) = db.withConnection { c ->
+        c.prepareStatement(
+            """
+            INSERT INTO server_settings(key, value) VALUES('mfa_policy', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """.trimIndent(),
+        ).use { ps ->
+            ps.setString(1, policy.name)
+            ps.executeUpdate()
+        }
+    }
+
+    fun isMfaRequired(role: UserRole, policy: MfaPolicy = getMfaPolicy()): Boolean = when (policy) {
+        MfaPolicy.OPTIONAL -> false
+        MfaPolicy.REQUIRED_ADMINS -> role == UserRole.ADMIN
+        MfaPolicy.REQUIRED_ALL -> true
+    }
+
+    fun login(username: String, password: String, clientKey: String, totpCode: String? = null): LoginResponse {
         enforceRateLimit(clientKey)
         val cleanUser = username.trim()
         if (cleanUser.isEmpty() || password.isEmpty()) {
             throw AuthException(400, "Username and password are required.")
         }
 
+        val policy = getMfaPolicy()
         val record = db.withConnection { c ->
             c.prepareStatement(
-                "SELECT id, username, display_name, password_hash, role, disabled FROM users WHERE username = ? COLLATE NOCASE",
+                """
+                SELECT id, username, display_name, password_hash, role, disabled,
+                       totp_secret, totp_enabled, totp_pending_secret, totp_last_step
+                FROM users WHERE username = ? COLLATE NOCASE
+                """.trimIndent(),
             ).use { ps ->
                 ps.setString(1, cleanUser)
                 ps.executeQuery().use { rs ->
                     if (!rs.next()) null
-                    else UserRecord(
-                        user = AuthUser(
-                            id = rs.getString("id"),
-                            username = rs.getString("username"),
-                            displayName = rs.getString("display_name"),
-                            role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER),
-                            disabled = rs.getInt("disabled") != 0,
-                        ),
-                        passwordHash = rs.getString("password_hash"),
-                    )
+                    else {
+                        val role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER)
+                        val mfaEnabled = rs.getInt("totp_enabled") != 0 && !rs.getString("totp_secret").isNullOrBlank()
+                        val lastStep = rs.getLong("totp_last_step").takeIf { !rs.wasNull() }
+                        UserRecord(
+                            user = AuthUser(
+                                id = rs.getString("id"),
+                                username = rs.getString("username"),
+                                displayName = rs.getString("display_name"),
+                                role = role,
+                                disabled = rs.getInt("disabled") != 0,
+                                mfaEnabled = mfaEnabled,
+                                mfaRequiredByPolicy = isMfaRequired(role, policy),
+                            ),
+                            passwordHash = rs.getString("password_hash"),
+                            totpSecret = rs.getString("totp_secret"),
+                            totpPendingSecret = rs.getString("totp_pending_secret"),
+                            totpLastStep = lastStep,
+                        )
+                    }
                 }
             }
         }
@@ -108,8 +153,189 @@ class AuthService(
             throw AuthException(403, "This account has been disabled.")
         }
 
+        if (record.user.mfaEnabled && !record.totpSecret.isNullOrBlank()) {
+            if (!totpCode.isNullOrBlank()) {
+                val matchedStep = Totp.verify(record.totpSecret, totpCode, record.totpLastStep)
+                    ?: throw AuthException(401, "Invalid or reused authenticator code.")
+                updateTotpLastStep(record.user.id, matchedStep)
+                val token = createSession(record.user.id)
+                return LoginResponse(user = record.user, token = token)
+            }
+            val challenge = createMfaChallenge(record.user.id, CHALLENGE_VERIFY)
+            return LoginResponse(
+                mfaRequired = true,
+                challengeToken = challenge,
+            )
+        }
+
+        if (record.user.mfaRequiredByPolicy) {
+            val secret = record.totpPendingSecret?.takeIf { it.isNotBlank() } ?: Totp.generateSecret().also {
+                savePendingTotpSecret(record.user.id, it)
+            }
+            val challenge = createMfaChallenge(record.user.id, CHALLENGE_ENROLL)
+            return LoginResponse(
+                mfaEnrollmentRequired = true,
+                challengeToken = challenge,
+                totpSecret = secret,
+                otpauthUri = Totp.otpauthUri(TOTP_ISSUER, record.user.username, secret),
+            )
+        }
+
         val token = createSession(record.user.id)
-        return record.user to token
+        return LoginResponse(user = record.user, token = token)
+    }
+
+    fun verifyMfaChallenge(challengeToken: String, code: String, clientKey: String): LoginResponse {
+        enforceRateLimit(clientKey)
+        val clean = challengeToken.trim()
+        if (clean.isEmpty()) throw AuthException(400, "Missing MFA challenge token.")
+        val hash = Crypto.sha256Hex(clean)
+        val now = System.currentTimeMillis()
+        val policy = getMfaPolicy()
+
+        val (user, token) = db.transaction { c ->
+            val row = c.prepareStatement(
+                """
+                SELECT ch.user_id, ch.kind, ch.expires_at,
+                       u.username, u.display_name, u.role, u.disabled,
+                       u.totp_secret, u.totp_enabled, u.totp_pending_secret, u.totp_last_step
+                FROM mfa_challenges ch
+                JOIN users u ON u.id = ch.user_id
+                WHERE ch.token_hash = ?
+                """.trimIndent(),
+            ).use { ps ->
+                ps.setString(1, hash)
+                ps.executeQuery().use { rs ->
+                    if (!rs.next()) throw AuthException(401, "MFA session expired. Please sign in again.")
+                    if (rs.getLong("expires_at") <= now) {
+                        throw AuthException(401, "MFA session expired. Please sign in again.")
+                    }
+                    if (rs.getInt("disabled") != 0) throw AuthException(403, "This account has been disabled.")
+                    val role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER)
+                    ChallengeRow(
+                        userId = rs.getString("user_id"),
+                        kind = rs.getString("kind"),
+                        username = rs.getString("username"),
+                        displayName = rs.getString("display_name"),
+                        role = role,
+                        totpSecret = rs.getString("totp_secret"),
+                        totpPendingSecret = rs.getString("totp_pending_secret"),
+                        totpLastStep = rs.getLong("totp_last_step").takeIf { !rs.wasNull() },
+                    )
+                }
+            }
+
+            val secretToCheck = when (row.kind) {
+                CHALLENGE_VERIFY -> row.totpSecret?.takeIf { it.isNotBlank() }
+                    ?: throw AuthException(400, "MFA is not configured for this account.")
+                CHALLENGE_ENROLL -> row.totpPendingSecret?.takeIf { it.isNotBlank() }
+                    ?: throw AuthException(400, "MFA setup has expired. Please sign in again.")
+                else -> throw AuthException(400, "Unknown MFA challenge.")
+            }
+
+            val matchedStep = Totp.verify(secretToCheck, code, row.totpLastStep)
+                ?: throw AuthException(401, "Invalid or reused authenticator code.")
+
+            if (row.kind == CHALLENGE_ENROLL) {
+                c.prepareStatement(
+                    "UPDATE users SET totp_secret = ?, totp_enabled = 1, totp_pending_secret = NULL, totp_last_step = ? WHERE id = ?",
+                ).use { ps ->
+                    ps.setString(1, secretToCheck)
+                    ps.setLong(2, matchedStep)
+                    ps.setString(3, row.userId)
+                    ps.executeUpdate()
+                }
+            } else {
+                c.prepareStatement("UPDATE users SET totp_last_step = ? WHERE id = ?").use { ps ->
+                    ps.setLong(1, matchedStep)
+                    ps.setString(2, row.userId)
+                    ps.executeUpdate()
+                }
+            }
+
+            // Consume challenge (single-use)
+            c.prepareStatement("DELETE FROM mfa_challenges WHERE token_hash = ?").use { ps ->
+                ps.setString(1, hash)
+                ps.executeUpdate()
+            }
+
+            val sessionToken = Crypto.newToken()
+            val expiresAt = now + sessionTtlDays * 86_400_000L
+            c.prepareStatement(
+                "INSERT INTO sessions(token_hash, user_id, expires_at, created_at) VALUES(?,?,?,?)",
+            ).use { ps ->
+                ps.setString(1, Crypto.sha256Hex(sessionToken))
+                ps.setString(2, row.userId)
+                ps.setLong(3, expiresAt)
+                ps.setLong(4, now)
+                ps.executeUpdate()
+            }
+
+            AuthUser(
+                id = row.userId,
+                username = row.username,
+                displayName = row.displayName,
+                role = row.role,
+                disabled = false,
+                mfaEnabled = true,
+                mfaRequiredByPolicy = isMfaRequired(row.role, policy),
+            ) to sessionToken
+        }
+
+        return LoginResponse(user = user, token = token)
+    }
+
+    fun setupMfaForUser(user: AuthUser): MfaSetupResponse {
+        val secret = Totp.generateSecret()
+        savePendingTotpSecret(user.id, secret)
+        return MfaSetupResponse(
+            secret = secret,
+            otpauthUri = Totp.otpauthUri(TOTP_ISSUER, user.username, secret),
+        )
+    }
+
+    fun confirmMfaForUser(user: AuthUser, code: String): AuthUser {
+        val policy = getMfaPolicy()
+        db.transaction { c ->
+            val pending = c.prepareStatement("SELECT totp_pending_secret FROM users WHERE id = ?").use { ps ->
+                ps.setString(1, user.id)
+                ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+            } ?: throw AuthException(400, "No pending MFA setup found. Start setup again.")
+            val matchedStep = Totp.verify(pending, code, null)
+                ?: throw AuthException(401, "Invalid authenticator code.")
+            c.prepareStatement(
+                "UPDATE users SET totp_secret = ?, totp_enabled = 1, totp_pending_secret = NULL, totp_last_step = ? WHERE id = ?",
+            ).use { ps ->
+                ps.setString(1, pending)
+                ps.setLong(2, matchedStep)
+                ps.setString(3, user.id)
+                ps.executeUpdate()
+            }
+        }
+        return user.copy(mfaEnabled = true, mfaRequiredByPolicy = isMfaRequired(user.role, policy))
+    }
+
+    fun disableMfaForUser(user: AuthUser, password: String): AuthUser {
+        val policy = getMfaPolicy()
+        if (isMfaRequired(user.role, policy)) {
+            throw AuthException(400, "MFA is required by server policy and cannot be disabled.")
+        }
+        db.transaction { c ->
+            val hash = c.prepareStatement("SELECT password_hash FROM users WHERE id = ?").use { ps ->
+                ps.setString(1, user.id)
+                ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+            } ?: throw AuthException(404, "User not found.")
+            if (!Crypto.verifyPassword(password, hash)) {
+                throw AuthException(401, "Incorrect password.")
+            }
+            c.prepareStatement(
+                "UPDATE users SET totp_secret = NULL, totp_enabled = 0, totp_pending_secret = NULL, totp_last_step = NULL WHERE id = ?",
+            ).use { ps ->
+                ps.setString(1, user.id)
+                ps.executeUpdate()
+            }
+        }
+        return user.copy(mfaEnabled = false, mfaRequiredByPolicy = false)
     }
 
     fun logout(rawToken: String?) {
@@ -127,10 +353,11 @@ class AuthService(
         val token = rawToken?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val hash = Crypto.sha256Hex(token)
         val now = System.currentTimeMillis()
+        val policy = getMfaPolicy()
         return db.withConnection { c ->
             c.prepareStatement(
                 """
-                SELECT u.id, u.username, u.display_name, u.role, u.disabled, s.expires_at
+                SELECT u.id, u.username, u.display_name, u.role, u.disabled, u.totp_enabled, u.totp_secret, s.expires_at
                 FROM sessions s
                 JOIN users u ON u.id = s.user_id
                 WHERE s.token_hash = ?
@@ -141,12 +368,16 @@ class AuthService(
                     if (!rs.next()) return@use null
                     if (rs.getLong("expires_at") <= now) return@use null
                     if (rs.getInt("disabled") != 0) return@use null
+                    val role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER)
+                    val mfaEnabled = rs.getInt("totp_enabled") != 0 && !rs.getString("totp_secret").isNullOrBlank()
                     AuthUser(
                         id = rs.getString("id"),
                         username = rs.getString("username"),
                         displayName = rs.getString("display_name"),
-                        role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER),
+                        role = role,
                         disabled = false,
+                        mfaEnabled = mfaEnabled,
+                        mfaRequiredByPolicy = isMfaRequired(role, policy),
                     )
                 }
             }
@@ -156,10 +387,11 @@ class AuthService(
     fun listUsers(): List<AdminUserDto> = db.withConnection { c ->
         c.createStatement().use { st ->
             st.executeQuery(
-                "SELECT id, username, email, display_name, role, disabled, created_at FROM users ORDER BY created_at ASC",
+                "SELECT id, username, email, display_name, role, disabled, totp_enabled, totp_secret, created_at FROM users ORDER BY created_at ASC",
             ).use { rs ->
                 buildList {
                     while (rs.next()) {
+                        val mfaEnabled = rs.getInt("totp_enabled") != 0 && !rs.getString("totp_secret").isNullOrBlank()
                         add(
                             AdminUserDto(
                                 id = rs.getString("id"),
@@ -168,6 +400,7 @@ class AuthService(
                                 displayName = rs.getString("display_name"),
                                 role = runCatching { UserRole.valueOf(rs.getString("role")) }.getOrDefault(UserRole.USER),
                                 disabled = rs.getInt("disabled") != 0,
+                                mfaEnabled = mfaEnabled,
                                 createdAtMillis = rs.getLong("created_at"),
                             ),
                         )
@@ -206,7 +439,7 @@ class AuthService(
             throw AuthException(409, "Username already exists.")
         }
 
-        return AdminUserDto(id, cleanUser, cleanEmail, cleanDisplay, req.role, false, now)
+        return AdminUserDto(id, cleanUser, cleanEmail, cleanDisplay, req.role, false, mfaEnabled = false, createdAtMillis = now)
     }
 
     fun updateUser(id: String, req: AdminUpdateUserRequest, actorId: String): AdminUserDto {
@@ -242,6 +475,18 @@ class AuthService(
                     ps.executeUpdate()
                 }
             }
+            if (req.resetMfa == true) {
+                c.prepareStatement(
+                    "UPDATE users SET totp_secret = NULL, totp_enabled = 0, totp_pending_secret = NULL, totp_last_step = NULL WHERE id = ?",
+                ).use { ps ->
+                    ps.setString(1, id)
+                    ps.executeUpdate()
+                }
+                c.prepareStatement("DELETE FROM mfa_challenges WHERE user_id = ?").use { ps ->
+                    ps.setString(1, id)
+                    ps.executeUpdate()
+                }
+            }
             if (newDisabled) {
                 c.prepareStatement("DELETE FROM sessions WHERE user_id = ?").use { ps ->
                     ps.setString(1, id)
@@ -250,7 +495,8 @@ class AuthService(
             }
         }
 
-        return existing.copy(displayName = newDisplay, role = newRole, disabled = newDisabled)
+        val newMfaEnabled = if (req.resetMfa == true) false else existing.mfaEnabled
+        return existing.copy(displayName = newDisplay, role = newRole, disabled = newDisabled, mfaEnabled = newMfaEnabled)
     }
 
     fun deleteUser(id: String, actorId: String) {
@@ -479,7 +725,46 @@ class AuthService(
                 ps.setLong(1, now)
                 ps.executeUpdate()
             }
+            c.prepareStatement("DELETE FROM mfa_challenges WHERE expires_at <= ?").use { ps ->
+                ps.setLong(1, now)
+                ps.executeUpdate()
+            }
         }
+    }
+
+    private fun savePendingTotpSecret(userId: String, secret: String) = db.withConnection { c ->
+        c.prepareStatement("UPDATE users SET totp_pending_secret = ? WHERE id = ?").use { ps ->
+            ps.setString(1, secret)
+            ps.setString(2, userId)
+            ps.executeUpdate()
+        }
+    }
+
+    private fun updateTotpLastStep(userId: String, step: Long) = db.withConnection { c ->
+        c.prepareStatement("UPDATE users SET totp_last_step = ? WHERE id = ?").use { ps ->
+            ps.setLong(1, step)
+            ps.setString(2, userId)
+            ps.executeUpdate()
+        }
+    }
+
+    private fun createMfaChallenge(userId: String, kind: String): String {
+        val token = Crypto.newToken()
+        val now = System.currentTimeMillis()
+        val expiresAt = now + MFA_CHALLENGE_TTL_MS
+        db.withConnection { c ->
+            c.prepareStatement(
+                "INSERT INTO mfa_challenges(token_hash, user_id, kind, expires_at, created_at) VALUES(?,?,?,?,?)",
+            ).use { ps ->
+                ps.setString(1, Crypto.sha256Hex(token))
+                ps.setString(2, userId)
+                ps.setString(3, kind)
+                ps.setLong(4, expiresAt)
+                ps.setLong(5, now)
+                ps.executeUpdate()
+            }
+        }
+        return token
     }
 
     private fun createSession(userId: String): String {
@@ -531,5 +816,29 @@ class AuthService(
         }
     }
 
-    private data class UserRecord(val user: AuthUser, val passwordHash: String)
+    private data class UserRecord(
+        val user: AuthUser,
+        val passwordHash: String,
+        val totpSecret: String? = null,
+        val totpPendingSecret: String? = null,
+        val totpLastStep: Long? = null,
+    )
+
+    private data class ChallengeRow(
+        val userId: String,
+        val kind: String,
+        val username: String,
+        val displayName: String,
+        val role: UserRole,
+        val totpSecret: String?,
+        val totpPendingSecret: String?,
+        val totpLastStep: Long?,
+    )
+
+    companion object {
+        private const val CHALLENGE_VERIFY = "VERIFY"
+        private const val CHALLENGE_ENROLL = "ENROLL"
+        private const val MFA_CHALLENGE_TTL_MS = 5 * 60_000L
+        private const val TOTP_ISSUER = "ProLibertateGames"
+    }
 }

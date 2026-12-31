@@ -96,6 +96,7 @@ fun OnlineHubScreen(
     onBack: () -> Unit,
     onOpenRoom: (String) -> Unit,
     onOpenScore: (String) -> Unit,
+    onSignedOut: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var serverInput by remember(settings.onlineServerUrl) { mutableStateOf(settings.onlineServerUrl) }
@@ -105,8 +106,6 @@ fun OnlineHubScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var rooms by remember { mutableStateOf<List<RoomSummary>>(emptyList()) }
 
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
     var joinInput by remember { mutableStateOf("") }
 
     val playableGames = remember {
@@ -194,64 +193,16 @@ fun OnlineHubScreen(
             }
 
             if (env.onlineClient.isConfigured() && user == null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = if (setupRequired) "Server Setup Required" else "Sign In",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = if (setupRequired) {
-                                "Open /admin in a browser on this server to create the first administrator account."
-                            } else {
-                                "Accounts are invite-only. Ask the server admin for an account or invite link."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        OutlinedTextField(
-                            value = username,
-                            onValueChange = { username = it },
-                            label = { Text("Username") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            label = { Text("Password") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Button(
-                            enabled = username.isNotBlank() && password.isNotBlank() && !loading,
-                            onClick = {
-                                scope.launch {
-                                    loading = true
-                                    error = null
-                                    runCatching {
-                                        val res = env.onlineClient.login(username, password)
-                                        if (!env.isWeb && !res.token.isNullOrBlank()) {
-                                            env.settingsRepository.setOnlineAuthToken(res.token)
-                                        }
-                                        user = res.user
-                                        password = ""
-                                        rooms = env.onlineClient.listRooms()
-                                    }.onFailure { err ->
-                                        error = err.message ?: "Sign-in failed."
-                                    }
-                                    loading = false
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Sign In") }
-                    }
-                }
+                AuthSignInCard(
+                    env = env,
+                    setupRequired = setupRequired,
+                    onSignedIn = { signedInUser ->
+                        user = signedInUser
+                        error = null
+                        refreshAll()
+                    },
+                    onError = { error = it },
+                )
             }
 
             user?.let { signedIn ->
@@ -277,6 +228,7 @@ fun OnlineHubScreen(
                                         if (!env.isWeb) env.settingsRepository.setOnlineAuthToken("")
                                         user = null
                                         rooms = emptyList()
+                                        onSignedOut()
                                     }
                                 },
                             ) { Text("Sign out") }
@@ -392,8 +344,8 @@ fun OnlineHubScreen(
                     }
                 }
 
-                // My rooms list
-                Text("My Rooms", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                // Rooms list (visible to all authenticated users)
+                Text("Rooms", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (rooms.isEmpty()) {
                     Text(
                         "No active rooms yet. Create one or join with a friend's room code.",
@@ -430,8 +382,10 @@ fun OnlineHubScreen(
                                             style = MaterialTheme.typography.labelLarge,
                                         )
                                     }
+                                    val seatLabel = room.mySeat?.let { " • Seat ${it + 1}" }
+                                        ?: if (room.kind == RoomKind.GAME && room.status == RoomStatus.LOBBY) " • Open" else ""
                                     Text(
-                                        "${room.status.name} • Host: ${room.hostName}",
+                                        "${room.status.name} • Host: ${room.hostName}$seatLabel",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -537,6 +491,22 @@ fun OnlineRoomScreen(
                     return@LaunchedEffect
                 }
                 me = currentUser
+                val viewed = env.onlineClient.getRoom(code)
+                if (viewed.mySeat == null && viewed.status != RoomStatus.LOBBY) {
+                    room = viewed
+                    seats = viewed.seats.map {
+                        PlayerSlot(
+                            seat = it.seat,
+                            name = it.name,
+                            kind = if (it.isAi) PlayerKind.AI else PlayerKind.HUMAN_REMOTE,
+                            team = it.team,
+                            peerId = if (it.online) "online" else null,
+                            deviceId = it.userId,
+                        )
+                    }
+                    statusText = "Viewing room (${viewed.status.name.lowercase()}) — you are not seated in this match."
+                    return@LaunchedEffect
+                }
                 val loaded = env.onlineClient.joinRoom(code)
                 room = loaded
                 statusText = if (loaded.status == RoomStatus.LOBBY) "Connected — waiting in lobby" else "Entering match…"
