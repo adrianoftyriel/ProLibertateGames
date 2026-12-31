@@ -258,20 +258,78 @@ class ScorekeeperSessionTest {
     }
 
     @Test
-    fun `a guest that was let in is let back in without being asked again`() {
+    fun `a guest without its rejoin token must ask again even with the same peerId`() {
         val host = startHost()
         val first = admittedGuest(host, "g1", "Gwen")
-        // The phone is put down and its link goes with it.
         first.stop()
         await("the host to notice") { host.state.guests.singleOrNull()?.online == false }
 
-        val back = guestOf(host, "g1", "Gwen")
+        val imposter = guestOf(host, "g1", "Not Gwen")
 
-        await("the guest to be back on the sheet") { back.state.value.connected }
+        await("the host to treat it as a new request") { host.state.requests.any { it.name == "Not Gwen" } }
+        assertFalse(imposter.state.value.connected)
+        assertFalse(host.state.guests.single().online)
+    }
+
+    @Test
+    fun `a guest presenting its rejoin token is let back in without being asked again`() {
+        val host = startHost()
+        val (_, transport) = newSession("g1")
+        var issuedToken: String? = null
+        runBlocking {
+            val scope = CoroutineScope(Dispatchers.IO).also { scopes += it }
+            val raw = transport.join(joinOf(host), scope)
+            val collector = scope.launch {
+                raw.incoming
+                    .onSubscription { raw.send(Hello("g1", "Gwen", purpose = PURPOSE_SCOREKEEPER)) }
+                    .collect { message ->
+                        if (message is Welcome && message.accepted) {
+                            issuedToken = message.rejoinToken
+                        }
+                    }
+            }
+            await("the request to reach the host") { host.state.requests.any { it.id == "g1" } }
+            host.session.allow("g1")
+            await("the rejoin token to arrive") { !issuedToken.isNullOrBlank() }
+            collector.cancel()
+            raw.close()
+        }
+        await("the host to notice the drop") { host.state.guests.singleOrNull()?.online == false }
+
+        val (_, transport2) = newSession("g1-new")
+        var reaccepted = false
+        runBlocking {
+            val scope = CoroutineScope(Dispatchers.IO).also { scopes += it }
+            val raw = transport2.join(joinOf(host), scope)
+            val collector = scope.launch {
+                raw.incoming
+                    .onSubscription {
+                        raw.send(Hello("g1-new", "Gwen", purpose = PURPOSE_SCOREKEEPER, rejoinToken = issuedToken))
+                    }
+                    .collect { message ->
+                        if (message is Welcome && message.accepted) {
+                            reaccepted = true
+                        }
+                    }
+            }
+            await("the guest to be let back in") { reaccepted }
+            collector.cancel()
+            raw.close()
+        }
         assertTrue(host.state.requests.isEmpty())
         assertEquals(1, host.state.guests.size)
-        assertTrue(host.state.guests.single().online)
-        assertEquals(host.state.sheet, back.state.value.sheet)
+    }
+
+    @Test
+    fun `a second pending requester spoofing peerId does not overwrite the first`() {
+        val host = startHost()
+        guestOf(host, "g1", "Gwen")
+        await("Gwen to be waiting") { host.state.requests.any { it.name == "Gwen" } }
+
+        guestOf(host, "g1", "Spoofer")
+        await("both requests to be listed") {
+            host.state.requests.map { it.name }.toSet() == setOf("Gwen", "Spoofer")
+        }
     }
 
     @Test

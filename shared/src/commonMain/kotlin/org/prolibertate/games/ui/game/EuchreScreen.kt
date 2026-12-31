@@ -366,7 +366,14 @@ private fun TrickArea(
         // so a trick still being gathered passes over the pile it is joining.
         TakenTricks(arrived, localSeat, cardWidth)
 
-        Box(modifier = Modifier.fillMaxSize().padding(vertical = 26.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    horizontal = (cardWidth * 0.42f).coerceAtLeast(24.dp),
+                    vertical = 26.dp,
+                ),
+        ) {
             // The turn card sits in the middle of the table during bidding Round 1.
             state.upCard?.let { up ->
                 Column(
@@ -616,7 +623,8 @@ private fun EuchreSeatBadge(
             ) {
                 Text(
                     text = stringResource(Str.cardsa_euchre_dealer_badge),
-                    fontSize = 10.sp,
+                    fontSize = 9.sp,
+                    lineHeight = 9.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = CardBlack,
                     maxLines = 1,
@@ -720,11 +728,12 @@ private fun BiddingControls(
     val choices = legal.filter { it != Pass }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val upCardText = upCard?.let { "${it.rank.short} of ${cardsaSuitName(it.suit)}" }.orEmpty()
         Text(
             text = when {
                 state.phase != EuchrePhase.BID_ROUND_1 -> stringResource(Str.cardsa_euchre_name_a_suit)
-                youAreDealer -> stringResource(Str.cardsa_euchre_pick_up_or_pass, upCard?.label.orEmpty())
-                else -> stringResource(Str.cardsa_euchre_order_up_or_pass, upCard?.label.orEmpty())
+                youAreDealer -> stringResource(Str.cardsa_euchre_pick_up_or_pass, upCardText)
+                else -> stringResource(Str.cardsa_euchre_order_up_or_pass, upCardText)
             },
             fontWeight = FontWeight.Bold,
         )
@@ -732,7 +741,7 @@ private fun BiddingControls(
             Text(
                 text = stringResource(
                     if (youAreDealer) Str.cardsa_euchre_take_explain else Str.cardsa_euchre_order_explain,
-                    upCard.suit.symbol,
+                    cardsaSuitName(upCard.suit),
                 ),
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -753,25 +762,46 @@ private fun BiddingControls(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             choices.forEach { move ->
+                val suitIcon = when (move) {
+                    is OrderUp -> if (!youAreDealer && !move.alone) upCard?.suit else null
+                    is CallTrump -> move.suit
+                    is Discard -> move.card.suit
+                    is PlayCard -> move.card.suit
+                    is Pass -> null
+                }
                 val label = when (move) {
                     is OrderUp -> when {
                         youAreDealer && move.alone -> stringResource(Str.cardsa_euchre_pick_it_up_alone)
                         youAreDealer -> stringResource(Str.cardsa_euchre_pick_it_up)
                         move.alone -> stringResource(Str.cardsa_euchre_order_up_alone)
-                        else -> stringResource(Str.cardsa_euchre_order_up, upCard?.suit?.symbol.orEmpty())
+                        else -> stringResource(Str.cardsa_euchre_order_up, upCard?.let { cardsaSuitName(it.suit) }.orEmpty())
                     }
 
                     is CallTrump ->
                         stringResource(
                             if (move.alone) Str.cardsa_euchre_suit_alone else Str.cardsa_euchre_make_it,
-                            move.suit.symbol,
+                            cardsaSuitName(move.suit),
                         )
 
-                    is Discard -> stringResource(Str.cardsa_euchre_discard_card, move.card.label)
-                    is PlayCard -> move.card.label
+                    is Discard -> stringResource(Str.cardsa_euchre_discard_card, "${move.card.rank.short} of ${cardsaSuitName(move.card.suit)}")
+                    is PlayCard -> "${move.card.rank.short} of ${cardsaSuitName(move.card.suit)}"
                     is Pass -> stringResource(Str.cardsa_pass)
                 }
-                Button(onClick = { onMove(move) }) { Text(label) }
+                Button(onClick = { onMove(move) }) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (suitIcon != null) {
+                            Icon(
+                                painter = painterResource(suitIcon.iconRes()),
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                        Text(label)
+                    }
+                }
             }
         }
 

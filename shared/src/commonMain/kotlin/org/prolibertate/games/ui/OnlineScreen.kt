@@ -52,6 +52,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
@@ -453,16 +455,16 @@ fun OnlineRoomScreen(
     val clipboard = LocalClipboardManager.current
     val shareText = rememberShareText()
 
-    var room by remember { mutableStateOf<RoomSummary?>(null) }
-    var me by remember { mutableStateOf<AuthUser?>(null) }
-    var seats by remember { mutableStateOf<List<PlayerSlot>>(emptyList()) }
-    var readySeats by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    var gamePickerOpen by remember { mutableStateOf(false) }
-    var updatingSettings by remember { mutableStateOf(false) }
-    var swapSourceSeat by remember { mutableStateOf<Int?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var statusText by remember { mutableStateOf("Connecting…") }
-    var copied by remember { mutableStateOf(false) }
+    var room by remember(code) { mutableStateOf<RoomSummary?>(null) }
+    var me by remember(code) { mutableStateOf<AuthUser?>(null) }
+    var seats by remember(code) { mutableStateOf<List<PlayerSlot>>(emptyList()) }
+    var readySeats by remember(code) { mutableStateOf<Set<Int>>(emptySet()) }
+    var gamePickerOpen by remember(code) { mutableStateOf(false) }
+    var updatingSettings by remember(code) { mutableStateOf(false) }
+    var swapSourceSeat by remember(code) { mutableStateOf<Int?>(null) }
+    var error by remember(code) { mutableStateOf<String?>(null) }
+    var statusText by remember(code) { mutableStateOf("Connecting…") }
+    var copied by remember(code) { mutableStateOf(false) }
     var launched by remember(code) { mutableStateOf(false) }
 
     val playableGames = remember {
@@ -481,7 +483,7 @@ fun OnlineRoomScreen(
         }
     }
 
-    var activeConn by remember { mutableStateOf<Connection?>(null) }
+    var activeConn by remember(code) { mutableStateOf<Connection?>(null) }
 
     DisposableEffect(code) {
         onDispose {
@@ -539,11 +541,17 @@ fun OnlineRoomScreen(
 
                 val conn = env.onlineClient.openRoomSocket(code, env.peerId, scope)
                 activeConn = conn
-                conn.incoming.collect { msg ->
+                conn.incoming.takeWhile { msg ->
                     when (msg) {
                         is LobbyUpdate -> {
                             seats = msg.seats
                             readySeats = msg.readySeats
+                            if (swapSourceSeat != null && msg.seats.none { it.seat == swapSourceSeat }) {
+                                swapSourceSeat = null
+                            }
+                            if (room?.gameId != msg.gameId || room?.optionsJson != msg.optionsJson) {
+                                swapSourceSeat = null
+                            }
                             room = room?.copy(
                                 gameId = msg.gameId,
                                 optionsJson = msg.optionsJson,
@@ -551,6 +559,7 @@ fun OnlineRoomScreen(
                                 status = RoomStatus.LOBBY,
                             )
                             statusText = "Connected — waiting in lobby"
+                            true
                         }
                         is StartGame -> {
                             val mySeat = msg.config.seats.firstOrNull { it.deviceId == currentUser.id }?.seat
@@ -558,23 +567,24 @@ fun OnlineRoomScreen(
                                 ?: 0
                             launched = true
                             onStartGame(msg.config, mySeat, conn, code)
-                            return@collect
+                            false
                         }
                         is Bye -> {
                             if (!launched) {
                                 statusText = "Reconnecting…"
                                 error = null
                             }
+                            false
                         }
-                        else -> Unit
+                        else -> true
                     }
-                }
+                }.collect {}
             }.onFailure { err ->
-                if (err is OnlineApiException && (err.statusCode == 404 || err.statusCode == 403)) {
-                    error = if (err.statusCode == 404) {
-                        "Room $code was not found (it may have been deleted)."
-                    } else {
-                        err.message ?: "Access denied."
+                if (err is OnlineApiException && (err.statusCode == 401 || err.statusCode == 403 || err.statusCode == 404)) {
+                    error = when (err.statusCode) {
+                        404 -> "Room $code was not found (it may have been deleted)."
+                        401 -> "Please sign in to access this room."
+                        else -> err.message ?: "Access denied."
                     }
                     statusText = "Unavailable"
                     return@LaunchedEffect
@@ -656,6 +666,7 @@ fun OnlineRoomScreen(
                             .onSuccess { updated ->
                                 room = updated
                                 readySeats = updated.seats.filter { !it.isAi && it.ready }.map { it.seat }.toSet()
+                                swapSourceSeat = null
                             }
                             .onFailure { error = it.message ?: "Could not update room settings." }
                         updatingSettings = false
@@ -980,7 +991,7 @@ fun OnlineScoreScreen(
     var sheet by remember { mutableStateOf(ScoreSheet()) }
     var statusText by remember { mutableStateOf("Connecting…") }
     var error by remember { mutableStateOf<String?>(null) }
-    var activeConn by remember { mutableStateOf<Connection?>(null) }
+    var activeConn by remember(code) { mutableStateOf<Connection?>(null) }
     var copied by remember { mutableStateOf(false) }
 
     val sendOp: (SheetOp) -> Unit = { op ->
@@ -1003,28 +1014,39 @@ fun OnlineScoreScreen(
     LaunchedEffect(code) {
         while (isActive) {
             runCatching {
+                val status = env.onlineClient.authStatus()
+                if (status.user == null) {
+                    error = "Please sign in to join Scorekeeper room $code."
+                    statusText = "Sign in required"
+                    return@LaunchedEffect
+                }
                 env.onlineClient.joinScoreRoom(code)
                 val conn = env.onlineClient.openScoreSocket(code, env.peerId, scope)
                 activeConn = conn
                 statusText = "Connected"
-                conn.send(Resync)
-                conn.incoming.collect { msg ->
-                    when (msg) {
-                        is SheetState -> {
-                            replica.receive(msg.sheet, msg.revision, msg.acknowledged)
-                            sheet = replica.view
-                            error = null
+                conn.incoming
+                    .onSubscription { conn.send(Resync) }
+                    .takeWhile { msg ->
+                        when (msg) {
+                            is SheetState -> {
+                                replica.receive(msg.sheet, msg.revision, msg.acknowledged)
+                                sheet = replica.view
+                                error = null
+                                true
+                            }
+                            is Bye -> {
+                                statusText = "Reconnecting…"
+                                false
+                            }
+                            else -> true
                         }
-                        is Bye -> statusText = "Reconnecting…"
-                        else -> Unit
-                    }
-                }
+                    }.collect {}
             }.onFailure { err ->
-                if (err is OnlineApiException && (err.statusCode == 404 || err.statusCode == 403)) {
-                    error = if (err.statusCode == 404) {
-                        "Room $code was not found (it may have been deleted)."
-                    } else {
-                        err.message ?: "Access denied."
+                if (err is OnlineApiException && (err.statusCode == 401 || err.statusCode == 403 || err.statusCode == 404)) {
+                    error = when (err.statusCode) {
+                        404 -> "Room $code was not found (it may have been deleted)."
+                        401 -> "Please sign in to join Scorekeeper room $code."
+                        else -> err.message ?: "Access denied."
                     }
                     statusText = "Unavailable"
                     return@LaunchedEffect

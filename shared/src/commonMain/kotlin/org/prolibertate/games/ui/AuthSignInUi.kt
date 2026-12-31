@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -388,6 +389,8 @@ fun MfaManagementCard(
 
     var setupData by remember { mutableStateOf<MfaSetupResponse?>(null) }
     var code by remember { mutableStateOf("") }
+    var currentPassword by remember { mutableStateOf("") }
+    var currentTotpCode by remember { mutableStateOf("") }
     var disablePassword by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -419,103 +422,158 @@ fun MfaManagementCard(
                 )
             }
 
-            if (!user.mfaEnabled) {
-                val activeSetup = setupData
-                if (activeSetup == null) {
-                    OutlinedButton(
-                        enabled = !busy,
+            val activeSetup = setupData
+            if (activeSetup != null) {
+                Text(activeSetup.secret, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { clipboard.setText(AnnotatedString(activeSetup.secret)) }) {
+                        Text("Copy Key")
+                    }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(activeSetup.otpauthUri)) }) {
+                        Text("Copy URI")
+                    }
+                }
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { raw -> code = raw.filter { it.isDigit() }.take(6) },
+                    label = { Text("New 6-digit authenticator code") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .credentialAutofill(CredentialFieldType.OTP) { code = it.filter { c -> c.isDigit() }.take(6) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, autoCorrectEnabled = false),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(enabled = !busy, onClick = { setupData = null; code = "" }) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        enabled = code.length == 6 && !busy,
                         onClick = {
                             scope.launch {
                                 busy = true
                                 message = null
-                                runCatching { env.onlineClient.setupMfa() }
-                                    .onSuccess { setupData = it; code = "" }
-                                    .onFailure { isError = true; message = it.message ?: "Could not start MFA setup." }
+                                runCatching {
+                                    env.onlineClient.confirmMfa(
+                                        code = code,
+                                        currentPassword = if (user.mfaEnabled) currentPassword else "",
+                                        currentTotpCode = if (user.mfaEnabled) currentTotpCode else "",
+                                    )
+                                }
+                                    .onSuccess {
+                                        val replaced = user.mfaEnabled
+                                        setupData = null
+                                        code = ""
+                                        currentPassword = ""
+                                        currentTotpCode = ""
+                                        isError = false
+                                        message = if (replaced) "MFA rotated. Other sessions signed out." else "MFA enabled."
+                                        onUserUpdated(it)
+                                    }
+                                    .onFailure {
+                                        isError = true
+                                        message = it.message ?: "Invalid code."
+                                    }
                                 busy = false
                             }
                         },
-                    ) { Text("Enable MFA") }
-                } else {
-                    Text(activeSetup.secret, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { clipboard.setText(AnnotatedString(activeSetup.secret)) }) {
-                            Text("Copy Key")
-                        }
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(activeSetup.otpauthUri)) }) {
-                            Text("Copy URI")
-                        }
-                    }
-                    OutlinedTextField(
-                        value = code,
-                        onValueChange = { raw -> code = raw.filter { it.isDigit() }.take(6) },
-                        label = { Text("6-digit authenticator code") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .credentialAutofill(CredentialFieldType.OTP) { code = it.filter { c -> c.isDigit() }.take(6) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, autoCorrectEnabled = false),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(enabled = !busy, onClick = { setupData = null; code = "" }) {
-                            Text("Cancel")
-                        }
-                        Button(
-                            enabled = code.length == 6 && !busy,
-                            onClick = {
-                                scope.launch {
-                                    busy = true
-                                    message = null
-                                    runCatching { env.onlineClient.confirmMfa(code) }
-                                        .onSuccess {
-                                            setupData = null
-                                            code = ""
-                                            isError = false
-                                            message = "MFA enabled."
-                                            onUserUpdated(it)
-                                        }
-                                        .onFailure {
-                                            isError = true
-                                            message = it.message ?: "Invalid code."
-                                        }
-                                    busy = false
-                                }
-                            },
-                        ) { Text("Confirm") }
-                    }
+                    ) { Text("Confirm") }
                 }
-            } else if (!user.mfaRequiredByPolicy) {
-                OutlinedTextField(
-                    value = disablePassword,
-                    onValueChange = { disablePassword = it },
-                    label = { Text("Password to disable MFA") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .credentialAutofill(CredentialFieldType.PASSWORD) { disablePassword = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                )
+            } else if (!user.mfaEnabled) {
                 OutlinedButton(
-                    enabled = disablePassword.isNotBlank() && !busy,
+                    enabled = !busy,
                     onClick = {
                         scope.launch {
                             busy = true
                             message = null
-                            runCatching { env.onlineClient.disableMfa(disablePassword) }
-                                .onSuccess {
-                                    disablePassword = ""
-                                    isError = false
-                                    message = "MFA disabled."
-                                    onUserUpdated(it)
-                                }
-                                .onFailure {
-                                    isError = true
-                                    message = it.message ?: "Could not disable MFA."
-                                }
+                            runCatching { env.onlineClient.setupMfa() }
+                                .onSuccess { setupData = it; code = "" }
+                                .onFailure { isError = true; message = it.message ?: "Could not start MFA setup." }
                             busy = false
                         }
                     },
-                ) { Text("Disable MFA") }
+                ) { Text("Enable MFA") }
+            } else {
+                Text(
+                    "To replace your authenticator app, verify your current password and code.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = currentPassword,
+                    onValueChange = { currentPassword = it },
+                    label = { Text("Current password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .credentialAutofill(CredentialFieldType.PASSWORD) { currentPassword = it },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                )
+                OutlinedTextField(
+                    value = currentTotpCode,
+                    onValueChange = { raw -> currentTotpCode = raw.filter { it.isDigit() }.take(6) },
+                    label = { Text("Current 6-digit code") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .credentialAutofill(CredentialFieldType.OTP) { currentTotpCode = it.filter { c -> c.isDigit() }.take(6) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, autoCorrectEnabled = false),
+                )
+                OutlinedButton(
+                    enabled = currentPassword.isNotBlank() && currentTotpCode.length == 6 && !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            message = null
+                            runCatching {
+                                env.onlineClient.setupMfa(
+                                    currentPassword = currentPassword,
+                                    currentTotpCode = currentTotpCode,
+                                )
+                            }
+                                .onSuccess { setupData = it; code = "" }
+                                .onFailure { isError = true; message = it.message ?: "Could not start MFA replacement." }
+                            busy = false
+                        }
+                    },
+                ) { Text("Replace Authenticator") }
+
+                if (!user.mfaRequiredByPolicy) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    OutlinedTextField(
+                        value = disablePassword,
+                        onValueChange = { disablePassword = it },
+                        label = { Text("Password to disable MFA") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .credentialAutofill(CredentialFieldType.PASSWORD) { disablePassword = it },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                    )
+                    OutlinedButton(
+                        enabled = disablePassword.isNotBlank() && !busy,
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                message = null
+                                runCatching { env.onlineClient.disableMfa(disablePassword) }
+                                    .onSuccess {
+                                        disablePassword = ""
+                                        isError = false
+                                        message = "MFA disabled."
+                                        onUserUpdated(it)
+                                    }
+                                    .onFailure {
+                                        isError = true
+                                        message = it.message ?: "Could not disable MFA."
+                                    }
+                                busy = false
+                            }
+                        },
+                    ) { Text("Disable MFA") }
+                }
             }
         }
     }

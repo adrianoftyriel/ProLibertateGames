@@ -20,6 +20,7 @@ import org.prolibertate.games.score.SheetReplica
 import kotlin.concurrent.Volatile
 import org.prolibertate.games.platform.withLock
 import org.prolibertate.games.platform.PlatformLock
+import org.prolibertate.games.platform.generateSecureToken
 import org.prolibertate.games.platform.AtomicFlag
 import org.prolibertate.games.platform.CopyOnWriteList
 
@@ -119,6 +120,8 @@ class ScorekeeperSession(
         val deviceId: String,
         var name: String,
         var connection: Connection?,
+        /** Secret token required to reclaim this seat on reconnect. */
+        val rejoinToken: String,
         /** The last change from this guest, on this link, that has been applied. */
         var lastSeq: Int = 0,
     )
@@ -218,17 +221,19 @@ class ScorekeeperSession(
             return
         }
 
-        val known = admitted[hello.peerId]
+        val suppliedToken = hello.rejoinToken?.takeIf { it.isNotBlank() }
+        val known = if (suppliedToken != null) {
+            admitted.values.firstOrNull { constantTimeEquals(it.rejoinToken, suppliedToken) }
+        } else {
+            null
+        }
         if (known != null) {
-            // Somebody already let in, back on a new link — or saying hello a
-            // second time on the one it has, which is what a guest does until it
-            // hears something. Either way it is put straight back.
             val stale = known.connection
             if (stale != null && stale !== connection) enqueueClose(stale)
             if (known.connection !== connection) known.lastSeq = 0
             known.connection = connection
             known.name = hello.displayName
-            enqueue(connection, Welcome(hostName, "", accepted = true))
+            enqueue(connection, Welcome(hostName, "", accepted = true, rejoinToken = known.rejoinToken))
             sendSheet(known)
             publishHost(AppText.get(Str.score_s_is_back, known.name))
             return
@@ -240,18 +245,32 @@ class ScorekeeperSession(
             return
         }
 
-        val earlier = waiting[hello.peerId]?.second
-        if (earlier != null && earlier !== connection) enqueueClose(earlier)
-        waiting[hello.peerId] = hello.displayName to connection
+        // Repeated Hellos from the same socket before admission should not create duplicate rows.
+        val existingWaiting = waiting.entries.firstOrNull { it.value.second === connection }
+        if (existingWaiting != null) {
+            waiting[existingWaiting.key] = hello.displayName to connection
+            return
+        }
+        // Do not let another peer overwrite/close an existing pending requester by spoofing peerId.
+        val requestKey = if (waiting.containsKey(hello.peerId)) "${hello.peerId}:${generateSecureToken().take(8)}" else hello.peerId
+        waiting[requestKey] = hello.displayName to connection
         publishHost(AppText.get(Str.score_s_wants_join, hello.displayName))
+    }
+
+    private fun constantTimeEquals(a: String, b: String): Boolean {
+        if (a.length != b.length) return false
+        var diff = 0
+        for (i in a.indices) diff = diff or (a[i].code xor b[i].code)
+        return diff == 0
     }
 
     /** Host: lets a waiting guest in. */
     fun allow(requestId: String) = lock.withLock {
         val (name, connection) = waiting.remove(requestId) ?: return@withLock
-        val link = HostLink(requestId, name, connection)
+        val token = generateSecureToken()
+        val link = HostLink(requestId, name, connection, token)
         admitted[requestId] = link
-        enqueue(connection, Welcome(hostName, "", accepted = true))
+        enqueue(connection, Welcome(hostName, "", accepted = true, rejoinToken = token))
         sendSheet(link)
         publishHost(AppText.get(Str.score_s_joined, name))
     }
@@ -303,6 +322,7 @@ class ScorekeeperSession(
     private var linkJob: Job? = null
     private var joined: DiscoveredHost? = null
     private var joinedName = ""
+    private var joinedRejoinToken: String? = null
     @Volatile
     private var heardBack = false
     private var refused = false
@@ -346,6 +366,7 @@ class ScorekeeperSession(
         lock.withLock {
             joined = host
             joinedName = name
+            joinedRejoinToken = null
             heardBack = false
             refused = false
             replica.reset()
@@ -394,7 +415,12 @@ class ScorekeeperSession(
             replica.reset()
             _state.update { it.copy(message = AppText.get(Str.score_s_waiting_answer, it.hostName)) }
         }
-        val hello = Hello(peerId = deviceId, displayName = joinedName, purpose = PURPOSE_SCOREKEEPER)
+        val hello = Hello(
+            peerId = deviceId,
+            displayName = joinedName,
+            purpose = PURPOSE_SCOREKEEPER,
+            rejoinToken = joinedRejoinToken,
+        )
         linkJob = scope.launch {
             launch {
                 var tries = 0
@@ -415,6 +441,7 @@ class ScorekeeperSession(
             is Welcome -> {
                 heardBack = true
                 if (message.accepted) {
+                    message.rejoinToken?.takeIf { it.isNotBlank() }?.let { joinedRejoinToken = it }
                     _state.update {
                         it.copy(
                             hostName = message.hostName.ifBlank { it.hostName },
@@ -557,6 +584,7 @@ class ScorekeeperSession(
             waiting.clear()
             link = null
             joined = null
+            joinedRejoinToken = null
             refused = false
             heardBack = false
             replica.reset()
