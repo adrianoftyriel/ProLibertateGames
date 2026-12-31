@@ -97,10 +97,14 @@ EOF
 # Verify the bundled jlink runtime + classpath boots cleanly without X11.
 "$appdir/AppRun" --smoke-test
 
-appimagetool="$cache_dir/appimagetool-x86_64.AppImage"
-if [ ! -x "$appimagetool" ]; then
-  curl -fsSL -o "$appimagetool" \
-    "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+appimagetool_version="1.9.1"
+appimagetool_url="https://github.com/AppImage/appimagetool/releases/download/${appimagetool_version}/appimagetool-x86_64.AppImage"
+appimagetool_sha256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+appimagetool="$cache_dir/appimagetool-${appimagetool_version}-x86_64.AppImage"
+if [ ! -x "$appimagetool" ] || ! echo "${appimagetool_sha256}  ${appimagetool}" | sha256sum -c - >/dev/null 2>&1; then
+  rm -f "$appimagetool"
+  curl -fsSL -o "$appimagetool" "$appimagetool_url"
+  echo "${appimagetool_sha256}  ${appimagetool}" | sha256sum -c -
   chmod +x "$appimagetool"
 fi
 
@@ -111,10 +115,13 @@ chmod +x "$linux_out"
 # ---------------------------------------------------------------------------
 # 2. Windows x64 portable ZIP (cross-built on Linux)
 # ---------------------------------------------------------------------------
-win_jdk_zip="$cache_dir/temurin-17-windows-x64.zip"
-if [ ! -s "$win_jdk_zip" ]; then
-  curl -fsSL -o "$win_jdk_zip" \
-    "https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
+win_jdk_url="https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_windows_hotspot_17.0.21.1_2.zip"
+win_jdk_sha256="eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87"
+win_jdk_zip="$cache_dir/temurin-17.0.21.1+2-windows-x64.zip"
+if [ ! -s "$win_jdk_zip" ] || ! echo "${win_jdk_sha256}  ${win_jdk_zip}" | sha256sum -c - >/dev/null 2>&1; then
+  rm -f "$win_jdk_zip"
+  curl -fsSL -o "$win_jdk_zip" "$win_jdk_url"
+  echo "${win_jdk_sha256}  ${win_jdk_zip}" | sha256sum -c -
 fi
 
 win_jdk_dir="$work_dir/win-jdk"
