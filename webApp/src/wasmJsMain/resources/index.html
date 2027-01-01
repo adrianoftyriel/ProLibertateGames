@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pro Libertate Games</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #121613;
+      color: #f3eee4;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    body > canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #121613;
+      z-index: 10;
+    }
+    #loading .tartan {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 28px;
+      background: repeating-linear-gradient(90deg,#8b1e24 0 28px,#1b1b1b 28px 34px,#c9a227 34px 37px,#1b1b1b 37px 43px,#1e4d2b 43px 68px,#1b1b1b 68px 74px,#c9a227 74px 77px,#1b1b1b 77px 83px);
+      border-top: 1.5px solid #c9a227;
+      border-bottom: 1.5px solid #c9a227;
+    }
+    #loading h1 { font-family: Georgia, serif; margin: 0; font-size: 1.6rem; color: #f3eee4; }
+    #loading p { margin: 0; color: #b0a899; font-size: 0.92rem; text-align: center; max-width: 26rem; padding: 0 1rem; }
+  </style>
+</head>
+<body>
+  <div id="loading">
+    <div class="tartan"></div>
+    <h1>Pro Libertate Games</h1>
+    <p id="loading-msg">Loading games…</p>
+  </div>
+  <script>
+    (function () {
+      var msg = document.getElementById("loading-msg");
+      var started = Date.now();
+      var failed = false;
+      var timer = setInterval(function () {
+        if (!document.getElementById("loading") || failed) {
+          clearInterval(timer);
+          return;
+        }
+        var secs = Math.floor((Date.now() - started) / 1000);
+        if (msg && secs >= 3) {
+          msg.textContent = "Loading game engine (" + secs + "s)… first visit downloads ~6.5 MB.";
+        }
+      }, 1000);
+      function showError(detail) {
+        failed = true;
+        clearInterval(timer);
+        if (!msg) return;
+        msg.textContent = "Failed to load: " + detail;
+      }
+      window.addEventListener("error", function (ev) {
+        var detail = (ev && ev.message) || "Your browser may need an update to run WebAssembly GC (Chrome/Edge 119+, Firefox 120+, Safari 18.2+).";
+        showError(detail);
+      });
+      window.addEventListener("unhandledrejection", function (ev) {
+        var reason = ev && ev.reason;
+        var detail = (reason && (reason.message || String(reason))) || "Unhandled loading error";
+        showError(detail);
+      });
+    })();
+  </script>
+  <script src="/plgWebApp.js"></script>
+</body>
+</html>

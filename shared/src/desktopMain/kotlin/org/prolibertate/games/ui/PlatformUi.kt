@@ -6,10 +6,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
+
+@Composable
+actual fun Modifier.credentialAutofill(
+    type: CredentialFieldType,
+    onFill: (String) -> Unit,
+): Modifier = this
 
 class DesktopBackDispatcher {
     private class Entry(val isEnabled: () -> Boolean, val onBack: () -> Unit)

@@ -85,6 +85,8 @@ import org.prolibertate.games.game.catan.BaseScenario
 import org.prolibertate.games.game.catan.TbScenario
 import org.prolibertate.games.game.catan.TbVariant
 import org.prolibertate.games.ui.game.catan.CatanRulesDialog
+import org.prolibertate.games.game.starfarers.StarfarersOptions
+import org.prolibertate.games.ui.game.starfarers.StarfarersRulesDialog
 import org.prolibertate.games.game.sequence.SequenceOptions
 import org.prolibertate.games.game.tayu.TayuLevel
 import org.prolibertate.games.game.tayu.TayuOptions
@@ -140,6 +142,7 @@ fun GameSetupScreen(
     var spider by remember { mutableStateOf(SpiderOptions()) }
     var pyramid by remember { mutableStateOf(PyramidOptions()) }
     var catan by remember { mutableStateOf(CatanOptions()) }
+    var starfarers by remember { mutableStateOf(StarfarersOptions()) }
     // Not an engine option: which seat the local player takes. Seat 0 is
     // always White, so choosing Black means sitting in seat 1.
     var playWhite by remember { mutableStateOf(true) }
@@ -174,6 +177,7 @@ fun GameSetupScreen(
         GameCatalog.SPIDER -> setupJson.encodeToString(spider)
         GameCatalog.PYRAMID -> setupJson.encodeToString(pyramid)
         GameCatalog.CATAN -> setupJson.encodeToString(catan)
+        GameCatalog.STARFARERS -> setupJson.encodeToString(starfarers)
         else -> "{}"
     }
     val seatCount = seatCountFor(descriptor.id, optionsJson)
@@ -271,6 +275,8 @@ fun GameSetupScreen(
                 GameCatalog.PYRAMID -> PyramidOptionsEditor(pyramid) { pyramid = it }
 
                 GameCatalog.CATAN -> CatanOptionsEditor(catan) { catan = it }
+
+                GameCatalog.STARFARERS -> StarfarersOptionsEditor(starfarers) { starfarers = it }
 
                 else -> Text(stringResource(Str.setup_no_options))
             }
@@ -415,6 +421,9 @@ fun seatCountFor(gameId: String, optionsJson: String): Int {
 
             GameCatalog.CATAN ->
                 setupJson.decodeFromString<CatanOptions>(optionsJson).playerCount
+
+            GameCatalog.STARFARERS ->
+                setupJson.decodeFromString<StarfarersOptions>(optionsJson).playerCount
 
             else -> fallback
         }
@@ -616,6 +625,62 @@ private fun CatanOptionsEditor(options: CatanOptions, onChange: (CatanOptions) -
 
     if (showRules) {
         CatanRulesDialog(activeOptions = options, onDismiss = { showRules = false })
+    }
+}
+
+@Composable
+private fun StarfarersOptionsEditor(
+    options: StarfarersOptions,
+    onChange: (StarfarersOptions) -> Unit,
+) {
+    var showRules by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChipRow(
+            label = stringResource(Str.setup_label_players),
+            values = listOf(3, 4),
+            selected = options.playerCount,
+            display = { pluralStringResource(Plr.setup_n_players, it, it) },
+            onSelect = { onChange(options.copy(playerCount = it)) },
+        )
+        ChipRow(
+            label = stringResource(Str.setup_starfarers_vp_target),
+            values = listOf(10, 12, 15),
+            selected = options.pointsToWin,
+            display = {
+                stringResource(
+                    when (it) {
+                        10 -> Str.setup_starfarers_vp_10
+                        12 -> Str.setup_starfarers_vp_12
+                        else -> Str.setup_starfarers_vp_15
+                    },
+                )
+            },
+            onSelect = { onChange(options.copy(pointsToWin = it)) },
+        )
+        ToggleRow(
+            title = stringResource(Str.setup_starfarers_variable_board),
+            subtitle = stringResource(Str.setup_starfarers_variable_board_sub),
+            checked = options.variableBoard,
+            onChange = { onChange(options.copy(variableBoard = it)) },
+        )
+        ToggleRow(
+            title = stringResource(Str.setup_starfarers_tutorial),
+            subtitle = stringResource(Str.setup_starfarers_tutorial_sub),
+            checked = options.tutorial,
+            onChange = { onChange(options.copy(tutorial = it)) },
+        )
+        Text(
+            text = stringResource(Str.setup_starfarers_note),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedButton(onClick = { showRules = true }) {
+            Text(stringResource(Str.setup_starfarers_rules_ref))
+        }
+    }
+
+    if (showRules) {
+        StarfarersRulesDialog(activeOptions = options, onDismiss = { showRules = false })
     }
 }
 

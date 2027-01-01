@@ -94,25 +94,46 @@ android {
         manifestPlaceholders["plgUrlScheme"] = if (isDevBuild) "plg-dev" else "plg"
     }
 
+    val releaseKeystorePath = System.getenv("PLG_RELEASE_KEYSTORE")?.takeIf { it.isNotBlank() }
+    val releaseStorePassword = System.getenv("PLG_RELEASE_STORE_PASSWORD").orEmpty()
+    val releaseKeyAlias = System.getenv("PLG_RELEASE_KEY_ALIAS").orEmpty()
+    val releaseKeyPassword = System.getenv("PLG_RELEASE_KEY_PASSWORD").orEmpty()
+    val hasReleaseSigning = releaseKeystorePath != null &&
+        releaseStorePassword.isNotEmpty() &&
+        releaseKeyAlias.isNotEmpty() &&
+        releaseKeyPassword.isNotEmpty()
+
     signingConfigs {
-        // A fixed, checked-in debug keystore (standard "android" password) so
-        // every build — local or CI — is signed with the same key. Without this,
-        // each CI runner would generate a random debug key and OTA updates would
-        // fail to install with a signature mismatch.
+        // Fixed checked-in debug keystore for dev/local builds only.
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
         release {
-            // Signed with the same key as the debug builds, so a release installs
-            // over what is already on a device; a different key would make the
-            // updater's installs fail with a signature mismatch.
-            signingConfig = signingConfigs.getByName("debug")
+            // Production CI supplies the secret release keystore + v3 lineage rotation.
+            // Local builds without release env vars fall back to the debug key with a warning.
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("PLG_RELEASE_KEYSTORE not configured; falling back to debug signing for local release build.")
+                signingConfigs.getByName("debug")
+            }
             isDebuggable = false
             isMinifyEnabled = false
             proguardFiles(

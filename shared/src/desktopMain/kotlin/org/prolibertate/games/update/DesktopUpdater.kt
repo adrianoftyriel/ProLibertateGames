@@ -11,6 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 
 /**
  * Desktop over-the-air updater for Linux AppImage and Windows portable ZIP releases.
@@ -72,7 +73,7 @@ class DesktopUpdater(
                 val tmp = File(appImageFile.parentFile, "${appImageFile.name}.tmp")
                 try {
                     downloadTo(release.apkUrl, tmp)
-                    check(tmp.length() > 0L) { "Downloaded file was empty." }
+                    verifySha256(tmp, release.sha256)
                     tmp.setExecutable(true)
                     try {
                         Files.move(
@@ -97,18 +98,17 @@ class DesktopUpdater(
             }
 
             val downloadsDir = File(System.getProperty("user.home"), "Downloads").apply { mkdirs() }
-            val fileName = release.apkName.ifBlank {
-                if (platform == DesktopPlatform.WINDOWS) {
-                    "ProLibertateGames-${release.tag}-windows-x64.zip"
-                } else {
-                    "ProLibertateGames-${release.tag}-linux-x86_64.AppImage"
-                }
+            val fallbackName = if (platform == DesktopPlatform.WINDOWS) {
+                "ProLibertateGames-${release.tag}-windows-x64.zip"
+            } else {
+                "ProLibertateGames-${release.tag}-linux-x86_64.AppImage"
             }
-            val target = File(downloadsDir, fileName)
-            val tmp = File(downloadsDir, "$fileName.part")
+            val safeName = sanitizeDownloadName(release.apkName, fallbackName)
+            val target = File(downloadsDir, safeName)
+            val tmp = File(downloadsDir, "$safeName.part")
             try {
                 downloadTo(release.apkUrl, tmp)
-                check(tmp.length() > 0L) { "Downloaded file was empty." }
+                verifySha256(tmp, release.sha256)
                 if (platform == DesktopPlatform.LINUX) {
                     tmp.setExecutable(true)
                 }
@@ -151,6 +151,32 @@ class DesktopUpdater(
         fun detectPlatform(): DesktopPlatform {
             val os = System.getProperty("os.name").orEmpty().lowercase()
             return if (os.contains("win")) DesktopPlatform.WINDOWS else DesktopPlatform.LINUX
+        }
+
+        internal fun sanitizeDownloadName(rawName: String, fallback: String): String {
+            val base = rawName.trim().replace('\\', '/').substringAfterLast('/').trim()
+            return if (base.isEmpty() || base == "." || base == "..") File(fallback).name else base
+        }
+
+        internal fun verifySha256(file: File, expectedHex: String?) {
+            check(file.length() > 0L) { "Downloaded file was empty." }
+            val expected = expectedHex?.trim()?.lowercase().orEmpty()
+            check(expected.length == 64 && expected.all { it in '0'..'9' || it in 'a'..'f' }) {
+                "Update manifest is missing a valid SHA-256 checksum; refusing to install."
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(8192)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            check(actual == expected) {
+                "Downloaded update failed SHA-256 verification (expected $expected, got $actual)."
+            }
         }
     }
 }

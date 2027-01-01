@@ -366,6 +366,7 @@ object EuchreRules : GameRules<EuchreState, EuchreMove> {
     // -----------------------------------------------------------------------
 
     override fun viewFor(state: EuchreState, seat: Int): EuchreState = state.copy(
+        seed = 0L,
         hands = state.hands.mapIndexed { index, hand -> if (index == seat) hand else emptyList() },
         handCounts = state.handCounts,
     )

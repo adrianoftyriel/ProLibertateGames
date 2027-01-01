@@ -25,13 +25,18 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import org.prolibertate.games.net.online.AuthUser
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -364,6 +369,118 @@ fun SettingsScreen(
                             }
                             Text(statusText, style = MaterialTheme.typography.bodyMedium)
                         }
+                    }
+                }
+            }
+
+            SettingsGroup(title = "AI Inspector (MCP)") {
+                if (env.supportsLocalMcp) {
+                    val mcpStatus by env.mcpServerStatus.collectAsState()
+                    var portInput by remember(settings.mcpServerPort) {
+                        mutableStateOf(settings.mcpServerPort.toString())
+                    }
+                    var revealToken by remember { mutableStateOf(false) }
+
+                    SettingRow(
+                        iconRes = Res.drawable.ic_ui_bot,
+                        title = "Local MCP Server",
+                        subtitle = "Read-only game state inspector on 127.0.0.1 (Bearer token required).",
+                    ) {
+                        Switch(
+                            checked = settings.mcpServerEnabled,
+                            onCheckedChange = { enabled ->
+                                scope.launch {
+                                    if (enabled && settings.mcpAuthToken.isBlank()) {
+                                        val generated = env.mcpTokenGenerator()
+                                        if (generated.isNotBlank()) {
+                                            env.settingsRepository.setMcpAuthToken(generated)
+                                        }
+                                    }
+                                    env.settingsRepository.setMcpServerEnabled(enabled)
+                                }
+                            },
+                        )
+                    }
+
+                    Text(
+                        text = if (mcpStatus.isNotBlank()) "Status: $mcpStatus" else "Status: Stopped",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = portInput,
+                            onValueChange = { raw -> portInput = raw.filter { it.isDigit() }.take(5) },
+                            label = { Text("Port") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val parsed = portInput.toIntOrNull()
+                                if (parsed != null && parsed in Settings.MIN_MCP_PORT..Settings.MAX_MCP_PORT) {
+                                    scope.launch { env.settingsRepository.setMcpServerPort(parsed) }
+                                }
+                            },
+                        ) {
+                            Text("Apply")
+                        }
+                    }
+
+                    if (settings.mcpAuthToken.isNotBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = if (revealToken) settings.mcpAuthToken else "Bearer token: ••••••••••••",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { revealToken = !revealToken }) {
+                                Text(if (revealToken) "Hide" else "Show")
+                            }
+                            TextButton(
+                                onClick = {
+                                    val generated = env.mcpTokenGenerator()
+                                    if (generated.isNotBlank()) {
+                                        scope.launch { env.settingsRepository.setMcpAuthToken(generated) }
+                                    }
+                                },
+                            ) {
+                                Text("Regenerate")
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                }
+
+                Text(
+                    text = "To inspect a solo game on web or mobile, tap the Share icon in the game's top bar while connected to your online server to upload a snapshot for /mcp.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (env.onlineClient.isConfigured()) {
+                var signedInUser by remember { mutableStateOf<AuthUser?>(null) }
+                LaunchedEffect(settings.onlineServerUrl, settings.onlineAuthToken) {
+                    signedInUser = runCatching { env.onlineClient.authStatus().user }.getOrNull()
+                }
+                signedInUser?.let { activeUser ->
+                    SettingsGroup(title = "Account Security") {
+                        MfaManagementCard(
+                            env = env,
+                            user = activeUser,
+                            onUserUpdated = { signedInUser = it },
+                        )
                     }
                 }
             }

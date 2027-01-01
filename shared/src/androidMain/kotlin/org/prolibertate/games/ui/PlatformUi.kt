@@ -9,8 +9,17 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.AutofillNode
+import androidx.compose.ui.autofill.AutofillType
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalAutofill
+import androidx.compose.ui.platform.LocalAutofillTree
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
@@ -18,6 +27,46 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+actual fun Modifier.credentialAutofill(
+    type: CredentialFieldType,
+    onFill: (String) -> Unit,
+): Modifier {
+    val currentOnFill by rememberUpdatedState(onFill)
+    val autofillTypes = remember(type) {
+        when (type) {
+            CredentialFieldType.USERNAME -> listOf(AutofillType.Username)
+            CredentialFieldType.PASSWORD -> listOf(AutofillType.Password)
+            CredentialFieldType.NEW_PASSWORD -> listOf(AutofillType.NewPassword)
+            CredentialFieldType.OTP -> listOf(AutofillType.SmsOtpCode)
+        }
+    }
+    val autofillNode = remember(autofillTypes) {
+        AutofillNode(
+            autofillTypes = autofillTypes,
+            onFill = { value -> currentOnFill(value) },
+        )
+    }
+    val autofill = LocalAutofill.current
+    val autofillTree = LocalAutofillTree.current
+    DisposableEffect(autofillTree, autofillNode) {
+        autofillTree += autofillNode
+        onDispose { autofillTree.children.remove(autofillNode.id) }
+    }
+    return this
+        .onGloballyPositioned { coords ->
+            autofillNode.boundingBox = coords.boundsInWindow()
+        }
+        .onFocusChanged { focusState ->
+            if (focusState.isFocused) {
+                autofill?.requestAutofillForNode(autofillNode)
+            } else {
+                autofill?.cancelAutofillForNode(autofillNode)
+            }
+        }
+}
 
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {

@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.prolibertate.games.PlgBuildInfo
 import org.prolibertate.games.game.engine.SavedGameStore
 import org.prolibertate.games.i18n.AppText
@@ -27,6 +28,7 @@ import org.prolibertate.games.i18n.BundledStrings
 import org.prolibertate.games.net.DesktopLanTransport
 import org.prolibertate.games.net.LobbyController
 import org.prolibertate.games.net.ScorekeeperSession
+import org.prolibertate.games.net.online.OnlineClient
 import org.prolibertate.games.score.ScorekeeperRepository
 import org.prolibertate.games.settings.AppLanguage
 import org.prolibertate.games.settings.SettingsRepository
@@ -151,9 +153,32 @@ private fun buildAppEnv(
     val scorekeeperDs = createDataStore(File(dsDir, "scorekeeper.preferences_pb"), scope)
     val yahtzeeStatsDs = createDataStore(File(dsDir, "yahtzee_stats.preferences_pb"), scope)
     val scoreLan = DesktopLanTransport()
+    val settingsRepo = SettingsRepository(settingsDs)
+    val saves = SavedGameStore(File(dataDir, "saved-games"))
+    val mcpServer = if (withAudio) DesktopMcpServer(saves) else null
+    var cachedServerUrl = ""
+    var cachedAuthToken = ""
+    scope.launch {
+        settingsRepo.settings.collect { s ->
+            cachedServerUrl = s.onlineServerUrl
+            cachedAuthToken = s.onlineAuthToken
+            mcpServer?.configure(
+                enabled = s.mcpServerEnabled,
+                port = s.mcpServerPort,
+                token = s.mcpAuthToken,
+            )
+        }
+    }
+    if (mcpServer != null) {
+        Runtime.getRuntime().addShutdownHook(Thread { runCatching { mcpServer.stop() } })
+    }
+    val onlineClient = OnlineClient(
+        baseUrlProvider = { cachedServerUrl },
+        tokenProvider = { cachedAuthToken },
+    )
 
     return AppEnv(
-        settingsRepository = SettingsRepository(settingsDs),
+        settingsRepository = settingsRepo,
         updater = DesktopUpdater(),
         lobby = LobbyController(DesktopLanTransport(), scope),
         scorekeeper = ScorekeeperRepository(scorekeeperDs),
@@ -164,9 +189,13 @@ private fun buildAppEnv(
             deviceId = peerId,
         ),
         peerId = peerId,
-        saves = SavedGameStore(File(dataDir, "saved-games")),
+        saves = saves,
         yahtzeeStats = YahtzeeStatsRepository(yahtzeeStatsDs),
         soundPlayer = if (withAudio) DesktopSoundPlayer() else NoOpSoundPlayer,
+        onlineClient = onlineClient,
+        supportsLocalMcp = mcpServer != null,
+        mcpTokenGenerator = { DesktopMcpServer.generateToken() },
+        mcpServerStatus = mcpServer?.status ?: kotlinx.coroutines.flow.MutableStateFlow("Stopped"),
     )
 }
 

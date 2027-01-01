@@ -1,0 +1,457 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Title -->
+    <string name="sf_title">Starfarers of Katan</string>
+
+    <!-- Generic Actions -->
+    <string name="sf_btn_roll">Roll dice</string>
+    <string name="sf_btn_roll_short">Roll</string>
+    <string name="sf_btn_discard">Discard</string>
+    <string name="sf_btn_steal">Steal</string>
+    <string name="sf_btn_trade">Trade</string>
+    <string name="sf_btn_bank">Supply</string>
+    <string name="sf_btn_build">Build</string>
+    <string name="sf_btn_end_phase">End phase</string>
+    <string name="sf_btn_end_turn">End turn</string>
+    <string name="sf_btn_fly">Fly</string>
+    <string name="sf_btn_shake">Shake mothership</string>
+    <string name="sf_btn_land">Land</string>
+    <string name="sf_btn_launch">Launch</string>
+    <string name="sf_btn_upgrade">Upgrade</string>
+    <string name="sf_btn_encounter">Encounter</string>
+    <string name="sf_btn_confirm">Confirm</string>
+    <string name="sf_btn_cancel">Cancel</string>
+    <string name="sf_btn_pass">Pass</string>
+    <string name="sf_btn_accept">Accept</string>
+    <string name="sf_btn_decline">Decline</string>
+    <string name="sf_btn_counter">Counter…</string>
+    <string name="sf_btn_send_counter">Send counter</string>
+    <string name="sf_btn_close">Close</string>
+    <string name="sf_btn_next">Next</string>
+    <string name="sf_btn_back">Back</string>
+    <string name="sf_btn_skip">Skip</string>
+    <string name="sf_btn_rules">Rules</string>
+    <string name="sf_btn_guide">Guide</string>
+    <string name="sf_btn_log">Log</string>
+    <string name="sf_btn_end_game">End game</string>
+    <string name="sf_btn_leave">Leave</string>
+    <string name="sf_btn_look_board">Look at board</string>
+    <string name="sf_btn_done">Done</string>
+    <string name="sf_btn_clear">Clear</string>
+    <string name="sf_btn_got_it">Got it</string>
+    <string name="sf_btn_turn_off">Turn off</string>
+    <string name="sf_btn_start_playing">Start playing</string>
+    <string name="sf_btn_keep_playing">Keep playing</string>
+    <string name="sf_btn_clear_pirate">Fight pirates</string>
+    <string name="sf_btn_clear_ice">Terraform ice</string>
+    <string name="sf_btn_dock">Dock station</string>
+    <string name="sf_btn_found_colony">Found colony</string>
+    <string name="sf_btn_yes">Yes</string>
+    <string name="sf_btn_no">No</string>
+
+    <!-- Generic Labels -->
+    <string name="sf_lbl_setting_up">Setting up…</string>
+    <string name="sf_lbl_victory">Victory!</string>
+    <string name="sf_lbl_defeat">Game over</string>
+    <string name="sf_lbl_game_over">Game over</string>
+    <string name="sf_lbl_game_ended">The game has ended</string>
+    <string name="sf_lbl_winner">Winner: %1$s</string>
+    <string name="sf_lbl_winner_summary">%1$s wins with %2$d VP.</string>
+    <string name="sf_lbl_your_turn">Your turn</string>
+    <string name="sf_lbl_waiting_for">Waiting for %1$s…</string>
+    <string name="sf_lbl_turn_n">Turn %1$d</string>
+    <string name="sf_lbl_vp_short">VP</string>
+    <string name="sf_lbl_vp_target">Goal: %1$d VP</string>
+    <string name="sf_lbl_vp_count">%1$d / %2$d VP</string>
+    <string name="sf_lbl_cards_count">%1$d cards</string>
+    <string name="sf_lbl_end_game_title">End this game?</string>
+    <string name="sf_lbl_end_game_body">This game ends here and the position is not saved. Anyone else at the table is told you have left.</string>
+    <string name="sf_lbl_board_cd">Starfarers of Katan galaxy map</string>
+    <string name="sf_lbl_you">You</string>
+    <string name="sf_lbl_hand">Hand</string>
+    <string name="sf_lbl_supply">Supply</string>
+    <string name="sf_lbl_cost">Cost</string>
+    <string name="sf_lbl_owned">Owned: %1$d</string>
+    <string name="sf_lbl_max">Max %1$d</string>
+    <string name="sf_lbl_none">None</string>
+    <string name="sf_lbl_active_ships">Active ships: %1$d/3</string>
+    <string name="sf_lbl_ship_mp">Speed: %1$d</string>
+
+    <!-- 5 Resources -->
+    <string name="sf_res_fuel">Fuel</string>
+    <string name="sf_res_food">Food</string>
+    <string name="sf_res_ore">Ore</string>
+    <string name="sf_res_carbon">Carbon</string>
+    <string name="sf_res_goods">Trade Goods</string>
+    <string name="sf_res_fuel_short">Fuel</string>
+    <string name="sf_res_food_short">Food</string>
+    <string name="sf_res_ore_short">Ore</string>
+    <string name="sf_res_carbon_short">Carb.</string>
+    <string name="sf_res_goods_short">Goods</string>
+
+    <!-- Pieces & Modules -->
+    <string name="sf_piece_colony_ship">Colony Ship</string>
+    <string name="sf_piece_trade_ship">Trade Ship</string>
+    <string name="sf_piece_colony">Colony</string>
+    <string name="sf_piece_spaceport">Spaceport</string>
+    <string name="sf_piece_trade_station">Trade Station</string>
+    <string name="sf_piece_transporter">Transporter</string>
+    <string name="sf_piece_fame_medal">Fame Medal</string>
+    <string name="sf_piece_medal_piece">Medal piece</string>
+    <string name="sf_piece_pirate_base">Pirate Base</string>
+    <string name="sf_piece_ice_planet">Ice Planet</string>
+    <string name="sf_piece_reserve_pile">Reserve Pile (?)</string>
+    <string name="sf_piece_supplies_earth">Supplies from Earth</string>
+    <string name="sf_piece_number_disc">Number disc</string>
+    <string name="sf_piece_home_system">Home system</string>
+    <string name="sf_piece_deep_space">Deep space</string>
+    <string name="sf_piece_unexplored">Unexplored system</string>
+    <string name="sf_piece_wormhole">Wormhole</string>
+    <string name="sf_mod_booster">Booster</string>
+    <string name="sf_mod_cannon">Cannon</string>
+    <string name="sf_mod_freight_pod">Freight Pod</string>
+    <string name="sf_mod_mothership">Mothership</string>
+    <string name="sf_mod_booster_desc">+1 flight speed for every active ship (max 6).</string>
+    <string name="sf_mod_cannon_desc">+1 combat strength vs Pirate Bases &amp; Encounters (max 6).</string>
+    <string name="sf_mod_freight_pod_desc">Needed for Ice Planets &amp; Alien Trade Stations (max 5).</string>
+    <string name="sf_build_colony_ship_cost">1 Ore + 1 Fuel + 1 Carbon + 1 Food</string>
+    <string name="sf_build_trade_ship_cost">1 Ore + 1 Fuel + 2 Trade Goods</string>
+    <string name="sf_build_spaceport_cost">3 Carbon + 2 Food</string>
+    <string name="sf_build_booster_cost">2 Fuel</string>
+    <string name="sf_build_cannon_cost">2 Carbon</string>
+    <string name="sf_build_freight_pod_cost">2 Ore</string>
+    <string name="sf_build_cap_reached">Maximum reached.</string>
+    <string name="sf_build_need_transporter">No free transporter (max 3 active ships).</string>
+    <string name="sf_build_need_spaceport">Requires a spaceport launch site.</string>
+    <string name="sf_build_need_colony">Requires an existing colony to upgrade.</string>
+
+    <!-- 4 Alien Civilizations -->
+    <string name="sf_alien_green_folk">Green Folk</string>
+    <string name="sf_alien_merchants">Merchants</string>
+    <string name="sf_alien_scientists">Scientists</string>
+    <string name="sf_alien_diplomats">Diplomats</string>
+    <string name="sf_alien_friendship_card">Friendship Card</string>
+    <string name="sf_alien_friendship_cards">Friendship Cards</string>
+    <string name="sf_alien_friendship_marker">Friendship Marker</string>
+    <string name="sf_alien_friendship_markers">Friendship Markers</string>
+    <string name="sf_alien_outpost">Alien Outpost</string>
+    <string name="sf_alien_stations_count">%1$d / 5 stations</string>
+    <string name="sf_alien_marker_held">Held by %1$s</string>
+    <string name="sf_alien_marker_vp">+2 VP</string>
+    <string name="sf_alien_req_pods">Needs %1$d Freight Pod(s)</string>
+    <string name="sf_alien_green_folk_power">Gain +1 extra resource whenever your planets produce that resource on a non-7 roll.</string>
+    <string name="sf_alien_merchants_power">Improve supply trade ratios (2:1 for specific resources, 1:1 for Trade Goods).</string>
+    <string name="sf_alien_scientists_power">Gain permanent +speed and +combat bonuses beyond mothership module caps.</string>
+    <string name="sf_alien_diplomats_power">Receive galactic aid, bonus fame, and reduced tribute penalties on 7s or encounters.</string>
+    <string name="sf_alien_choose_card">Choose a Friendship Card from %1$s:</string>
+
+    <!-- Turn Phases -->
+    <string name="sf_phase_setup_1">Setup (Round 1)</string>
+    <string name="sf_phase_setup_2">Setup (Round 2)</string>
+    <string name="sf_phase_roll">Production</string>
+    <string name="sf_phase_discard">Discard on 7</string>
+    <string name="sf_phase_steal">Steal on 7</string>
+    <string name="sf_phase_trade_build">Trade &amp; Build</string>
+    <string name="sf_phase_flight_shake">Mothership Flight</string>
+    <string name="sf_phase_encounter">Encounter</string>
+    <string name="sf_phase_flight_move">Ship Movement</string>
+    <string name="sf_phase_trade_pending">Trade Offer</string>
+    <string name="sf_phase_game_over">Game Over</string>
+
+    <!-- Phase Prompts -->
+    <string name="sf_prompt_setup_colony">Tap a glowing home-system planet to place a starting colony.</string>
+    <string name="sf_prompt_setup_spaceport">Tap one of your colonies to upgrade it into a spaceport.</string>
+    <string name="sf_prompt_setup_ship">Tap an open lane beside your spaceport to launch your first Colony Ship.</string>
+    <string name="sf_prompt_roll">Roll 2d6 for planetary production and Supplies from Earth.</string>
+    <string name="sf_prompt_rolled_seven">7 rolled! No robber, no production. Hands over 7 discard half, then steal 1 card.</string>
+    <string name="sf_prompt_supplies_earth">Supplies from Earth: %1$s drew %2$d reserve card(s).</string>
+    <string name="sf_prompt_discard">Select cards to discard down to half your hand.</string>
+    <string name="sf_prompt_discard_wait">Waiting for players to discard down to half…</string>
+    <string name="sf_prompt_steal">Choose an opponent to steal 1 random resource card from.</string>
+    <string name="sf_prompt_steal_wait">%1$s is stealing a resource card…</string>
+    <string name="sf_prompt_trade_build">Trade resources, build ships or spaceports, upgrade your mothership, or launch Flight.</string>
+    <string name="sf_prompt_launch_site">Tap a glowing node beside one of your spaceports to launch the ship.</string>
+    <string name="sf_prompt_upgrade_colony">Tap one of your colonies to upgrade it into a spaceport.</string>
+    <string name="sf_prompt_flight_shake">Shake your mothership to draw 2 flight balls (4/10 Encounter, else speed 3–5).</string>
+    <string name="sf_prompt_encounter">An Encounter Card was drawn! Resolve it before moving your ships.</string>
+    <string name="sf_prompt_encounter_wait">%1$s is resolving an Encounter Card…</string>
+    <string name="sf_prompt_flight_move">Select an active ship and tap a highlighted lane to fly, explore, or land.</string>
+    <string name="sf_prompt_select_ship">Choose a ship to move (%1$d MP left).</string>
+    <string name="sf_prompt_ship_moved">Ship moved. %1$d MP remaining.</string>
+    <string name="sf_prompt_trade_pending">%1$s sent a trade offer. Accept, decline, or counter.</string>
+    <string name="sf_prompt_trade_counter">Adjust your counter-offer and send it back.</string>
+    <string name="sf_prompt_trade_waiting">Waiting for responses to your trade offer…</string>
+    <string name="sf_prompt_pirate_challenge">Pirate Base (needs %1$d strength). You have %2$d.</string>
+    <string name="sf_prompt_ice_challenge">Ice Planet (needs %1$d Freight Pods). You have %2$d.</string>
+    <string name="sf_prompt_system_revealed">Deep-space system revealed!</string>
+    <string name="sf_prompt_system_full">This planetary system has reached its colony limit.</string>
+
+    <!-- Trade Board -->
+    <string name="sf_trade_title">Trading</string>
+    <string name="sf_trade_bank_tab">Supply</string>
+    <string name="sf_trade_players_tab">Players</string>
+    <string name="sf_trade_give">Give</string>
+    <string name="sf_trade_get">Get</string>
+    <string name="sf_trade_offer_to">Offer to</string>
+    <string name="sf_trade_table">The table</string>
+    <string name="sf_trade_ratio">%1$d:1</string>
+    <string name="sf_trade_bank_standard">Standard supply rate: 3:1</string>
+    <string name="sf_trade_bank_goods">Trade Goods rate: 2:1</string>
+    <string name="sf_trade_bank_merchant">Merchant bonus active: %1$d:1</string>
+    <string name="sf_trade_bank_unavailable">Not enough of any single resource to trade with the supply.</string>
+    <string name="sf_trade_offer_summary_table">%1$s offers %2$s to the table for %3$s</string>
+    <string name="sf_trade_offer_summary_you">%1$s offers %2$s to you for %3$s</string>
+    <string name="sf_trade_counter_offer">Counter-offer</string>
+    <string name="sf_trade_counter_offers">Counter-offers</string>
+    <string name="sf_trade_counter_summary">%1$s gives %2$s for your %3$s</string>
+    <string name="sf_trade_cannot_accept">Cannot accept: one side no longer holds the required cards.</string>
+    <string name="sf_trade_counters_unmet">None of the counter-offers can be met any more.</string>
+    <string name="sf_trade_no_offers">No active trade offers.</string>
+    <string name="sf_trade_send_offer">Send offer</string>
+
+    <!-- Mothership Flight Results -->
+    <string name="sf_flight_title">Mothership Draw</string>
+    <string name="sf_flight_ball_yellow">Yellow (2)</string>
+    <string name="sf_flight_ball_red">Red (3)</string>
+    <string name="sf_flight_ball_blue">Blue (1)</string>
+    <string name="sf_flight_ball_black">Black (Encounter / 0)</string>
+    <string name="sf_flight_result_encounter">Encounter! (Base speed 3 after card)</string>
+    <string name="sf_flight_result_speed">Base speed: %1$d</string>
+    <string name="sf_flight_result_speed_3">Base speed 3</string>
+    <string name="sf_flight_result_speed_4">Base speed 4</string>
+    <string name="sf_flight_result_speed_5">Base speed 5</string>
+    <string name="sf_flight_base_speed">Base speed: %1$d</string>
+    <string name="sf_flight_boosters_bonus">Boosters: +%1$d</string>
+    <string name="sf_flight_scientist_bonus">Scientists: +%1$d</string>
+    <string name="sf_flight_total_speed">Total speed: %1$d</string>
+    <string name="sf_flight_per_ship_note">Each active ship receives the full speed.</string>
+    <string name="sf_flight_combat_roll">Combat check: %1$d (balls %2$d + cannons %3$d + bonus %4$d)</string>
+    <string name="sf_flight_combat_win">Victory!</string>
+    <string name="sf_flight_combat_loss">Defeat</string>
+    <string name="sf_flight_pirate_defeated">Pirate Base defeated! +1 VP Fame Medal and new number disc placed.</string>
+    <string name="sf_flight_ice_terraformed">Ice Planet terraformed! +1 VP Fame Medal and new number disc placed.</string>
+    <string name="sf_flight_colony_founded">Colony founded! (+1 VP; transporter returned.)</string>
+    <string name="sf_flight_station_built">Trade Station built! Choose a Friendship Card.</string>
+    <string name="sf_flight_wormhole_jump">Wormhole jump! Ship relocated across the galaxy.</string>
+
+    <!-- Encounter Cards -->
+    <string name="sf_enc_title">Encounter Card</string>
+    <string name="sf_enc_card_n">Encounter #%1$d</string>
+    <string name="sf_enc_choose_option">Choose your response:</string>
+    <string name="sf_enc_choose_amount">Choose amount (%1$d–%2$d):</string>
+    <string name="sf_enc_reward_medals">Gained %1$d Fame Medal piece(s).</string>
+    <string name="sf_enc_reward_resources">Gained %1$s.</string>
+    <string name="sf_enc_penalty_resources">Lost %1$s.</string>
+    <string name="sf_enc_no_ship">No ship is eligible for this effect.</string>
+    <string name="sf_enc_result_title">Encounter Outcome</string>
+    <string name="sf_enc_cat_pirates">Space Pirates</string>
+    <string name="sf_enc_cat_merchants">Deep-Space Merchants</string>
+    <string name="sf_enc_cat_rescue">Distress Call</string>
+    <string name="sf_enc_cat_diplomats">Galactic Council</string>
+    <string name="sf_enc_cat_wormhole">Wormhole</string>
+    <string name="sf_enc_cat_hazard">Space Hazard</string>
+
+    <!-- VP Breakdown -->
+    <string name="sf_vp_title">Victory Points</string>
+    <string name="sf_vp_colonies">Colonies (%1$d × 1 VP)</string>
+    <string name="sf_vp_spaceports">Spaceports (%1$d × 2 VP)</string>
+    <string name="sf_vp_friendship_markers">Friendship Markers (%1$d × 2 VP)</string>
+    <string name="sf_vp_pirate_medals">Pirate Base Medals (%1$d × 1 VP)</string>
+    <string name="sf_vp_ice_medals">Ice Planet Medals (%1$d × 1 VP)</string>
+    <string name="sf_vp_loose_medals">Loose Medal Pieces (%1$d → %2$d VP)</string>
+    <string name="sf_vp_trade_stations">Trade Stations (%1$d built, 0 VP direct)</string>
+    <string name="sf_vp_total">Total: %1$d / %2$d VP</string>
+    <string name="sf_vp_line">%1$s: %2$d VP</string>
+
+    <!-- Rules Guide Topics -->
+    <string name="sf_topic_overview">Overview &amp; Win</string>
+    <string name="sf_topic_turn">Turn Phases</string>
+    <string name="sf_topic_resources">Resources &amp; Earth</string>
+    <string name="sf_topic_ships">Ships &amp; Upgrades</string>
+    <string name="sf_topic_explore">Exploration</string>
+    <string name="sf_topic_aliens">Aliens &amp; Stations</string>
+    <string name="sf_topic_encounters">Encounters &amp; Medals</string>
+    <string name="sf_topic_trading">Trading</string>
+    <string name="sf_topic_costs">Costs Ref</string>
+
+    <!-- Rules Guide Sections -->
+    <string name="sf_rg_title">Starfarers of Katan Rules</string>
+    <string name="sf_rg_overview_head">Goal &amp; Victory Points</string>
+    <string name="sf_rg_overview_1">3–4 players race to %1$d Victory Points (standard: 15 VP), checked immediately during your turn.</string>
+    <string name="sf_rg_overview_2">Everyone starts at 4 VP: 2 Colonies (1 VP each) and 1 Spaceport (2 VP total), plus 1 launched Colony Ship.</string>
+    <string name="sf_rg_overview_3">Extra VP come from Friendship Markers (2 VP each), defeated Pirate Bases (1 VP), terraformed Ice Planets (1 VP), and pairs of loose Fame Medal pieces (2 pieces = 1 VP).</string>
+    <string name="sf_rg_overview_4">In 3-player games, a dummy 4th home system blocks unused sites and deep-space systems allow at most 2 colonies instead of 3.</string>
+
+    <string name="sf_rg_turn_head">Turn Sequence (3 Phases)</string>
+    <string name="sf_rg_turn_1">1. Production: Roll 2d6. On non-7, planets matching the roll produce 1 per Colony and 2 per Spaceport. Then collect Supplies from Earth.</string>
+    <string name="sf_rg_turn_2">2. Trade &amp; Build: Trade with the Supply or other players, build Colony/Trade Ships, upgrade Colonies into Spaceports, and attach Mothership upgrades.</string>
+    <string name="sf_rg_turn_3">3. Flight: Shake your mothership (2 balls). Resolve any Encounter Card first, then move every active ship up to your full Total Speed.</string>
+
+    <string name="sf_rg_resources_head">Resources &amp; Supplies from Earth</string>
+    <string name="sf_rg_resources_1">5 resources, 20 cards each (100 total): Fuel, Food, Ore, Carbon, and Trade Goods.</string>
+    <string name="sf_rg_resources_2">12 of each sit in the open Supply tray; 8 of each (40 total) are shuffled into the face-down Reserve Pile (?).</string>
+    <string name="sf_rg_resources_3">Supplies from Earth (every turn, even on 0 production or a 7): draw 2 Reserve cards at 4–7 VP, 1 card at 8–9 VP, and 0 cards at 10+ VP.</string>
+    <string name="sf_rg_resources_4">Rolling a 7: NO robber and NO production. Hands with 8+ cards discard half (rounded down), then you steal 1 random card from any opponent.</string>
+
+    <string name="sf_rg_ships_head">Ships, Pieces &amp; Mothership Upgrades</string>
+    <string name="sf_rg_ships_1">Each player has 9 Colonies, 3 Spaceport Rings, 7 Trade Stations, and 3 reusable Transporters (max 3 active ships in space).</string>
+    <string name="sf_rg_ships_2">Landing a Colony Ship or Trade Ship immediately returns its Transporter so you can build another ship later.</string>
+    <string name="sf_rg_ships_3">Boosters (+1 speed to every ship, max 6), Cannons (+1 combat strength, max 6), and Freight Pods (Ice Planets &amp; Trade Stations, max 5).</string>
+
+    <string name="sf_rg_explore_head">Exploration, Pirates &amp; Ice Planets</string>
+    <string name="sf_rg_explore_1">Deep-space planetary systems begin face-down. Fly adjacent to reveal their number discs.</string>
+    <string name="sf_rg_explore_2">3 Pirate Bases (cleared safely when Cannons + Scientist bonus meet the threshold, or risked via a combat shake) and 2 Ice Planets (cleared with Freight Pods) block landing until resolved.</string>
+    <string name="sf_rg_explore_3">Clearing a Pirate Base or Ice Planet awards its reverse side as a permanent 1 VP Fame Medal and places a reserve number disc so the planet can produce.</string>
+    <string name="sf_rg_explore_4">Mothership draw (5 balls: 2 Yellow=2, 1 Red=3, 1 Blue=1, 1 Black=Encounter): 4/10 Encounter (fixed base speed 3), 2/10 speed 3, 2/10 speed 4, 2/10 speed 5.</string>
+
+    <string name="sf_rg_aliens_head">Alien Civilizations &amp; Trade Stations</string>
+    <string name="sf_rg_aliens_1">Four alien outposts lie in deep space: Green Folk, Merchants, Scientists, and Diplomats (up to 5 stations each).</string>
+    <string name="sf_rg_aliens_2">Docking a Trade Ship requires strictly more Freight Pods than stations already at that outpost (1st needs ≥1, 2nd ≥2, up to ≥5).</string>
+    <string name="sf_rg_aliens_3">Each Trade Station gives 0 direct VP and grants the top permanent Friendship Card from that civilization\'s deck.</string>
+    <string name="sf_rg_aliens_4">Friendship Marker (2 VP): claimed by the first player at an outpost and stolen only by building strictly more stations than the holder.</string>
+    <string name="sf_rg_aliens_5">Green Folk: +1 bonus production. Merchants: cheaper supply ratios. Scientists: virtual +speed/+combat. Diplomats: aid &amp; penalty protection.</string>
+
+    <string name="sf_rg_encounters_head">Encounter Cards &amp; Fame Medals</string>
+    <string name="sf_rg_encounters_1">The 32-card Encounter deck triggers whenever a Black ball is drawn at the start of the Flight Phase.</string>
+    <string name="sf_rg_encounters_2">Most encounters offer a Yes/No decision or a numeric choice (0–3 resources). Combat checks draw 2 balls (Black=0) + Cannons + Scientist bonus.</string>
+    <string name="sf_rg_encounters_3">Encounters award or cost resources, loose Fame Medal pieces (2 pieces = 1 VP), or ship jumps (wormholes #25–27). They never grant Friendship Cards.</string>
+
+    <string name="sf_rg_trading_head">Trading Rules</string>
+    <string name="sf_rg_trading_1">Trading happens only during your Trade &amp; Build phase (never during Production or Flight).</string>
+    <string name="sf_rg_trading_2">Supply trades: 3:1 for Fuel, Food, Ore, or Carbon; 2:1 for Trade Goods. Merchant Friendship Cards improve these rates further.</string>
+    <string name="sf_rg_trading_3">Domestic trades: only the active player may initiate or accept trades with other players. Friendship Cards and Fame Medals cannot be traded.</string>
+
+    <string name="sf_rg_costs_head">Quick Reference Costs</string>
+    <string name="sf_rg_costs_1">Colony Ship: 1 Ore + 1 Fuel + 1 Carbon + 1 Food (4 cards)</string>
+    <string name="sf_rg_costs_2">Trade Ship: 1 Ore + 1 Fuel + 2 Trade Goods (4 cards)</string>
+    <string name="sf_rg_costs_3">Spaceport (upgrades Colony): 3 Carbon + 2 Food (5 cards, 2 VP total)</string>
+    <string name="sf_rg_costs_4">Booster: 2 Fuel (max 6) · Cannon: 2 Carbon (max 6) · Freight Pod: 2 Ore (max 5)</string>
+    <string name="sf_rg_costs_5">Victory Targets: 10 VP (quick) · 12 VP (short) · 15 VP (standard)</string>
+
+    <!-- Guided Tutorial Controls -->
+    <string name="sf_tu_guide">Guide: %1$s</string>
+    <string name="sf_tu_step">Step %1$d of %2$d</string>
+    <string name="sf_tu_skip">Skip</string>
+    <string name="sf_tu_rules">Rules</string>
+    <string name="sf_tu_start">Start playing</string>
+    <string name="sf_tu_next">Next</string>
+    <string name="sf_tu_back">Back</string>
+    <string name="sf_tu_turn_off">Turn off</string>
+    <string name="sf_tu_got_it">Got it</string>
+
+    <!-- Guided Tutorial Intro Slides -->
+    <string name="sf_tu_welcome_title">Welcome to Starfarers of Katan</string>
+    <string name="sf_tu_welcome_body">Command a starfaring expedition! Explore deep space, trade with alien civilizations, and reach %1$d Victory Points on your turn.</string>
+    <string name="sf_tu_galaxy_title">The Galaxy &amp; Home Systems</string>
+    <string name="sf_tu_galaxy_body">You begin at 4 VP with 2 Colonies and 1 Spaceport in the starting home systems along the bottom edge, plus 1 Colony Ship ready to fly.</string>
+    <string name="sf_tu_production_title">Production &amp; Supplies from Earth</string>
+    <string name="sf_tu_production_body">Roll 2d6 each turn to harvest Fuel, Food, Ore, Carbon, and Trade Goods. At 4–7 VP you also draw 2 Reserve cards (1 at 8–9 VP) as Supplies from Earth—even if you produced nothing!</string>
+    <string name="sf_tu_seven_title">Rolling a 7 (No Robber!)</string>
+    <string name="sf_tu_seven_body">There is no robber in space! When a 7 is rolled, nobody produces, hands with 8+ cards discard half rounded down, and the roller steals 1 random card from any opponent.</string>
+    <string name="sf_tu_build_title">Ships &amp; Mothership Upgrades</string>
+    <string name="sf_tu_build_body">Launch up to 3 active ships from your Spaceports. Attach Boosters (speed), Cannons (pirate strength), and Freight Pods (ice planets &amp; alien docking) directly to your Mothership.</string>
+    <string name="sf_tu_flight_title">Mothership Flight Draw</string>
+    <string name="sf_tu_flight_body">Start Flight by drawing 2 balls from your 5-ball mothership (2 Yellow, 1 Red, 1 Blue, 1 Black). Black triggers an Encounter with base speed 3; otherwise base speed is 3, 4, or 5. Every ship gets the full speed plus Boosters!</string>
+    <string name="sf_tu_explore_title">Planets, Pirates &amp; Ice</string>
+    <string name="sf_tu_explore_body">Fly beside face-down systems to reveal their numbers. Pirate Bases demand Cannons and Ice Planets demand Freight Pods; clearing either earns a permanent 1 VP Fame Medal and opens the planet for production.</string>
+    <string name="sf_tu_aliens_title">Alien Outposts &amp; Stations</string>
+    <string name="sf_tu_aliens_body">Dock a Trade Ship at the Green Folk, Merchants, Scientists, or Diplomats outpost to place a Trade Station. You need more Freight Pods than stations already docked there.</string>
+    <string name="sf_tu_encounters_title">Encounter Cards</string>
+    <string name="sf_tu_encounters_body">When a Black ball appears, resolve a card from the 32-card Encounter deck before moving. Choose carefully—encounters grant resources, medal pieces, combat tests, or wormhole jumps!</string>
+    <string name="sf_tu_medals_title">Friendship Markers &amp; Medals</string>
+    <string name="sf_tu_medals_body">Each Trade Station gives a permanent Friendship Card. The leader at each outpost holds its 2 VP Friendship Marker. Two loose Fame Medal pieces equal 1 VP.</string>
+    <string name="sf_tu_trade_title">Trading Across the Galaxy</string>
+    <string name="sf_tu_trade_body">No harbors here! Trade directly with the Supply at 3:1 (2:1 for Trade Goods), improve your rates with Merchant cards, or negotiate deals with rival players during your Trade &amp; Build phase.</string>
+    <string name="sf_tu_win_title">Winning at %1$d VP</string>
+    <string name="sf_tu_win_body">Combine Colonies, Spaceports, Fame Medals, and Alien Friendship Markers to hit %1$d VP on your turn. Tap Rules anytime for a full reference.</string>
+
+    <!-- Contextual Coach Tips -->
+    <string name="sf_tu_tip_setup_title">Home-System Setup</string>
+    <string name="sf_tu_tip_setup_body">Pick starting sites with reliable numbers and good resource variety. Your first Spaceport is your launchpad into deep space!</string>
+    <string name="sf_tu_tip_roll_title">Roll for Production</string>
+    <string name="sf_tu_tip_roll_body">Roll 2d6 to harvest from your colonies and spaceports. You will also draw Supplies from Earth based on your current VP.</string>
+    <string name="sf_tu_tip_seven_title">A 7 Was Rolled</string>
+    <string name="sf_tu_tip_seven_body">No robber blocks planets here. Hands with 8+ cards discard half rounded down, then the active player steals 1 card from any rival.</string>
+    <string name="sf_tu_tip_supplies_earth_title">Supplies from Earth</string>
+    <string name="sf_tu_tip_supplies_earth_body">Trailing players receive face-down Reserve cards every turn: 2 cards at 4–7 VP, 1 card at 8–9 VP, and 0 at 10+ VP.</string>
+    <string name="sf_tu_tip_trade_build_title">Trade &amp; Build</string>
+    <string name="sf_tu_tip_trade_build_body">Trade 3:1 (or 2:1 for Trade Goods) with the Supply, build Colony/Trade Ships, or upgrade your Mothership before starting Flight.</string>
+    <string name="sf_tu_tip_flight_shake_title">Shake the Mothership</string>
+    <string name="sf_tu_tip_flight_shake_body">Draw 2 balls to set your flight speed. Every active ship moves the full total speed—no splitting points!</string>
+    <string name="sf_tu_tip_encounter_title">Encounter Triggered!</string>
+    <string name="sf_tu_tip_encounter_body">A Black ball appeared. Resolve this Encounter Card now, then fly your ships using base speed 3 plus Boosters.</string>
+    <string name="sf_tu_tip_flight_move_title">Chart Your Course</string>
+    <string name="sf_tu_tip_flight_move_body">Tap an active ship and follow the glowing lanes. Fly near unexplored discs to flip them, or land directly on an open planet or alien outpost.</string>
+    <string name="sf_tu_tip_pirate_title">Pirate Base Spotted</string>
+    <string name="sf_tu_tip_pirate_body">You cannot land here until the Pirate Base is defeated. Attach Cannons (2 Carbon each) for a guaranteed win, or risk a combat shake if below the threshold, to claim a 1 VP medal!</string>
+    <string name="sf_tu_tip_ice_title">Ice Planet Spotted</string>
+    <string name="sf_tu_tip_ice_body">Attach Freight Pods (2 Ore each) to terraform this Ice Planet for a permanent 1 VP medal and open it for colonization.</string>
+    <string name="sf_tu_tip_alien_dock_title">Dock at an Outpost</string>
+    <string name="sf_tu_tip_alien_dock_body">Build a Trade Ship and bring more Freight Pods than stations already here to claim a Friendship Card and challenge for the 2 VP Marker.</string>
+    <string name="sf_tu_tip_medal_title">Fame Medal Earned</string>
+    <string name="sf_tu_tip_medal_body">Defeated Pirate Bases and terraformed Ice Planets are worth 1 VP each forever. Loose medal pieces score 1 VP per pair.</string>
+    <string name="sf_tu_tip_near_win_title">Victory in Reach!</string>
+    <string name="sf_tu_tip_near_win_body">You are close to %1$d VP! A new Colony, Spaceport upgrade, cleared hazard, or stolen Friendship Marker could clinch the win.</string>
+
+    <!-- Wave 5 UI & Short Labels -->
+    <string name="sf_option_fallback">Option %1$d</string>
+    <string name="sf_abbr_fuel">Fu</string>
+    <string name="sf_abbr_food">Fd</string>
+    <string name="sf_abbr_ore">Or</string>
+    <string name="sf_abbr_carbon">Ca</string>
+    <string name="sf_abbr_goods">Gd</string>
+    <string name="sf_abbr_colony">C</string>
+    <string name="sf_abbr_trade">T</string>
+    <string name="sf_abbr_pirate_fmt">P%1$d</string>
+    <string name="sf_abbr_ice_fmt">I%1$d</string>
+    <string name="sf_mod_short_b">B</string>
+    <string name="sf_mod_short_c">C</string>
+    <string name="sf_mod_short_f">F</string>
+    <string name="sf_alien_short_green">Green</string>
+    <string name="sf_alien_short_diplomat">Diplo.</string>
+    <string name="sf_alien_short_merchant">Merch.</string>
+    <string name="sf_alien_short_scientist">Sci.</string>
+    <string name="sf_dock_pods_fmt">%1$d pods</string>
+    <string name="sf_combat_risk_fmt">Risky (%1$d/%2$d)</string>
+    <string name="sf_outpost_pods_fmt">%1$d pods · %2$d left</string>
+    <string name="sf_end_game_over_msg">Return to the game library?</string>
+    <string name="sf_last_event_label">Last event</string>
+
+    <!-- Plurals -->
+    <plurals name="sf_p_vp">
+        <item quantity="one">%1$d VP</item>
+        <item quantity="other">%1$d VP</item>
+    </plurals>
+    <plurals name="sf_p_cards">
+        <item quantity="one">%1$d card</item>
+        <item quantity="other">%1$d cards</item>
+    </plurals>
+    <plurals name="sf_p_discard">
+        <item quantity="one">Discard %1$d card</item>
+        <item quantity="other">Discard %1$d cards</item>
+    </plurals>
+    <plurals name="sf_p_discard_intro">
+        <item quantity="one">A 7 was rolled. Choose %1$d card to return (%2$d of %1$d).</item>
+        <item quantity="other">A 7 was rolled. Choose %1$d cards to return (%2$d of %1$d).</item>
+    </plurals>
+    <plurals name="sf_p_supplies_earth">
+        <item quantity="one">Supplies from Earth: drew %1$d reserve card.</item>
+        <item quantity="other">Supplies from Earth: drew %1$d reserve cards.</item>
+    </plurals>
+    <plurals name="sf_p_medals">
+        <item quantity="one">%1$d medal</item>
+        <item quantity="other">%1$d medals</item>
+    </plurals>
+    <plurals name="sf_p_ships">
+        <item quantity="one">%1$d ship</item>
+        <item quantity="other">%1$d ships</item>
+    </plurals>
+    <plurals name="sf_p_stations">
+        <item quantity="one">%1$d station</item>
+        <item quantity="other">%1$d stations</item>
+    </plurals>
+    <plurals name="sf_p_pods_needed">
+        <item quantity="one">Requires %1$d Freight Pod</item>
+        <item quantity="other">Requires %1$d Freight Pods</item>
+    </plurals>
+</resources>

@@ -243,4 +243,16 @@
         <item quantity="one">%1$d player in total.</item>
         <item quantity="other">%1$d players in total.</item>
     </plurals>
+    <string name="catalog_starfarers_title">Starfarers of Katan</string>
+    <string name="catalog_starfarers_blurb">Explore deep space, upgrade your mothership, trade with alien civilizations, and race to 15 victory points.</string>
+    <string name="setup_starfarers_vp_target">Victory points</string>
+    <string name="setup_starfarers_vp_10">10 VP (quick game)</string>
+    <string name="setup_starfarers_vp_12">12 VP (short game)</string>
+    <string name="setup_starfarers_vp_15">15 VP (standard)</string>
+    <string name="setup_starfarers_variable_board">Variable galaxy</string>
+    <string name="setup_starfarers_variable_board_sub">Shuffle deep-space sectors and exploration discs for a fresh galaxy each match.</string>
+    <string name="setup_starfarers_tutorial">Guided tutorial</string>
+    <string name="setup_starfarers_tutorial_sub">Show an introductory walkthrough and contextual tips for this game\'s rules.</string>
+    <string name="setup_starfarers_rules_ref">Rules reference</string>
+    <string name="setup_starfarers_note">Three or four players, starting at 4 VP (2 colonies and 1 spaceport). Roll for production, draw Supplies from Earth, build ships and mothership upgrades, then launch into deep space.</string>
 </resources>

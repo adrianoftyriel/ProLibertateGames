@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.Preferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okio.Path
 import okio.Path.Companion.toPath
 import org.prolibertate.games.game.engine.SavedGameStore
@@ -16,6 +17,7 @@ import org.prolibertate.games.i18n.LocalizedApp
 import org.prolibertate.games.net.IosLanTransport
 import org.prolibertate.games.net.LobbyController
 import org.prolibertate.games.net.ScorekeeperSession
+import org.prolibertate.games.net.online.OnlineClient
 import org.prolibertate.games.score.ScorekeeperRepository
 import org.prolibertate.games.settings.SettingsRepository
 import org.prolibertate.games.settings.YahtzeeStatsRepository
@@ -72,8 +74,21 @@ private object IosApp {
         val dsDir = dataDir / "datastore"
         val peerId = loadOrCreatePeerId()
         val scoreLan = IosLanTransport()
+        val settingsRepo = SettingsRepository(createDataStore(dsDir / "settings.preferences_pb"))
+        var cachedServerUrl = ""
+        var cachedAuthToken = ""
+        scope.launch {
+            settingsRepo.settings.collect { s ->
+                cachedServerUrl = s.onlineServerUrl
+                cachedAuthToken = s.onlineAuthToken
+            }
+        }
+        val onlineClient = OnlineClient(
+            baseUrlProvider = { cachedServerUrl },
+            tokenProvider = { cachedAuthToken },
+        )
         return AppEnv(
-            settingsRepository = SettingsRepository(createDataStore(dsDir / "settings.preferences_pb")),
+            settingsRepository = settingsRepo,
             updater = IosUpdater(),
             lobby = LobbyController(IosLanTransport(), scope),
             scorekeeper = ScorekeeperRepository(createDataStore(dsDir / "scorekeeper.preferences_pb")),
@@ -87,6 +102,7 @@ private object IosApp {
             saves = SavedGameStore(dataDir / "saved-games"),
             yahtzeeStats = YahtzeeStatsRepository(createDataStore(dsDir / "yahtzee_stats.preferences_pb")),
             soundPlayer = IosSoundPlayer(),
+            onlineClient = onlineClient,
         )
     }
 

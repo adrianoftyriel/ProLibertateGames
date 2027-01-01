@@ -73,6 +73,9 @@ import org.prolibertate.games.game.sequence.SequenceRules
 import org.prolibertate.games.game.solitaire.FirstLegalAi
 import org.prolibertate.games.game.spider.SpiderOptions
 import org.prolibertate.games.game.spider.SpiderRules
+import org.prolibertate.games.game.starfarers.StarfarersAi
+import org.prolibertate.games.game.starfarers.StarfarersOptions
+import org.prolibertate.games.game.starfarers.StarfarersRules
 import org.prolibertate.games.game.tayu.TayuAi
 import org.prolibertate.games.game.tayu.TayuOptions
 import org.prolibertate.games.game.tayu.TayuRules
@@ -177,5 +180,14 @@ class SaveRoundTripAllGamesTest {
         CatanAi(),
         opts(CatanOptions(3, 13, setOf(org.prolibertate.games.game.catan.CatanExpansion.CITIES_AND_KNIGHTS))),
         steps = 600,
+    )
+
+    @Test
+    fun starfarers() = exercise(
+        GameCatalog.STARFARERS,
+        StarfarersRules,
+        StarfarersAi(),
+        opts(StarfarersOptions()),
+        steps = 400,
     )
 }

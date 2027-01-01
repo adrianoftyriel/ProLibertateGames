@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Carbon hexagonal molecular lattice -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,3.8 L19.1,7.9 L19.1,16.1 L12,20.2 L4.9,16.1 L4.9,7.9 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,8.2 L15.29,10.1 L15.29,13.9 L12,15.8 L8.71,13.9 L8.71,10.1 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,3.8 L12,8.2 M19.1,7.9 L15.29,10.1 M19.1,16.1 L15.29,13.9 M12,20.2 L12,15.8 M4.9,16.1 L8.71,13.9 M4.9,7.9 L8.71,10.1" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.65,3.8 A1.35,1.35 0 1,0 13.35,3.8 A1.35,1.35 0 1,0 10.65,3.8 Z M17.75,7.9 A1.35,1.35 0 1,0 20.45,7.9 A1.35,1.35 0 1,0 17.75,7.9 Z M17.75,16.1 A1.35,1.35 0 1,0 20.45,16.1 A1.35,1.35 0 1,0 17.75,16.1 Z M10.65,20.2 A1.35,1.35 0 1,0 13.35,20.2 A1.35,1.35 0 1,0 10.65,20.2 Z M3.55,16.1 A1.35,1.35 0 1,0 6.25,16.1 A1.35,1.35 0 1,0 3.55,16.1 Z M3.55,7.9 A1.35,1.35 0 1,0 6.25,7.9 A1.35,1.35 0 1,0 3.55,7.9 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.5,12 A1.5,1.5 0 1,0 13.5,12 A1.5,1.5 0 1,0 10.5,12 Z" />
+</vector>

@@ -41,6 +41,7 @@ data class Release(
     val apkUrl: String,
     val apkName: String,
     val channel: UpdateChannel,
+    val sha256: String? = null,
 )
 
 @Serializable
@@ -114,6 +115,7 @@ fun releaseForPlatform(manifest: LatestManifest, platform: DesktopPlatform?): Re
                 apkUrl = url,
                 apkName = asset.name,
                 channel = channel,
+                sha256 = asset.sha256,
             )
         }
         DesktopPlatform.WINDOWS -> {
@@ -125,6 +127,7 @@ fun releaseForPlatform(manifest: LatestManifest, platform: DesktopPlatform?): Re
                 apkUrl = url,
                 apkName = asset.name,
                 channel = channel,
+                sha256 = asset.sha256,
             )
         }
     }

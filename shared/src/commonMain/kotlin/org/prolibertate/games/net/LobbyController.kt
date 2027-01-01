@@ -18,6 +18,7 @@ import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.game.engine.PlayerSlot
 import org.prolibertate.games.game.engine.TableConfig
 import org.prolibertate.games.platform.AtomicFlag
+import org.prolibertate.games.platform.generateSecureToken
 
 /**
  * The pre-game lobby.
@@ -48,6 +49,8 @@ class LobbyController(
         val endpoint: HostEndpoint? = null,
         val message: String? = null,
         val started: TableConfig? = null,
+        /** Guest's assigned seat index, provided privately in [Welcome]. */
+        val mySeat: Int? = null,
     )
 
     val transports: List<Transport> = listOf(lan)
@@ -57,6 +60,8 @@ class LobbyController(
 
     /** Peer id -> live connection, for every seated remote player. */
     private val connections = linkedMapOf<String, Connection>()
+    /** Seat index -> secret rejoin token issued privately in [Welcome]. */
+    private val seatRejoinTokens = linkedMapOf<Int, String>()
     private var clientLink: Connection? = null
     private var clientJob: Job? = null
     private var joinJob: Job? = null
@@ -72,6 +77,7 @@ class LobbyController(
     private var joinedHost: DiscoveredHost? = null
     private var joinedName: String = ""
     private var joinedPeerId: String = ""
+    private var joinedRejoinToken: String? = null
     private val reconnecting = AtomicFlag(false)
 
     /**
@@ -177,10 +183,23 @@ class LobbyController(
         // enough for the radio to drop it is the usual way — coming back to the
         // one it already has. Seating it again would find no free seat and turn
         // it away from its own game, so it is put back where it was.
-        val returning = seats.indexOfFirst { it.deviceId == hello.peerId }
+        // Only a player holding the private rejoin token issued in Welcome may reclaim a seat.
+        // Matching by peerId alone would allow another guest to hijack a seat.
+        val suppliedToken = hello.rejoinToken?.takeIf { it.isNotBlank() }
+        val returningSeat = if (suppliedToken != null) {
+            seatRejoinTokens.entries.firstOrNull { constantTimeEquals(it.value, suppliedToken) }?.key
+        } else {
+            null
+        }
+        val returning = if (returningSeat != null) {
+            seats.indexOfFirst { it.seat == returningSeat && it.kind != PlayerKind.AI }
+        } else {
+            -1
+        }
         if (returning >= 0) {
-            val stale = seats[returning].peerId?.let { connections.remove(it) }
-            seats[returning] = seats[returning].copy(
+            val slot = seats[returning]
+            val stale = slot.peerId?.let { connections.remove(it) }
+            seats[returning] = slot.copy(
                 name = hello.displayName,
                 kind = PlayerKind.HUMAN_REMOTE,
                 peerId = connection.peerId,
@@ -191,11 +210,19 @@ class LobbyController(
                 seats = seats,
                 message = AppText.get(Str.net_player_back, hello.displayName),
             )
-            connection.send(Welcome(current.hostName, current.gameId.orEmpty(), accepted = true))
+            connection.send(
+                Welcome(
+                    hostName = current.hostName,
+                    gameId = current.gameId.orEmpty(),
+                    accepted = true,
+                    yourSeat = slot.seat,
+                    rejoinToken = suppliedToken,
+                ),
+            )
             broadcastLobby()
             // A match already under way keeps the seat and the position it is
             // sitting in. Only the link is new.
-            rebinder?.rebindPeer(seats[returning].seat, connection)
+            rebinder?.rebindPeer(slot.seat, connection)
             return
         }
 
@@ -208,13 +235,13 @@ class LobbyController(
             return
         }
 
+        val assignedSeat = seats[index].seat
+        val issuedToken = generateSecureToken()
+        seatRejoinTokens[assignedSeat] = issuedToken
         seats[index] = seats[index].copy(
             name = hello.displayName,
             kind = PlayerKind.HUMAN_REMOTE,
             peerId = connection.peerId,
-            // Recorded so the guest can find itself in this list once it is sent
-            // back: connection.peerId is an address this end invented and the
-            // guest has never seen.
             deviceId = hello.peerId,
         )
         connections[connection.peerId] = connection
@@ -223,15 +250,31 @@ class LobbyController(
             message = AppText.get(Str.net_player_joined, hello.displayName, connection.kind.label),
         )
 
-        connection.send(Welcome(current.hostName, current.gameId.orEmpty(), accepted = true))
+        connection.send(
+            Welcome(
+                hostName = current.hostName,
+                gameId = current.gameId.orEmpty(),
+                accepted = true,
+                yourSeat = assignedSeat,
+                rejoinToken = issuedToken,
+            ),
+        )
         broadcastLobby()
+    }
+
+    private fun constantTimeEquals(a: String, b: String): Boolean {
+        if (a.length != b.length) return false
+        var diff = 0
+        for (i in a.indices) diff = diff or (a[i].code xor b[i].code)
+        return diff == 0
     }
 
     private suspend fun broadcastLobby() {
         val current = _state.value
         val update = LobbyUpdate(
             gameId = current.gameId.orEmpty(),
-            seats = current.seats,
+            // Never broadcast deviceIds to guests; each guest receives yourSeat privately in Welcome.
+            seats = current.seats.map { it.copy(deviceId = null) },
             optionsJson = current.optionsJson,
             hostName = current.hostName,
         )
@@ -248,7 +291,11 @@ class LobbyController(
             seed = seed,
             aiDifficulty = current.aiDifficulty,
         )
-        scope.launch { connections.values.forEach { it.send(StartGame(config)) } }
+        val clientConfig = config.copy(
+            seed = 0L,
+            seats = config.seats.map { it.copy(deviceId = null) },
+        )
+        scope.launch { connections.values.forEach { it.send(StartGame(clientConfig)) } }
         _state.value = current.copy(started = config)
         return config
     }
@@ -258,6 +305,9 @@ class LobbyController(
         val current = _state.value
         val seats = current.seats.toMutableList()
         if (seat !in seats.indices) return
+        if (kind == PlayerKind.AI) {
+            seatRejoinTokens.remove(seats[seat].seat)
+        }
         seats[seat] = seats[seat].copy(
             kind = kind,
             name = name ?: seats[seat].name,
@@ -334,6 +384,8 @@ class LobbyController(
             joinedHost = host
             joinedName = displayName
             joinedPeerId = peerId
+            joinedRejoinToken = null
+            _state.value = _state.value.copy(mySeat = null)
             val connection = dial(host) ?: return@launch
             attachClientLink(connection)
         }
@@ -369,7 +421,11 @@ class LobbyController(
         clientJob?.cancel()
         clientLink?.let { old -> if (old !== connection) runCatching { old.close() } }
         clientLink = connection
-        val hello = Hello(peerId = joinedPeerId, displayName = joinedName)
+        val hello = Hello(
+            peerId = joinedPeerId,
+            displayName = joinedName,
+            rejoinToken = joinedRejoinToken,
+        )
         clientJob = scope.launch {
             var welcomed = false
             val retryJob = launch {
@@ -395,11 +451,13 @@ class LobbyController(
                                 welcomed = true
                                 retryJob.cancel()
                                 _state.value = if (message.accepted) {
+                                    message.rejoinToken?.takeIf { it.isNotBlank() }?.let { joinedRejoinToken = it }
                                     _state.value.copy(
                                         connecting = false,
                                         connected = true,
                                         gameId = message.gameId,
                                         hostName = message.hostName,
+                                        mySeat = message.yourSeat ?: _state.value.mySeat,
                                         message = AppText.get(Str.net_joined_waiting, message.hostName),
                                     )
                                 } else {
@@ -519,12 +577,14 @@ class LobbyController(
         clientJob = null
         connections.values.forEach { runCatching { it.close() } }
         connections.clear()
+        seatRejoinTokens.clear()
         runCatching { clientLink?.close() }
         clientLink = null
         // Nothing left to get back to, and nothing left to hand a link to.
         joinedHost = null
         joinedName = ""
         joinedPeerId = ""
+        joinedRejoinToken = null
         rebinder = null
         transports.forEach { runCatching { it.stop() } }
         _state.value = State()

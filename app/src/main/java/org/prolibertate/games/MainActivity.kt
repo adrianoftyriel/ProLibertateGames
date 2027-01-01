@@ -14,9 +14,11 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.lifecycleScope
 import org.prolibertate.games.game.engine.SavedGameStore
 import org.prolibertate.games.i18n.LocalizedApp
+import kotlinx.coroutines.launch
 import org.prolibertate.games.net.LanTransport
 import org.prolibertate.games.net.LobbyController
 import org.prolibertate.games.net.ScorekeeperSession
+import org.prolibertate.games.net.online.OnlineClient
 import org.prolibertate.games.score.ScorekeeperRepository
 import org.prolibertate.games.settings.SettingsRepository
 import org.prolibertate.games.settings.YahtzeeStatsRepository
@@ -36,6 +38,12 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var env: AppEnv
 
+    @Volatile
+    private var cachedServerUrl = ""
+
+    @Volatile
+    private var cachedAuthToken = ""
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -44,8 +52,20 @@ class MainActivity : ComponentActivity() {
         // port, and a screen at a time is only ever using one of them.
         val scoreLan = LanTransport(applicationContext)
 
+        val settingsRepo = SettingsRepository(applicationContext.settingsDataStore)
+        lifecycleScope.launch {
+            settingsRepo.settings.collect { s ->
+                cachedServerUrl = s.onlineServerUrl
+                cachedAuthToken = s.onlineAuthToken
+            }
+        }
+        val onlineClient = OnlineClient(
+            baseUrlProvider = { cachedServerUrl },
+            tokenProvider = { cachedAuthToken },
+        )
+
         env = AppEnv(
-            settingsRepository = SettingsRepository(applicationContext.settingsDataStore),
+            settingsRepository = settingsRepo,
             updater = Updater(this),
             lobby = LobbyController(LanTransport(applicationContext), lifecycleScope),
             scorekeeper = ScorekeeperRepository(applicationContext.scorekeeperDataStore),
@@ -59,6 +79,7 @@ class MainActivity : ComponentActivity() {
             saves = SavedGameStore(File(filesDir, "saved-games")),
             yahtzeeStats = YahtzeeStatsRepository(applicationContext.yahtzeeStatsDataStore),
             soundPlayer = AndroidSoundPlayer(applicationContext),
+            onlineClient = onlineClient,
         )
 
         handleInviteIntent(intent)

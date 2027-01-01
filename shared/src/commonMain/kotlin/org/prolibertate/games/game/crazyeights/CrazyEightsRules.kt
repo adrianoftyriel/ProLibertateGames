@@ -241,6 +241,7 @@ object CrazyEightsRules : GameRules<CrazyEightsState, CrazyEightsMove> {
     }
 
     override fun viewFor(state: CrazyEightsState, seat: Int): CrazyEightsState = state.copy(
+        seed = 0L,
         hands = state.hands.mapIndexed { index, hand -> if (index == seat) hand else emptyList() },
         handCounts = state.handCounts,
         stock = emptyList(),

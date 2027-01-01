@@ -1,4 +1,5 @@
 import javax.xml.parsers.DocumentBuilderFactory
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import org.w3c.dom.Element
@@ -245,6 +246,11 @@ kotlin {
         }
     }
 
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser()
+    }
+
     // iOS builds only on a Mac (the GitHub mirror's ios.yml). On Linux the
     // Gradle plugin disables these targets, so the Android and desktop tasks
     // run exactly as they did before.
@@ -256,6 +262,8 @@ kotlin {
     }
 
     sourceSets {
+        val ktorVersion = "3.0.3"
+
         val commonMain by getting {
             dependencies {
                 implementation(compose.runtime)
@@ -265,19 +273,42 @@ kotlin {
                 implementation(compose.components.resources)
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
-                implementation("androidx.datastore:datastore-preferences-core:1.1.1")
-                implementation("com.squareup.okio:okio:3.9.1")
+                implementation("io.ktor:ktor-client-core:$ktorVersion")
+                implementation("io.ktor:ktor-client-websockets:$ktorVersion")
+                implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")
+                implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
             }
             kotlin.srcDir(generatePlgBuildInfo)
             kotlin.srcDir(generatePlgStrings)
         }
 
-        val jvmCommonMain by creating {
+        val nonWebMain by creating {
             dependsOn(commonMain)
+            dependencies {
+                implementation("androidx.datastore:datastore-preferences-core:1.1.1")
+                implementation("com.squareup.okio:okio:3.9.1")
+            }
+        }
+
+        val jvmCommonMain by creating {
+            dependsOn(nonWebMain)
+            dependencies {
+                implementation("io.ktor:ktor-client-cio:$ktorVersion")
+            }
         }
 
         val iosMain by creating {
+            dependsOn(nonWebMain)
+            dependencies {
+                implementation("io.ktor:ktor-client-darwin:$ktorVersion")
+            }
+        }
+
+        val wasmJsMain by getting {
             dependsOn(commonMain)
+            dependencies {
+                implementation("io.ktor:ktor-client-js:$ktorVersion")
+            }
         }
 
         val iosArm64Main by getting {

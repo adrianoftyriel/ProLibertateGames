@@ -52,6 +52,7 @@ fun gameIconRes(gameId: String): DrawableResource = when (gameId) {
     GameCatalog.PIRATES -> Res.drawable.ic_game_pirates
     GameCatalog.TAYU -> Res.drawable.ic_game_tayu
     GameCatalog.CATAN -> Res.drawable.ic_game_catan
+    GameCatalog.STARFARERS -> Res.drawable.ic_game_starfarers
     GameCatalog.MEOWDOKU -> Res.drawable.ic_game_meowdoku
     else -> Res.drawable.ic_menu_board
 }

@@ -132,6 +132,7 @@ object GameCatalog {
      * task, and `available` flips on once two-device play is verified.
      */
     const val CATAN = "catan"
+    const val STARFARERS = "starfarers"
 
     val all: List<GameDescriptor> = listOf(
         GameDescriptor(
@@ -379,6 +380,16 @@ object GameCatalog {
             maxPlayers = 4,
             teamBased = false,
             blurbRes = Str.catalog_catan_blurb,
+            available = true,
+        ),
+        GameDescriptor(
+            id = STARFARERS,
+            titleRes = Str.catalog_starfarers_title,
+            menus = setOf(GameMenu.BOARD),
+            minPlayers = 3,
+            maxPlayers = 4,
+            teamBased = false,
+            blurbRes = Str.catalog_starfarers_blurb,
             available = true,
         ),
         GameDescriptor(

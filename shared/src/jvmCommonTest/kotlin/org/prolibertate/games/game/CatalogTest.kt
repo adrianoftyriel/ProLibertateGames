@@ -179,6 +179,7 @@ class CatalogTest {
                 GameCatalog.BACKGAMMON,
                 GameCatalog.PIRATES,
                 GameCatalog.CATAN,
+                GameCatalog.STARFARERS,
                 GameCatalog.MEOWDOKU,
             ),
             GameCatalog.playable.map { it.id }.toSet(),

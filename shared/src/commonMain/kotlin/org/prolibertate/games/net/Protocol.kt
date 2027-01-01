@@ -3,6 +3,7 @@ package org.prolibertate.games.net
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.prolibertate.games.game.engine.AiDifficulty
 import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.game.engine.PlayerSlot
 import org.prolibertate.games.game.engine.TableConfig
@@ -25,7 +26,7 @@ import org.prolibertate.games.score.SheetOp
  * lobby already refuses a mismatch with "update both devices", which is the
  * honest thing to say about it.
  */
-const val PROTOCOL_VERSION = 2
+const val PROTOCOL_VERSION = 3
 
 /** What a [Hello] is asking to join. Absent means a game, which is all there was before. */
 const val PURPOSE_GAME = "game"
@@ -76,6 +77,8 @@ data class Hello(
      * never start.
      */
     val purpose: String = PURPOSE_GAME,
+    /** Secret token returned in [Welcome] to prove seat ownership when reconnecting. */
+    val rejoinToken: String? = null,
 ) : NetMessage
 
 /** Host's reply, or a refusal if the lobby is full or the versions differ. */
@@ -86,6 +89,8 @@ data class Welcome(
     val gameId: String,
     val accepted: Boolean,
     val reason: String? = null,
+    val yourSeat: Int? = null,
+    val rejoinToken: String? = null,
 ) : NetMessage
 
 /** Broadcast whenever the seat list or options change. */
@@ -96,6 +101,8 @@ data class LobbyUpdate(
     val seats: List<PlayerSlot>,
     val optionsJson: String,
     val hostName: String,
+    val readySeats: Set<Int> = emptySet(),
+    val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
 ) : NetMessage
 
 /** Host starts the match; everyone builds the same initial state from this. */

@@ -79,9 +79,13 @@ import org.prolibertate.games.game.engine.TableConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.prolibertate.games.net.Connection
 import org.prolibertate.games.net.GameInvite
 import org.prolibertate.games.net.LobbyController
 import org.prolibertate.games.net.ScorekeeperSession
+import org.prolibertate.games.net.online.AuthUser
+import org.prolibertate.games.net.online.OnlineClient
+import org.prolibertate.games.net.online.RoomKind
 import org.prolibertate.games.net.parseGameInvite
 import org.prolibertate.games.score.ScorekeeperRepository
 import org.prolibertate.games.settings.Settings
@@ -118,7 +122,19 @@ class AppEnv(
     val saves: SavedGameStore,
     val yahtzeeStats: YahtzeeStatsRepository,
     val soundPlayer: SoundPlayer = NoOpSoundPlayer,
+    val onlineClient: OnlineClient = OnlineClient(baseUrlProvider = { "" }, tokenProvider = { "" }),
+    val isWeb: Boolean = false,
+    val initialOnlineRoom: Pair<RoomKind, String>? = null,
+    val supportsLocalMcp: Boolean = false,
+    val mcpTokenGenerator: () -> String = { "" },
+    val mcpServerStatus: StateFlow<String> = MutableStateFlow(""),
 ) {
+    /** Active WebSocket connection handed off from [OnlineRoomScreen] to [PlayScreen]. */
+    var onlineConnection: Connection? = null
+
+    /** Set while playing an online match so exiting a finished game returns to the room. */
+    var onlineLastMatchFinished: Boolean = false
+
     private val _pendingInvite = MutableStateFlow<GameInvite?>(null)
 
     /** An incoming multiplayer game invite waiting to be opened by [AppRoot]. */
@@ -153,6 +169,9 @@ sealed interface Route {
 
     /** Every saved game, to carry on from or delete. */
     data object Resume : Route
+    data object Online : Route
+    data class OnlineRoom(val code: String) : Route
+    data class OnlineScore(val code: String) : Route
     data class Setup(val gameId: String) : Route
     data class Lobby(
         val gameId: String,
@@ -168,13 +187,23 @@ sealed interface Route {
         val localSeat: Int,
         /** A saved position to carry on from, as the game's rules encoded it; null deals a new game. */
         val resumeState: String? = null,
+        /** Non-null when this match runs over the authoritative online server. */
+        val onlineRoomCode: String? = null,
     ) : Route
 }
 
 @Composable
 fun AppRoot(env: AppEnv) {
     val settings by env.settingsRepository.settings.collectAsState(initial = Settings())
-    var stack by remember { mutableStateOf(listOf<Route>(Route.Menu)) }
+    var stack by remember {
+        val initial = env.initialOnlineRoom
+        val routes = when (initial?.first) {
+            RoomKind.GAME -> listOf(Route.Menu, Route.Online, Route.OnlineRoom(initial.second))
+            RoomKind.SCOREKEEPER -> listOf(Route.Menu, Route.Online, Route.OnlineScore(initial.second))
+            null -> listOf(Route.Menu)
+        }
+        mutableStateOf(routes)
+    }
 
     // Read from the installed APK's own version name, so this follows the build
     // rather than the channel the user has selected for future updates.
@@ -189,7 +218,15 @@ fun AppRoot(env: AppEnv) {
             val leaving = stack.last()
             // Leaving a lobby or a table tears the networking down with it.
             when (leaving) {
-                is Route.Lobby, is Route.Play -> env.lobby.stop()
+                is Route.Lobby -> env.lobby.stop()
+                is Route.Play -> {
+                    if (leaving.onlineRoomCode != null) {
+                        runCatching { env.onlineConnection?.close() }
+                        env.onlineConnection = null
+                    } else {
+                        env.lobby.stop()
+                    }
+                }
                 else -> Unit
             }
             stack = stack.dropLast(1).let { remaining ->
@@ -198,7 +235,13 @@ fun AppRoot(env: AppEnv) {
                 // ending a game would have put the player straight into another
                 // one — which is no way to leave a game.
                 if (leaving is Route.Play) {
-                    remaining.dropLastWhile { it is Route.Lobby }
+                    if (leaving.onlineRoomCode != null && env.onlineLastMatchFinished) {
+                        env.onlineLastMatchFinished = false
+                        remaining
+                    } else {
+                        env.onlineLastMatchFinished = false
+                        remaining.dropLastWhile { it is Route.Lobby || it is Route.OnlineRoom }
+                    }
                 } else {
                     remaining
                 }
@@ -209,6 +252,27 @@ fun AppRoot(env: AppEnv) {
     PlatformBackHandler(enabled = stack.size > 1) { pop() }
 
     var splashDone by remember { mutableStateOf(false) }
+    var webUser by remember { mutableStateOf<AuthUser?>(null) }
+    var webAuthChecking by remember { mutableStateOf(env.isWeb) }
+    var webSetupRequired by remember { mutableStateOf(false) }
+    var webAuthError by remember { mutableStateOf<String?>(null) }
+    var webAuthRetryKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(env.isWeb, webAuthRetryKey) {
+        if (!env.isWeb) return@LaunchedEffect
+        webAuthChecking = true
+        webAuthError = null
+        runCatching {
+            val st = env.onlineClient.authStatus()
+            webSetupRequired = st.setupRequired
+            webUser = st.user
+        }.onFailure { err ->
+            webAuthError = err.message ?: "Could not reach server."
+            webUser = null
+        }
+        webAuthChecking = false
+    }
+
     val pendingInvite by env.pendingInvite.collectAsState()
     var confirmLeaveForInvite by remember { mutableStateOf<GameInvite?>(null) }
 
@@ -256,14 +320,35 @@ fun AppRoot(env: AppEnv) {
             LocalSoundPlayer provides env.soundPlayer,
             LocalHighlightColor provides settings.highlightColor.toColor(),
         ) {
-            AppContent(
-                env = env,
-                settings = settings,
-                stack = stack,
-                showComingSoon = showComingSoon,
-                push = push,
-                pop = pop,
-            )
+            if (env.isWeb && webUser == null) {
+                WebAuthGateScreen(
+                    env = env,
+                    loading = webAuthChecking,
+                    setupRequired = webSetupRequired,
+                    error = webAuthError,
+                    onRetry = { webAuthRetryKey++ },
+                    onSignedIn = { signedIn ->
+                        webUser = signedIn
+                        webAuthError = null
+                    },
+                    onError = { webAuthError = it },
+                )
+            } else {
+                AppContent(
+                    env = env,
+                    settings = settings,
+                    stack = stack,
+                    showComingSoon = showComingSoon,
+                    push = push,
+                    pop = pop,
+                    onSignedOut = {
+                        if (env.isWeb) {
+                            webUser = null
+                            stack = listOf(Route.Menu)
+                        }
+                    },
+                )
+            }
 
             confirmLeaveForInvite?.let { invite ->
                 val inviteLabel = invite.gameId?.let { GameCatalog.byId(it)?.title }
@@ -329,6 +414,7 @@ private fun AppContent(
     showComingSoon: Boolean,
     push: (Route) -> Unit,
     pop: () -> Unit,
+    onSignedOut: () -> Unit = {},
 ) {
     val hasSaved = savedGames(env, stack).isNotEmpty()
     AnimatedContent(
@@ -342,6 +428,9 @@ private fun AppContent(
                 is Route.Lobby -> "lobby:${route.hosting}:${route.invite?.address.orEmpty()}:${route.invite?.port ?: 0}"
                 is Route.Play -> "play:${route.gameId}"
                 is Route.Resume -> "resume"
+                is Route.Online -> "online"
+                is Route.OnlineRoom -> "online-room:${route.code}"
+                is Route.OnlineScore -> "online-score:${route.code}"
                 is Route.Settings -> "settings"
                 is Route.Scorekeeper -> "scorekeeper"
             }
@@ -357,8 +446,45 @@ private fun AppContent(
                 onResume = { push(Route.Resume) },
                 onPickSection = { push(Route.Section(it)) },
                 onJoinGame = { push(Route.Lobby(gameId = "", optionsJson = "{}", hosting = false)) },
+                onOnline = { push(Route.Online) },
+                showLanJoin = !env.isWeb,
                 onScorekeeper = { push(Route.Scorekeeper) },
                 onSettings = { push(Route.Settings) },
+            )
+
+            is Route.Online -> OnlineHubScreen(
+                env = env,
+                settings = settings,
+                onBack = pop,
+                onOpenRoom = { code -> push(Route.OnlineRoom(code)) },
+                onOpenScore = { code -> push(Route.OnlineScore(code)) },
+                onSignedOut = onSignedOut,
+            )
+
+            is Route.OnlineRoom -> OnlineRoomScreen(
+                env = env,
+                settings = settings,
+                roomCode = route.code,
+                onBack = pop,
+                onStartGame = { config, seat, conn, code ->
+                    env.onlineConnection = conn
+                    push(
+                        Route.Play(
+                            gameId = config.gameId,
+                            config = config,
+                            hosting = false,
+                            localSeat = seat,
+                            onlineRoomCode = code,
+                        ),
+                    )
+                },
+            )
+
+            is Route.OnlineScore -> OnlineScoreScreen(
+                env = env,
+                settings = settings,
+                roomCode = route.code,
+                onBack = pop,
             )
 
             is Route.Section -> SectionScreen(
@@ -459,6 +585,8 @@ fun MainMenuScreen(
     onResume: () -> Unit,
     onPickSection: (GameMenu) -> Unit,
     onJoinGame: () -> Unit,
+    onOnline: () -> Unit,
+    showLanJoin: Boolean = true,
     onScorekeeper: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -561,16 +689,30 @@ fun MainMenuScreen(
                 // Below the games, and full width like them, so the column
                 // stays one column all the way down.
                 OutlinedButton(
-                    onClick = onJoinGame,
+                    onClick = onOnline,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 ) {
                     Icon(
-                        painter = painterResource(Res.drawable.ic_ui_wifi),
+                        painter = painterResource(Res.drawable.ic_ui_sync),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(Str.shell_join_nearby))
+                    Text("Online Multiplayer")
+                }
+                if (showLanJoin) {
+                    OutlinedButton(
+                        onClick = onJoinGame,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_ui_wifi),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(Str.shell_join_nearby))
+                    }
                 }
                 // Not a game, and deliberately not in the catalogue: it keeps
                 // score for whatever is being played on the actual table.
@@ -850,9 +992,21 @@ fun ScreenScaffold(
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.primary,
                     ),
-                    actions = { actions() },
+                    actions = {
+                        actions()
+                        val snapshotAction = LocalDebugSnapshotAction.current
+                        if (snapshotAction != null) {
+                            IconButton(onClick = snapshotAction) {
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_ui_share),
+                                    contentDescription = "Share game snapshot",
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    },
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                TartanAccentBar()
             }
         }
     ) { padding ->

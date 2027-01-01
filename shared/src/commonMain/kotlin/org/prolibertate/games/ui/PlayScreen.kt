@@ -20,6 +20,10 @@ import org.prolibertate.games.game.catan.CatanAi
 import org.prolibertate.games.game.catan.CatanMove
 import org.prolibertate.games.game.catan.CatanRules
 import org.prolibertate.games.game.catan.CatanState
+import org.prolibertate.games.game.starfarers.SfMove
+import org.prolibertate.games.game.starfarers.StarfarersAi
+import org.prolibertate.games.game.starfarers.StarfarersRules
+import org.prolibertate.games.game.starfarers.StarfarersState
 import org.prolibertate.games.game.chess.ChessAi
 import org.prolibertate.games.game.chess.ChessMove
 import org.prolibertate.games.game.chess.ChessRules
@@ -123,16 +127,22 @@ import org.prolibertate.games.game.wizard.WizardMove
 import org.prolibertate.games.game.wizard.WizardPhase
 import org.prolibertate.games.game.wizard.WizardRules
 import org.prolibertate.games.game.wizard.WizardState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.prolibertate.games.net.Bye
 import org.prolibertate.games.net.MatchController
 import org.prolibertate.games.net.MatchSaver
 import org.prolibertate.games.game.engine.AiProfiles
 import org.prolibertate.games.game.engine.PlayerKind
+import org.prolibertate.games.mcp.ActiveMatchRegistry
 import org.prolibertate.games.settings.Settings
 import org.prolibertate.games.ui.audio.LocalSoundPlayer
 import org.prolibertate.games.ui.audio.SoundCue
 import org.prolibertate.games.ui.audio.transitionSoundCue
 import org.prolibertate.games.ui.game.BackgammonScreen
 import org.prolibertate.games.ui.game.catan.CatanScreen
+import org.prolibertate.games.ui.game.starfarers.StarfarersScreen
 import org.prolibertate.games.ui.game.CheckersScreen
 import org.prolibertate.games.ui.game.ChessScreen
 import org.prolibertate.games.ui.game.CoronationScreen
@@ -178,7 +188,16 @@ fun PlayScreen(
     // The same handle for every table this screen builds, so an End-game dialog
     // anywhere below can reach the table that is showing.
     val endHandle = remember(route) { EndGameHandle() }
-    CompositionLocalProvider(LocalEndGameHandle provides endHandle) {
+    var showDebugSnapshot by remember(route) { mutableStateOf(false) }
+    val snapshotAction: (() -> Unit)? = if (env.onlineClient.isConfigured()) {
+        { showDebugSnapshot = true }
+    } else {
+        null
+    }
+    CompositionLocalProvider(
+        LocalEndGameHandle provides endHandle,
+        LocalDebugSnapshotAction provides snapshotAction,
+    ) {
         when (route.gameId) {
             GameCatalog.EUCHRE -> {
                 val controller = remember(route) {
@@ -781,7 +800,34 @@ fun PlayScreen(
                 )
             }
 
+            GameCatalog.STARFARERS -> {
+                val controller = remember(route) {
+                    MatchController<StarfarersState, SfMove>(
+                        rules = StarfarersRules,
+                        ai = StarfarersAi(AiProfiles(route.config)),
+                        config = route.config,
+                        scope = scope,
+                        role = role,
+                        localSeats = setOf(route.localSeat),
+                        primarySeat = route.localSeat,
+                        // A computer's turn is several small moves (roll, build,
+                        // launch, move, end), so the pause is per move, not per turn.
+                        aiThinkingMillis = { settings.scaled(450L) },
+                    )
+                }
+                StartMatch(env, controller, route)
+                StarfarersScreen(
+                    controller = controller,
+                    localSeat = route.localSeat,
+                    onExit = onExit,
+                    seatNames = route.config.seats.sortedBy { it.seat }.map { it.name },
+                )
+            }
+
             else -> Text(stringResource(Str.shell_not_playable))
+        }
+        if (showDebugSnapshot) {
+            DebugSnapshotDialog(env = env, onDismiss = { showDebugSnapshot = false })
         }
     }
 }
@@ -827,6 +873,9 @@ private fun <S : Any, M : Any> StartMatch(
     LaunchedEffect(controller) {
         var wasFinished = controller.finished.value
         controller.finished.collect { isFinished ->
+            if (route.onlineRoomCode != null) {
+                env.onlineLastMatchFinished = isFinished
+            }
             if (!wasFinished && isFinished) {
                 soundPlayer.play(SoundCue.WIN_CHIME)
             }
@@ -857,17 +906,46 @@ private fun <S : Any, M : Any> StartMatch(
                 endHandle.onEnd = saver::discard
             }
             controller.startAsHost(env.lobby.hostConnections)
+        } else if (route.onlineRoomCode != null) {
+            val roomCode = route.onlineRoomCode
+            val initial = env.onlineConnection
+            if (initial != null && initial.isOpen) {
+                controller.startAsClient(initial)
+            }
+            // Keep the online WebSocket alive across browser refreshes/network drops.
+            launch {
+                while (isActive) {
+                    val current = env.onlineConnection
+                    if (current == null || !current.isOpen) {
+                        runCatching {
+                            val fresh = env.onlineClient.openRoomSocket(roomCode, env.peerId, scope)
+                            env.onlineConnection = fresh
+                            controller.rebindHostLink(fresh)
+                        }
+                    }
+                    delay(3_000L)
+                }
+            }
         } else {
             env.lobby.clientConnection?.let { controller.startAsClient(it) }
         }
     }
     DisposableEffect(controller) {
-        // The lobby owns the sockets and goes on listening for the whole match,
-        // so it is the lobby that reconnects a dropped player — and this is
-        // where it finds the table to hand the new link to.
-        env.lobby.rebinder = controller
+        val matchId = route.onlineRoomCode?.let { "room:$it" } ?: "active:${route.gameId}"
+        ActiveMatchRegistry.register(matchId) {
+            controller.inspectSnapshot(id = "active", onlineRoomCode = route.onlineRoomCode)
+        }
+        if (route.onlineRoomCode == null) {
+            env.lobby.rebinder = controller
+        }
         onDispose {
-            env.lobby.rebinder = null
+            ActiveMatchRegistry.clear(matchId)
+            if (route.onlineRoomCode == null) {
+                env.lobby.rebinder = null
+            } else {
+                runCatching { env.onlineConnection?.close() }
+                env.onlineConnection = null
+            }
             // Whatever the writer has not caught up with is written before the
             // table goes, so leaving mid-move does not lose the last move.
             saver?.flush()
@@ -876,16 +954,27 @@ private fun <S : Any, M : Any> StartMatch(
         }
     }
 
-    // Coming back to a table that has been out of sight.
-    //
-    // A locked phone is a stopped activity, and its Wi-Fi radio goes to sleep
-    // with the screen. Anything the host pushed in the meantime — the player's
-    // own turn arriving is the one that matters — was pushed at a link that may
-    // no longer have been there, and a client draws nothing but what it was
-    // sent. So the table is asked for again on the way back in, over a fresh
-    // link if the old one did not survive.
     PlatformLifecycleEffect(
-        onStart = { if (!route.hosting) env.lobby.restoreLink() },
+        onStart = {
+            if (!route.hosting) {
+                val roomCode = route.onlineRoomCode
+                if (roomCode != null) {
+                    val current = env.onlineConnection
+                    if (current == null || !current.isOpen) {
+                        scope.launch {
+                            runCatching {
+                                val fresh = env.onlineClient.openRoomSocket(roomCode, env.peerId, scope)
+                                runCatching { env.onlineConnection?.close() }
+                                env.onlineConnection = fresh
+                                controller.rebindHostLink(fresh)
+                            }
+                        }
+                    }
+                } else {
+                    env.lobby.restoreLink()
+                }
+            }
+        },
         onStop = { saver?.flush() },
     )
 }

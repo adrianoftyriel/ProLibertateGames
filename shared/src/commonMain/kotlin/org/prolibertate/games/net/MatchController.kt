@@ -21,6 +21,11 @@ import org.prolibertate.games.game.engine.GameAi
 import org.prolibertate.games.game.engine.GameRules
 import org.prolibertate.games.game.engine.PlayerKind
 import org.prolibertate.games.game.engine.TableConfig
+import org.prolibertate.games.mcp.GameEventEntry
+import org.prolibertate.games.mcp.LiveMatchInspection
+import org.prolibertate.games.platform.PlatformLock
+import org.prolibertate.games.platform.currentTimeMillis
+import org.prolibertate.games.platform.withLock
 
 /**
  * Drives one match, in either of two roles.
@@ -127,7 +132,59 @@ class MatchController<S : Any, M : Any>(
         fun stateJson(): String = encode()
     }
     private val lock = Mutex()
+    private val historyLock = PlatformLock()
+    private val eventHistory = ArrayDeque<GameEventEntry>()
+    private var lastClientSeq = -1
     private var sequence = 0
+
+    private fun recordEvent(
+        seat: Int?,
+        actor: String,
+        moveJson: String? = null,
+        summary: String = "",
+        note: String = "",
+    ) {
+        historyLock.withLock {
+            if (eventHistory.size >= MAX_EVENT_HISTORY) {
+                eventHistory.removeFirst()
+            }
+            eventHistory.addLast(
+                GameEventEntry(
+                    seq = sequence,
+                    timestampMillis = currentTimeMillis(),
+                    seat = seat,
+                    actor = actor,
+                    moveJson = moveJson,
+                    summary = summary,
+                    note = note,
+                ),
+            )
+        }
+    }
+
+    /** Returns up to [limit] most recent move/state events recorded by this controller. */
+    fun recentHistory(limit: Int = 50): List<GameEventEntry> = historyLock.withLock {
+        eventHistory.toList().takeLast(limit.coerceIn(1, MAX_EVENT_HISTORY))
+    }
+
+    /** Captures a read-only inspection snapshot for MCP tooling or debug uploads. */
+    @Suppress("UNCHECKED_CAST")
+    fun inspectSnapshot(id: String, onlineRoomCode: String? = null): LiveMatchInspection? {
+        val currentState = (if (role == Role.HOST) authoritative else _state.value) ?: return null
+        return LiveMatchInspection(
+            id = id,
+            gameId = config.gameId,
+            config = config,
+            localSeat = primarySeat,
+            onlineRoomCode = onlineRoomCode,
+            authoritative = role == Role.HOST,
+            rules = rules as GameRules<Any, Any>,
+            state = currentState,
+            history = recentHistory(MAX_EVENT_HISTORY),
+            sequence = sequence,
+            updatedAtMillis = currentTimeMillis(),
+        )
+    }
 
     /**
      * A scoreboard a player has read and released, waiting to be let past.
@@ -152,6 +209,8 @@ class MatchController<S : Any, M : Any>(
      * collector behind for the rest of the game.
      */
     private val peerJobs = mutableMapOf<String, Job>()
+    private val idleLock = PlatformLock()
+    private var idleJob: Job? = null
     private var hostLink: Connection? = null
     private var hostLinkJob: Job? = null
 
@@ -200,6 +259,12 @@ class MatchController<S : Any, M : Any>(
             }
             lock.withLock {
                 authoritative = initial
+                recordEvent(
+                    seat = rules.currentSeat(initial),
+                    actor = "SYSTEM",
+                    summary = rules.summary(initial),
+                    note = if (restored != null) "Match restored from save" else "Match started",
+                )
                 publish()
             }
             driveIdleSeats()
@@ -256,6 +321,16 @@ class MatchController<S : Any, M : Any>(
                             _state.value = decoded.first
                             _legalMoves.value = decoded.second
                             _finished.value = rules.isFinished(decoded.first)
+                            if (message.seq != lastClientSeq) {
+                                lastClientSeq = message.seq
+                                sequence = message.seq
+                                recordEvent(
+                                    seat = rules.currentSeat(decoded.first),
+                                    actor = "SYNC",
+                                    summary = rules.summary(decoded.first),
+                                    note = "StateSync #${message.seq}",
+                                )
+                            }
                         }
 
                         is Rejected -> _notice.value = localizedReason(message.reason)
@@ -305,7 +380,10 @@ class MatchController<S : Any, M : Any>(
         if (seatPeers.values.filterNotNull().all { peers[it]?.isOpen == true }) {
             clearAbandoned()
         }
-        scope.launch { sendStateTo(connection) }
+        scope.launch {
+            sendStateTo(connection)
+            scheduleDriveIdleSeats()
+        }
     }
 
     /**
@@ -397,10 +475,33 @@ class MatchController<S : Any, M : Any>(
                 seatPeers[seat]?.let { peers[it]?.send(Rejected(REASON_ILLEGAL_MOVE)) }
                 return
             }
-            authoritative = rules.applyMove(current, seat, move)
+            val next = rules.applyMove(current, seat, move)
+            authoritative = next
+            val actorKind = if (seat in localSeats) "HUMAN" else "REMOTE"
+            recordEvent(
+                seat = seat,
+                actor = actorKind,
+                moveJson = runCatching { rules.encodeMove(move) }.getOrNull(),
+                summary = rules.summary(next),
+            )
             publish()
         }
-        driveIdleSeats()
+        scheduleDriveIdleSeats()
+    }
+
+    /**
+     * Runs [driveIdleSeats] on the controller's own [scope] rather than inside a
+     * peer's reader job, so [rebindPeer] cancelling a stale socket reader never
+     * kills an in-flight AI turn or idle advance.
+     */
+    private fun scheduleDriveIdleSeats() {
+        if (role != Role.HOST) return
+        idleLock.withLock {
+            if (idleJob?.isActive == true) return
+            idleJob = scope.launch {
+                driveIdleSeats()
+            }
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -443,6 +544,12 @@ class MatchController<S : Any, M : Any>(
                 }
                 lock.withLock {
                     authoritative = advanced
+                    recordEvent(
+                        seat = rules.currentSeat(advanced),
+                        actor = "IDLE",
+                        summary = rules.summary(advanced),
+                        note = "Automatic idle advance",
+                    )
                     publish()
                 }
                 continue
@@ -469,7 +576,14 @@ class MatchController<S : Any, M : Any>(
                 // above this to catch it.
                 if (rules.currentSeat(live) != seat) return@withLock false
                 if (!rules.isLegalMove(live, seat, move)) return@withLock false
-                authoritative = rules.applyMove(live, seat, move)
+                val next = rules.applyMove(live, seat, move)
+                authoritative = next
+                recordEvent(
+                    seat = seat,
+                    actor = "AI",
+                    moveJson = runCatching { rules.encodeMove(move) }.getOrNull(),
+                    summary = rules.summary(next),
+                )
                 publish()
                 true
             }
@@ -504,7 +618,7 @@ class MatchController<S : Any, M : Any>(
         }
 
         for (slot in config.seats) {
-            val peerId = slot.peerId ?: continue
+            val peerId = seatPeers[slot.seat] ?: slot.peerId ?: continue
             val connection = peers[peerId] ?: continue
             sendStateSync(connection, slot.seat, current)
         }
@@ -554,7 +668,7 @@ class MatchController<S : Any, M : Any>(
         if (role != Role.HOST) return
         scope.launch {
             lock.withLock { released = true }
-            driveIdleSeats()
+            scheduleDriveIdleSeats()
         }
     }
 
@@ -568,6 +682,10 @@ class MatchController<S : Any, M : Any>(
      * [StreamConnection.close], which this leans on to not block.
      */
     fun close() {
+        idleLock.withLock {
+            idleJob?.cancel()
+            idleJob = null
+        }
         peerJobs.values.forEach { it.cancel() }
         peerJobs.clear()
         peers.values.forEach { runCatching { it.close() } }
@@ -576,5 +694,9 @@ class MatchController<S : Any, M : Any>(
         hostLinkJob = null
         runCatching { hostLink?.close() }
         hostLink = null
+    }
+
+    companion object {
+        const val MAX_EVENT_HISTORY = 100
     }
 }

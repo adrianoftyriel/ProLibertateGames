@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Thruster nozzle and booster flame -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.8,2.8 L15.2,2.8 L14.4,6.2 L9.6,6.2 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.2,7.1 L14.8,7.1 L17.2,12.2 L6.8,12.2 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.4,13.4 H15.6 C16.6,15.6 15.8,18.2 14.2,19.4 L13.7,17.2 C13.0,19.4 12.0,21.6 12.0,21.6 C12.0,21.6 11.0,19.4 10.3,17.2 L9.8,19.4 C8.2,18.2 7.4,15.6 8.4,13.4 Z" />
+</vector>
