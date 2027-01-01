@@ -371,6 +371,9 @@ fun SettingsScreen(
                         }
                     }
                 }
+                if (env.isWeb) {
+                    WebAppSettingsSection()
+                }
             }
 
             SettingsGroup(title = "AI Inspector (MCP)") {

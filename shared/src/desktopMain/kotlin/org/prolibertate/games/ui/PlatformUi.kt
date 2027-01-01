@@ -112,3 +112,7 @@ actual fun rememberShareText(): (subject: String, text: String) -> Boolean {
         }
     }
 }
+
+@Composable
+actual fun rememberWebInstallController(): Pair<WebInstallState, () -> Boolean> =
+    remember { WebInstallState() to { false } }

@@ -448,6 +448,7 @@ private fun AppContent(
                 onJoinGame = { push(Route.Lobby(gameId = "", optionsJson = "{}", hosting = false)) },
                 onOnline = { push(Route.Online) },
                 showLanJoin = !env.isWeb,
+                isWeb = env.isWeb,
                 onScorekeeper = { push(Route.Scorekeeper) },
                 onSettings = { push(Route.Settings) },
             )
@@ -587,6 +588,7 @@ fun MainMenuScreen(
     onJoinGame: () -> Unit,
     onOnline: () -> Unit,
     showLanJoin: Boolean = true,
+    isWeb: Boolean = false,
     onScorekeeper: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -727,6 +729,9 @@ fun MainMenuScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(Str.shell_scorekeeper))
+                }
+                if (isWeb) {
+                    WebAppMenuButtons()
                 }
             }
         }
