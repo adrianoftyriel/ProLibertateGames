@@ -13,7 +13,7 @@ application {
 }
 
 dependencies {
-    val ktorVersion = "3.0.3"
+    val ktorVersion = "3.6.3"
 
     implementation(project(":shared"))
 

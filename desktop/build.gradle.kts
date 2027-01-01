@@ -20,7 +20,7 @@ kotlin {
 }
 
 dependencies {
-    val ktorVersion = "3.0.2"
+    val ktorVersion = "3.6.3"
     implementation(project(":shared"))
     implementation(compose.desktop.common)
     implementation("androidx.datastore:datastore-preferences-core:1.1.1")
