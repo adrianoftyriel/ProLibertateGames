@@ -286,7 +286,7 @@ kotlin {
             dependsOn(commonMain)
             dependencies {
                 implementation("androidx.datastore:datastore-preferences-core:1.1.1")
-                implementation("com.squareup.okio:okio:3.9.1")
+                implementation("com.squareup.okio:okio:3.19.0")
             }
         }
 
