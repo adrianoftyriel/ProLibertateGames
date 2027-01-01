@@ -332,7 +332,7 @@ kotlin {
                 implementation("androidx.activity:activity-compose:1.9.0")
                 implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
                 implementation("androidx.datastore:datastore-preferences:1.1.1")
-                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
             }
         }
 
