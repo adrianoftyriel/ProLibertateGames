@@ -680,6 +680,18 @@ fun Application.configurePlgServer(
         if (config.staticDir.isDirectory) {
             staticFiles("/", config.staticDir) {
                 default("index.html")
+                contentType { file ->
+                    when (file.extension.lowercase()) {
+                        "webmanifest" -> ContentType("application", "manifest+json")
+                        else -> null
+                    }
+                }
+                cacheControl { file ->
+                    when (file.name) {
+                        "sw.js", "manifest.webmanifest", "index.html" -> listOf(io.ktor.http.CacheControl.NoCache(null))
+                        else -> emptyList()
+                    }
+                }
                 exclude { url ->
                     val p = url.path
                     p.startsWith("/api/") || p.startsWith("/ws/") || p == "/admin" || p == "/invite" || p == "/mcp"

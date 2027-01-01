@@ -372,6 +372,7 @@ fun WebAuthGateScreen(
                         onError = onError,
                     )
                 }
+                WebAppMenuButtons(compact = true)
             }
         }
     }

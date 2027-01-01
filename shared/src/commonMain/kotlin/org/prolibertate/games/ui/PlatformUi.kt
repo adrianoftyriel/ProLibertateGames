@@ -45,3 +45,16 @@ expect val supportsSystemShareSheet: Boolean
  */
 @Composable
 expect fun rememberShareText(): (subject: String, text: String) -> Boolean
+
+/** Browser PWA install state (always non-promptable off web). */
+data class WebInstallState(
+    val canPrompt: Boolean = false,
+    val isStandalone: Boolean = false,
+)
+
+/**
+ * Returns the browser's PWA install state and a callback that triggers the
+ * native install prompt if available (returning true when the prompt fired).
+ */
+@Composable
+expect fun rememberWebInstallController(): Pair<WebInstallState, () -> Boolean>

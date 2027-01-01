@@ -3,6 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121613">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pro Libertate">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <title>Pro Libertate Games</title>
   <style>
     html, body {
@@ -79,6 +87,46 @@
         var detail = (reason && (reason.message || String(reason))) || "Unhandled loading error";
         showError(detail);
       });
+
+      // PWA install prompt plumbing for the Compose web UI.
+      var deferredPrompt = null;
+      function notifyInstallState() {
+        window.dispatchEvent(new Event("plg-install-state"));
+      }
+      window.__plgCanInstallPrompt = function () {
+        return deferredPrompt !== null;
+      };
+      window.__plgIsStandalone = function () {
+        return Boolean(
+          (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+          window.navigator.standalone === true
+        );
+      };
+      window.__plgTriggerInstall = function () {
+        if (!deferredPrompt) return false;
+        var promptEvent = deferredPrompt;
+        deferredPrompt = null;
+        notifyInstallState();
+        promptEvent.prompt();
+        if (promptEvent.userChoice && typeof promptEvent.userChoice.then === "function") {
+          promptEvent.userChoice.finally(notifyInstallState);
+        }
+        return true;
+      };
+      window.addEventListener("beforeinstallprompt", function (ev) {
+        ev.preventDefault();
+        deferredPrompt = ev;
+        notifyInstallState();
+      });
+      window.addEventListener("appinstalled", function () {
+        deferredPrompt = null;
+        notifyInstallState();
+      });
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/sw.js").catch(function () {});
+        });
+      }
     })();
   </script>
   <script src="/plgWebApp.js"></script>
