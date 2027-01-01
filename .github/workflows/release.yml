@@ -144,15 +144,24 @@ jobs:
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
           test -x "$apksigner" || { echo "apksigner not found" >&2; exit 1; }
           apk="app/build/outputs/apk/release/app-release.apk"
+          # With minSdk 24, v1/v2 signing requires the oldest signer in the lineage
+          # (the historical checked-in app/debug.keystore) for API 24-27 devices, while
+          # --next-signer applies the rotated release key with v3 on API 28+.
           "$apksigner" sign \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
+            --rotation-min-sdk-version 28 \
+            --lineage "$PLG_RELEASE_LINEAGE" \
+            --ks app/debug.keystore \
+            --ks-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --key-pass pass:android \
+            --next-signer \
             --ks "$PLG_RELEASE_KEYSTORE" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
             --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --key-pass env:ANDROID_KEY_PASSWORD \
-            --lineage "$PLG_RELEASE_LINEAGE" \
             "$apk"
           "$apksigner" verify --verbose --print-certs "$apk"
 
